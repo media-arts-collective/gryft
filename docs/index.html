@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gryft</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff3d9a">
+<link rel="icon" href="lib/logo.svg">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="lib/gryft.css">
+</head>
+<body>
+<main id="view" class="off">
+  <div id="map" hidden></div>
+  <div class="full" id="empty" data-mark></div>
+  <button class="logo" id="logo" type="button" aria-label="Center" data-mark hidden></button>
+
+  <section class="card" id="ride" hidden>
+    <h1 id="head" aria-live="polite" hidden></h1>
+    <div class="row">
+      <svg class="face" viewBox="0 0 100 100" aria-hidden="true"><path d="M20 100C27 80 17 68 20 50 23 32 34 20 48 17L51 5 60 18C67 22 72 30 75 39L92 66C96 74 93 82 86 84 78 86 72 80 66 76 61 74 57 74 54 72 55 84 62 92 66 100z" fill="#fff"/><path d="M50 17C36 14 22 24 18 38 11 46 12 56 14 62 9 72 11 84 14 100H24C28 82 18 70 22 50 26 32 36 24 50 17z" fill="#12b5b8"/><circle cx="62" cy="42" r="4" fill="#2a0a48"/><circle cx="85" cy="72" r="2.500" fill="#2a0a48"/></svg>
+      <span>Horse</span>
+      <a class="icon" id="gift" href="tip/" aria-label="Tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v9.500H4zM2.500 7h19v4h-19zM12 7v13.500M12 7C9 7 6.500 5.800 7 3.900 7.600 1.800 11 2.800 12 7ZM12 7c3 0 5.500-1.200 5-3.100C16.400 1.800 13 2.800 12 7Z"/></svg></a>
+    </div>
+    <button class="go" id="hail" type="button">Hail</button>
+  </section>
+
+  <section class="card" id="none">
+    <h1>No chariots near you</h1>
+    <p class="wait" id="wait" aria-live="polite">1,478y</p>
+    <button class="again" id="again" type="button" aria-label="Check again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M21 1.500v7h-7z" fill="#fff"/></svg></button>
+  </section>
+</main>
+
+<script src="lib/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="lib/gryft.js"></script>
+<script>
+{
+const POLL = 3000;           // ms between looks at the chariot
+const BEAT = 6000;           // ms between location updates while hailing
+const STALE = 60000;         // a chariot this quiet is shown as lost
+const HERE = 40, FAR = 5000; // metres
+
+/* ---------- 1. the feed: the only place the chariot's location comes from ----------
+   null while no ride is on. The database itself refuses to hand out a location
+   older than five minutes, so a dead phone doesn't leave the chariot on the map. */
+async function getFeed() {
+  const r = await db('GET', 'ride');
+  return r.denied ? null : r.value;
+}
+/* Fresh means that the time on it changed while we watched, or that it is recent
+   by this phone's clock. The first part covers phones whose clock is wrong. */
+let seenAt = 0, seenSince = null;
+function fresh(feed) {
+  if (feed.at !== seenAt) { seenSince = seenAt ? performance.now() : null; seenAt = feed.at; }
+  return Math.abs(Date.now() - feed.at) < STALE || (seenSince !== null && performance.now() - seenSince < STALE);
+}
+
+/* ---------- 2. the screens ---------- */
+let map = null, chariot = null, mePin = null, follow = true, ride = null, good = false;
+let me = null, note = '', picked = false;
+function draw() {
+  const on = !!ride;
+  $('view').className = !on ? 'off' : good ? '' : 'lost';
+  for (const id of ['map', 'logo', 'ride']) $(id).hidden = !on;
+  for (const id of ['empty', 'none']) $(id).hidden = on;
+  if (!on) { if (chariot) chariot.forget(); return; }
+  if (!map) {
+    map = makeMap(); chariot = makeChariot(map, POLL);
+    map.on('dragstart', () => { follow = false; });
+    $('logo').onclick = () => { follow = true; frame(); };
+    follow = true; map.setView(ride, 16, { animate: false });
+  }
+  map.invalidateSize();
+  if (good) chariot.move({ lat: ride.lat, lng: ride.lng }); else chariot.forget();
+  if (me && !mePin) mePin = L.marker(me, { icon: pin(), interactive: false, keyboard: false }).addTo(map);
+  if (me) mePin.setLatLng(me); else if (mePin) { mePin.remove(); mePin = null; }
+  if (follow) frame();
+
+  const m = me && good ? metres(me, ride) : null;
+  const head = !good ? 'Chariot lost' : note || (hailId && m !== null ? (m < HERE ? 'Here' : minutes(m) + ' min') : '');
+  $('head').hidden = !head; if (head) say('head', head);
+  say('hail', picked ? 'Tip' : hailId || asking ? 'Cancel' : 'Hail');
+  $('hail').classList.toggle('quiet', !!(hailId || asking) && !picked);
+  $('hail').disabled = !good && !hailId && !picked;
+  $('gift').hidden = picked;
+}
+function frame() {
+  if (!map || !good) return;
+  if (me) map.fitBounds(L.latLngBounds([me, ride]), { paddingTopLeft: [60, 90], paddingBottomRight: [60, 70], maxZoom: 17 });
+  else map.panTo(ride, { animate: !calm });
+}
+
+let years = 1478;            // from the last race at the Circus Maximus, 549, to 2027
+$('again').onclick = () => { say('wait', (++years).toLocaleString('en-US') + 'y'); tick(); };
+
+/* ---------- 3. hailing: the only time this page asks where the rider is ----------
+   The location goes under a long random name that only this page knows, and only
+   the driver can list them. It is deleted on Cancel, on pickup, when the page
+   closes and when the ride ends. */
+let hailId = null, asking = false, watch = null, beat = 0, sent = false;
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+
+function hail() {
+  if (picked) { location.href = 'tip/'; return; }
+  if (hailId || asking) { stop(); draw(); return; }
+  note = ''; asking = true; follow = true; draw();
+  if (!navigator.geolocation) { stop(); note = 'Location off'; draw(); return; }
+  watch = navigator.geolocation.watchPosition(p => {
+    if (watch === null) return;
+    me = { lat: p.coords.latitude, lng: p.coords.longitude };
+    if (asking) {
+      if (!ride || metres(me, ride) > FAR) { stop(); note = 'Too far'; draw(); return; }
+      asking = false; hailId = newId(); sent = false; pulse();
+    }
+    draw();
+  }, e => {
+    if (watch === null || (e.code !== 1 && hailId)) return;   // a missed fix is fine once we have one
+    stop(); note = 'Location off'; draw();
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+async function pulse() {
+  clearTimeout(beat);
+  const id = hailId;
+  if (!id) return;
+  try {
+    const had = sent ? await db('GET', 'hails/' + id) : null;
+    if (id !== hailId) return;
+    if (had && had.value && had.value.picked) { stop(); picked = true; draw(); return; }
+    const r = await db('PUT', 'hails/' + id, { body: { lat: +me.lat.toFixed(5), lng: +me.lng.toFixed(5), at: NOW } });
+    if (id !== hailId) { drop(id); return; }                  // cancelled while it was on its way
+    if (!r.denied) sent = true;
+  } catch { /* no signal: try again on the next beat */ }
+  if (id === hailId) beat = setTimeout(pulse, BEAT);
+}
+const drop = (id, last) => db('DELETE', 'hails/' + id, { last }).catch(() => last || setTimeout(drop, 5000, id));
+function stop(last) {
+  if (watch !== null) navigator.geolocation.clearWatch(watch);
+  clearTimeout(beat); watch = null; asking = false; me = null; note = '';
+  if (hailId) { const id = hailId; hailId = null; drop(id, last); }
+}
+$('hail').onclick = hail;
+addEventListener('pagehide', () => stop(true));
+
+/* ---------- 4. running: looks only while the page is on screen ---------- */
+let timer = 0, turn = 0, misses = 0;
+async function tick() {
+  const mine = ++turn;
+  clearTimeout(timer);
+  if (document.hidden) return;
+  try {
+    const feed = await getFeed();
+    if (mine !== turn) return;
+    misses = 0; ride = feed; good = !!feed && fresh(feed);
+    if (!feed) { stop(); picked = false; }
+  } catch {
+    if (mine !== turn) return;
+    if (ride && ++misses > 5) good = false;                   // our own signal is gone
+  }
+  draw();
+  timer = setTimeout(tick, POLL + Math.random() * 500);
+}
+document.addEventListener('visibilitychange', () => { tick(); if (!document.hidden) pulse(); });
+addEventListener('pageshow', e => { if (e.persisted) { draw(); tick(); } });
+tick();
+}
+</script>
+</body>
+</html>

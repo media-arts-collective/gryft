@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gryft driver</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff3d9a">
+<link rel="icon" href="../lib/logo.svg">
+<link rel="stylesheet" href="../lib/leaflet.css">
+<link rel="stylesheet" href="../lib/gryft.css">
+</head>
+<body>
+<main id="view">
+  <div id="map" hidden></div>
+  <div class="full" id="empty" data-mark></div>
+  <button class="logo" id="logo" type="button" aria-label="Center" data-mark hidden></button>
+
+  <section class="card" id="login" hidden>
+    <form id="form">
+      <h1 id="wrong" role="alert" hidden>Wrong</h1>
+      <input id="email" type="email" name="username" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="Email" aria-label="Email" required>
+      <input id="password" type="password" name="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required>
+      <button class="go" id="enter">Go</button>
+    </form>
+  </section>
+
+  <section class="card" id="idle" hidden>
+    <h1 id="trouble" role="alert" hidden></h1>
+    <div class="row">
+      <button class="icon" id="home" type="button" aria-label="Hide the chariot near this spot" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500M5.500 10v10h13V10"/></svg></button>
+      <span></span>
+      <button class="icon" id="leave" type="button" aria-label="Log out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M9.500 12H21M17 8l4 4-4 4"/></svg></button>
+    </div>
+    <button class="go" id="start" type="button">Start</button>
+  </section>
+
+  <section class="card" id="riding" hidden>
+    <div class="row"><span class="live" id="state" role="status"></span><b id="count"></b></div>
+    <button class="go quiet" id="stop" type="button">Stop</button>
+  </section>
+
+  <section class="card" id="rider" hidden>
+    <div class="row"><span id="away"></span>
+      <button class="icon" id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <button class="go" id="pickup" type="button">Pickup</button>
+  </section>
+</main>
+
+<script src="../lib/leaflet.js"></script>
+<script src="../config.js"></script>
+<script src="../lib/gryft.js"></script>
+<script>
+{
+const SEND = 3000;           // ms between location updates
+const LOOK = 3000;           // ms between looks at the hails
+const QUIET = 60000;         // a hail with no update for this long is dropped
+const HIDE = 300;            // metres around the home spot where nothing is sent
+
+/* ---------- 1. login ----------
+   Google checks the password. This page never keeps it: it keeps the login that
+   Google hands back, on this phone only, so a reload mid-ride picks up again. */
+const AUTH = window.GRYFT.authTest || 'https://';             // authTest is for the local test only
+const store = { get: k => { try { return localStorage.getItem('gryft.' + k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem('gryft.' + k) : localStorage.setItem('gryft.' + k, v); } catch { /* private window */ } } };
+let refresh = store.get('login'), token = null, tokenUntil = 0;
+
+async function google(url, body) {
+  const r = await fetch(AUTH + url + '?key=' + encodeURIComponent(window.GRYFT.webKey), { method: 'POST', headers: typeof body === 'string' ? { 'content-type': 'application/json' } : {}, body, signal: AbortSignal.timeout(10000) });
+  if (r.status === 400 || r.status === 403) return null;       // refused, rather than unreachable
+  if (!r.ok) throw new Error('login ' + r.status);
+  return r.json();
+}
+function keep(id, again, secs) { token = id; refresh = again; tokenUntil = Date.now() + (secs - 300) * 1000; store.set('login', again); }
+async function pass() {
+  if (token && Date.now() < tokenUntil) return token;
+  const r = await google('securetoken.googleapis.com/v1/token', new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }));
+  if (!r) { logout(); throw new Error('login ended'); }
+  keep(r.id_token, r.refresh_token, +r.expires_in);
+  return token;
+}
+function logout() { token = refresh = null; tokenUntil = 0; store.set('login', null); store.set('riding', null); riding = false; quiet(); draw(); }
+const mine = async (method, path, opt) => db(method, path, { ...opt, token: await pass() });
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('enter').disabled = true; $('wrong').hidden = true;
+  let word = 'Wrong';
+  try {
+    const r = await google('identitytoolkit.googleapis.com/v1/accounts:signInWithPassword', JSON.stringify({ email: $('email').value.trim(), password: $('password').value, returnSecureToken: true }));
+    if (r) {
+      keep(r.idToken, r.refreshToken, +r.expiresIn);
+      if ((await db('GET', 'hails', { token })).denied) logout();   // a real login, but not on the driver list
+      else word = '';
+    }
+  } catch { word = 'No signal'; if (token) logout(); }
+  $('password').value = '';
+  $('enter').disabled = false;
+  say('wrong', word); $('wrong').hidden = !word;
+  draw();
+};
+$('leave').onclick = logout;
+
+/* ---------- 2. the ride ---------- */
+let riding = false, here = null, hereAt = 0, watch = null, nudge = 0, sender = 0, sentAt = 0, blocked = false, startedAt = 0, up = false;
+let home = null; try { home = JSON.parse(store.get('home')); } catch { /* none */ }
+const hidden = () => !!(home && here && metres(home, here) < HIDE);
+
+const FIX = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
+function gotFix(p) { here = { lat: p.coords.latitude, lng: p.coords.longitude }; hereAt = Date.now(); blocked = false; draw(); }
+function noFix(e) { if (e.code === 1) { blocked = true; draw(); } }
+
+let askedAt = 0;
+function locate() {
+  if (watch !== null) navigator.geolocation.clearWatch(watch);
+  askedAt = Date.now();
+  watch = navigator.geolocation.watchPosition(gotFix, noFix, FIX);
+}
+
+async function start() {
+  riding = true; blocked = false; startedAt = Date.now(); store.set('riding', '1');
+  if (navigator.geolocation) {
+    locate();
+    /* Standing still, some phones stop reporting. Ask afresh, or the chariot looks lost. */
+    nudge = setInterval(() => { if (Date.now() - Math.max(hereAt, askedAt) > 8000) locate(); }, 2000);
+  } else blocked = true;
+  awake(); draw(); send(); look();
+}
+function quiet() {
+  if (watch !== null) navigator.geolocation.clearWatch(watch);
+  clearInterval(nudge); clearTimeout(sender); clearTimeout(looker);
+  watch = null; here = null; hereAt = sentAt = 0; hails = {}; chosen = null; up = false;
+  if (lock) lock.release().catch(() => {}); lock = null;
+}
+let ending = false;
+async function stop() {
+  riding = false; ending = true; quiet(); draw();
+  /* The location has to come off the map, so keep at it until it does. */
+  for (;;) {
+    try { await mine('DELETE', 'ride'); await mine('DELETE', 'hails'); break; }
+    catch { if (!refresh) break; await new Promise(r => setTimeout(r, 2000)); }
+  }
+  ending = false; store.set('riding', null); draw();
+}
+async function send() {
+  clearTimeout(sender);
+  if (!riding) return;
+  try {
+    if (hidden()) {
+      if (up !== null) { await mine('DELETE', 'ride'); await mine('DELETE', 'hails'); up = null; }
+      sentAt = Date.now();
+    } else if (here && Date.now() - hereAt < 15000) {          // never send an old fix as a new one
+      const r = await mine('PUT', 'ride', { body: { lat: +here.lat.toFixed(5), lng: +here.lng.toFixed(5), at: NOW } });
+      if (!r.denied) { sentAt = Date.now(); up = true; if (r.value && r.value.at > 0) sentClock = r.value.at; }
+      if (!riding) await mine('DELETE', 'ride');               // Stop was pressed while it was on its way
+    }
+  } catch { /* the screen says No signal once sentAt gets old */ }
+  if (!riding) return;
+  draw();
+  sender = setTimeout(send, SEND);
+}
+
+/* The spot where the chariot lives. Kept on this phone only, never sent. */
+$('home').onclick = () => {
+  if (home) { home = null; store.set('home', null); draw(); return; }
+  $('home').disabled = true;
+  navigator.geolocation.getCurrentPosition(p => {
+    home = { lat: p.coords.latitude, lng: p.coords.longitude };
+    store.set('home', JSON.stringify(home)); $('home').disabled = false; blocked = false; draw();
+  }, () => { blocked = true; $('home').disabled = false; draw(); }, FIX);
+};
+
+/* ---------- 3. hails ---------- */
+let hails = {}, chosen = null, looker = 0;
+async function look() {
+  clearTimeout(looker);
+  if (!riding) return;
+  try {
+    const r = await mine('GET', 'hails');
+    if (!riding) return;
+    const all = r.value || {}, newest = Math.max(sentClock, ...Object.values(all).map(h => h.at || 0));
+    hails = {};
+    for (const [id, h] of Object.entries(all)) {
+      if (newest - h.at > QUIET) mine('DELETE', 'hails/' + id).catch(() => {});
+      else if (!h.picked) hails[id] = h;
+    }
+    if (chosen && !hails[chosen]) chosen = null;
+  } catch { /* try again on the next look */ }
+  if (!riding) return;
+  draw();
+  looker = setTimeout(look, LOOK);
+}
+/* "at" is the database's clock, so old hails are judged by it too, not by this phone's. */
+let sentClock = 0;
+$('pickup').onclick = async () => {
+  const id = chosen;
+  if (!id) return;
+  $('pickup').disabled = true;
+  try { await mine('PUT', 'hails/' + id, { body: { picked: true, at: NOW } }); delete hails[id]; chosen = null; } catch { /* press again */ }
+  $('pickup').disabled = false; draw();
+};
+$('back').onclick = () => { chosen = null; draw(); };
+
+/* ---------- 4. keep the screen awake: a sleeping phone sends nothing ---------- */
+let lock = null, sleepy = false;
+async function awake() {
+  if (!riding || document.hidden || (lock && !lock.released)) return;
+  try { lock = await navigator.wakeLock.request('screen'); sleepy = false; lock.addEventListener('release', () => draw()); if (!riding) lock.release(); }
+  catch { sleepy = true; }
+  draw();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && riding) { awake(); send(); look(); } });
+
+/* ---------- 5. the screens ---------- */
+let map = null, chariot = null, pins = {}, follow = true;
+/* Keeps the chariot in view, and any rider within a 25 minute pull. */
+function frame() {
+  const near = Object.values(hails).filter(h => metres(h, here) < 1500);
+  if (near.length) map.fitBounds(L.latLngBounds([here, ...near]), { paddingTopLeft: [60, 90], paddingBottomRight: [60, 70], maxZoom: 17 });
+  else map.setView(here, 16, { animate: !calm });
+}
+function draw() {
+  const page = !refresh ? 'login' : riding ? (chosen ? 'rider' : 'riding') : 'idle';
+  for (const id of ['login', 'idle', 'riding', 'rider']) $(id).hidden = id !== page;
+  $('empty').hidden = riding; $('map').hidden = $('logo').hidden = !riding;
+  $('home').setAttribute('aria-pressed', !!home);
+  $('trouble').hidden = !blocked; if (blocked) say('trouble', 'Location off');
+  $('start').disabled = ending; $('leave').disabled = ending;
+  if (!riding) { if (chariot) chariot.forget(); for (const p of Object.values(pins)) p.remove(); pins = {}; return; }
+
+  if (!map) { map = makeMap(); chariot = makeChariot(map, SEND); map.on('dragstart', () => { follow = false; }); $('logo').onclick = () => { follow = true; draw(); }; }
+  map.invalidateSize();
+  if (here) { chariot.move(here); if (follow) frame(); }
+  for (const id of Object.keys(pins)) if (!hails[id]) { pins[id].remove(); delete pins[id]; }
+  for (const [id, h] of Object.entries(hails)) {
+    if (!pins[id]) pins[id] = L.marker(h, { icon: pin('hail'), alt: 'Rider', zIndexOffset: 900 }).addTo(map).on('click', () => { chosen = id; draw(); });
+    pins[id].setLatLng(h);
+    pins[id].getElement().classList.toggle('on', id === chosen);
+  }
+  const lateFix = Date.now() - Math.max(hereAt, startedAt) > 30000, lateSend = Date.now() - Math.max(sentAt, startedAt) > 20000;
+  const state = blocked ? 'Location off' : lateFix || lateSend ? 'No signal' : hidden() ? 'Hidden' : sleepy ? 'Sleepy' : 'Live';
+  $('view').className = state === 'Live' || state === 'Hidden' ? '' : 'bad';
+  $('count').hidden = state.includes(' ');                      // keeps the screen at 5 words
+  say('state', state);
+  const n = Object.keys(hails).length;
+  say('count', n + (n === 1 ? ' hail' : ' hails'));
+  if (chosen && here) say('away', minutes(metres(here, hails[chosen])) + ' min');
+}
+setInterval(() => { if (riding) draw(); }, 5000);
+
+$('start').onclick = () => { follow = true; start(); };
+$('stop').onclick = stop;
+draw();
+if (refresh && store.get('riding')) start();                    // the page was reloaded mid-ride
+}
+</script>
+</body>
+</html>
