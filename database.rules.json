@@ -17,10 +17,11 @@
       "$id": {
         ".read": "$id.matches(/^[0-9a-f]{32}$/)",
         ".write": "$id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || (data.child('picked').val() !== true && root.child('ride').child('at').val() > now - 300000))",
-        ".validate": "$id.matches(/^[0-9a-f]{32}$/) && (newData.hasChildren(['lat', 'lng', 'at']) || newData.hasChildren(['picked', 'at']))",
+        ".validate": "$id.matches(/^[0-9a-f]{32}$/) && (newData.hasChildren(['lat', 'lng', 'at']) || newData.hasChildren(['place', 'at']) || newData.hasChildren(['picked', 'at']))",
         "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2 && !newData.parent().child('picked').exists()" },
         "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8 && !newData.parent().child('picked').exists()" },
         "at": { ".validate": "newData.val() === now" },
+        "place": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && !newData.parent().child('lat').exists() && !newData.parent().child('lng').exists() && !newData.parent().child('picked').exists()" },
         "picked": { ".validate": "newData.val() === true && auth != null && root.child('drivers').child(auth.uid).val() === true" },
         "$other": { ".validate": false }
       }

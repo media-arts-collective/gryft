@@ -10,25 +10,37 @@
 <link rel="stylesheet" href="lib/gryft.css">
 </head>
 <body>
-<main id="view" class="off">
+<main id="view">
+  <!-- The first page: two choices, no words. Then where the rider is, and Ride. -->
+  <div id="choose" hidden>
+    <button id="patron" type="button" aria-label="Ride"><svg viewBox="0 0 200 200" aria-hidden="true">
+      <path d="M128 118C140 104 146 84 148 58" fill="none" stroke="#fff" stroke-width="21" stroke-linecap="round"/><path d="M140 52L132 34M147 48L145 24M155 49L159 27M161 56L173 42" stroke="#fff" stroke-width="8.500" stroke-linecap="round"/><circle cx="150" cy="54" r="12.500" fill="#fff"/>
+      <path d="M22 202C22 152 40 122 84 120 106 119 116 112 122 100L144 112C142 136 134 150 132 160V202z" fill="var(--teal)"/>
+      <path d="M70 96H98V122C98 134 70 134 70 122z" fill="#fff"/><path d="M70 108C78 116 90 116 98 108V116C90 123 78 123 70 116z" fill="#e6def0"/>
+      <circle cx="84" cy="74" r="35" fill="#fff"/><path d="M48 78C42 42 62 28 86 28 112 28 124 44 119 66 104 64 92 56 84 46 78 58 64 64 58 64 54 68 52 74 52 80z" fill="var(--ink)"/>
+      <path d="M58 72H84L82 83C80 91 64 91 61 83zM88 72H114L111 83C108 91 92 91 90 83z" fill="var(--ink)"/><path d="M82 75H90" stroke="var(--ink)" stroke-width="4"/><path d="M76 97C82 102 92 102 98 97" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></svg></button>
+    <button id="worker" type="button" aria-label="Work"><svg viewBox="0 0 110 99" aria-hidden="true"><path d="M20 100C27 80 17 68 20 50 23 32 34 20 48 17L51 5 60 18C67 22 72 30 75 39L92 66C96 74 93 82 86 84 78 86 72 80 66 76 61 74 57 74 54 72 55 84 62 92 66 100z" fill="#fff"/><path d="M50 17C36 14 22 24 18 38 11 46 12 56 14 62 9 72 11 84 14 100H24C28 82 18 70 22 50 26 32 36 24 50 17z" fill="var(--pink)"/><circle cx="62" cy="42" r="4" fill="var(--ink)"/><circle cx="85" cy="72" r="2.500" fill="var(--ink)"/>
+      <path d="M15 84C30 98 50 99 66 91" fill="none" stroke="var(--ink)" stroke-width="13"/><path d="M15 84C30 98 50 99 66 91" fill="none" stroke="#ffc23d" stroke-width="7"/><circle cx="33" cy="93" r="5.500" fill="#ffc23d" stroke="var(--ink)" stroke-width="3"/><path d="M33 93L-60 80" stroke="var(--ink)" stroke-width="4"/>
+      <path d="M48 24C54 40 56 56 54 72M75 40C73 52 70 64 65 75M52 56L71 60" fill="none" stroke="var(--ink)" stroke-width="3.500" stroke-linecap="round"/></svg></button>
+  </div>
+  <form id="to" hidden><input id="where" type="text" maxlength="40" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="go"><button class="go" id="go">Ride</button></form>
+  <!-- The payment step. No card box here, ever: a payment company's own page takes the card. -->
+  <div id="pay" hidden>
+    <button class="shut" id="shut" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="full"><div class="plate"><i data-mark></i></div></div>
+    <section class="card"><p class="test" id="test">Test</p><h1>Season pass</h1><p class="price" id="price"></p><button class="go" id="paid" type="button">Pay</button></section>
+  </div>
+
   <div id="map" hidden></div>
-  <div class="full" id="empty" data-mark></div>
   <button class="logo" id="logo" type="button" aria-label="Center" data-mark hidden></button>
 
   <section class="card" id="ride" hidden>
-    <h1 id="head" aria-live="polite" hidden></h1>
     <div class="row">
       <svg class="face" viewBox="0 0 100 100" aria-hidden="true"><path d="M20 100C27 80 17 68 20 50 23 32 34 20 48 17L51 5 60 18C67 22 72 30 75 39L92 66C96 74 93 82 86 84 78 86 72 80 66 76 61 74 57 74 54 72 55 84 62 92 66 100z" fill="#fff"/><path d="M50 17C36 14 22 24 18 38 11 46 12 56 14 62 9 72 11 84 14 100H24C28 82 18 70 22 50 26 32 36 24 50 17z" fill="#12b5b8"/><circle cx="62" cy="42" r="4" fill="#2a0a48"/><circle cx="85" cy="72" r="2.500" fill="#2a0a48"/></svg>
-      <span>Horse</span>
+      <span></span>
       <a class="icon" id="gift" href="tip/" aria-label="Tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v9.500H4zM2.500 7h19v4h-19zM12 7v13.500M12 7C9 7 6.500 5.800 7 3.900 7.600 1.800 11 2.800 12 7ZM12 7c3 0 5.500-1.200 5-3.100C16.400 1.800 13 2.800 12 7Z"/></svg></a>
     </div>
-    <button class="go" id="hail" type="button">Hail</button>
-  </section>
-
-  <section class="card" id="none">
-    <h1>No chariots near you</h1>
-    <p class="wait" id="wait" aria-live="polite">1,478y</p>
-    <button class="again" id="again" type="button" aria-label="Check again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M21 1.500v7h-7z" fill="#fff"/></svg></button>
+    <button class="go" id="hail" type="button">Cancel</button>
   </section>
 </main>
 
@@ -39,8 +51,94 @@
 {
 const POLL = 3000;           // ms between looks at the chariot
 const BEAT = 6000;           // ms between location updates while hailing
-const STALE = 60000;         // a chariot this quiet is shown as lost
-const HERE = 40, FAR = 5000; // metres
+const STALE = 60000;         // a chariot this quiet turns the map gray
+
+/* ---------- 0. who's here ----------
+   The choice is kept on this phone only. Nothing on the screens changes it yet:
+   that belongs in a settings menu. Until then #reset on the end of the address
+   clears it. */
+const KEY = 'gryft.side';
+const PAID = 'gryft.paid';
+/* The open request, kept on this phone so a reload, a closed tab or a look at the
+   tip page doesn't lose it: { id, place, at }. No position is in it. It ends on
+   Cancel and on pickup, and after ten minutes without the page. */
+const ASK = 'gryft.ask', KEPT = 600000;
+let keeps = false;
+const kept = () => { try { return JSON.parse(localStorage.getItem(ASK)); } catch { return null; } };
+const keep = () => { try { localStorage.setItem(ASK, JSON.stringify({ id: askId, place, at: Date.now() })); keeps = true; } catch { /* private window: lost on a reload */ } };
+const elsewhere = () => keeps && (kept() || {}).id !== askId;  // cancelled, or asked again, in another tab
+const forget = () => { try { localStorage.removeItem(ASK); } catch { /* same */ } };
+let side = null, at = 'form', asked = false;                  // at: form or pay. asked: Ride was pressed and not cancelled
+try { if (location.hash === '#reset') { localStorage.removeItem(KEY); localStorage.removeItem(PAID); localStorage.removeItem(ASK); } side = localStorage.getItem(KEY); } catch { /* private window: asks every time */ }
+function choose(s) {
+  side = s;
+  try { localStorage.setItem(KEY, s); } catch { /* same */ }
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (s === 'worker') location.replace('driver/'); else draw();
+}
+$('patron').onclick = () => choose('patron');
+$('worker').onclick = () => choose('worker');
+
+/* The location field fills itself in when the phone gives a location. No address
+   is looked up, because that would send the rider's position to someone else.
+   Left alone, Ride sends the phone's location. Edited, Ride sends the words
+   instead, and the location stays on the phone. */
+const HERE_WORDS = 'Current location';
+let filled = false, tries = 0, place = '';
+function fill() {
+  if (filled || asked || side !== 'patron' || !navigator.geolocation) return;
+  filled = true;
+  const again = () => { if (++tries < 6) setTimeout(() => { filled = false; if (!$('where').value) fill(); }, 3000); };
+  navigator.geolocation.getCurrentPosition(p => {
+    if (p.coords.accuracy > ROUGH) again();                   // the first one is often rough
+    else if (!$('where').value && document.activeElement !== $('where')) $('where').value = HERE_WORDS;
+  }, e => { if (e.code !== 1) again(); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+}
+$('where').onfocus = () => { if (!asked) $('where').select(); };
+$('to').onsubmit = e => {
+  e.preventDefault();
+  if (asked || at !== 'form' || !DB) return;
+  const words = $('where').value.replace(/\s+/g, ' ').trim();
+  if (!words) { $('where').focus(); return; }
+  place = words === HERE_WORDS ? '' : words.slice(0, 40);
+  $('where').blur();
+  if (owes()) prompt_pay(); else ask();
+};
+$('go').onclick = e => { if (asked) { e.preventDefault(); cancel(); } };
+
+/* Ride asks for a chariot, whether or not one is out. The database only takes a
+   request during a ride, so before that this page holds it and sends it when the
+   driver presses Start. The page has to be open for that. */
+function ask() { asked = true; picked = false; askId = newId(); sent = false; refused = 0; keep(); draw(); tick(); }
+function cancel(ours = true) { asked = false; picked = false; if (ours) forget(); turn++; clearTimeout(timer); ride = null; stop(); draw(); }
+/* The phone gave no location after all: back to the box, empty, to type in. */
+function no_location() { cancel(); $('where').value = ''; $('where').focus(); }
+
+/* ---------- the season pass: one payment ----------
+   Set up in config.js. This page never sees a card. With a payment link, the
+   payment company's page takes the card and sends the rider back to ?paid.
+   What stays on the phone is a mark, "paid", and nothing else. Anyone can fake
+   the mark, so it proves nothing to the driver. */
+const PAY = window.GRYFT.pass || {};
+const LINK = (() => { try { const u = new URL(PAY.link); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } })();
+let paid = false;
+try {
+  if (location.search === '?paid' && LINK) { localStorage.setItem(PAID, '1'); history.replaceState(null, '', location.pathname); }
+  paid = localStorage.getItem(PAID) === '1';
+} catch { paid = location.search === '?paid' && !!LINK; }
+const owes = () => !paid && !!(LINK || PAY.test);
+function prompt_pay() {
+  $('test').hidden = !!LINK;
+  $('price').hidden = !PAY.price; say('price', PAY.price || '');
+  at = 'pay'; history.pushState(null, ''); draw();            // one step ahead in the phone's history, so Back closes it
+}
+addEventListener('popstate', () => { if (at === 'pay') { at = 'form'; draw(); } });
+$('shut').onclick = () => { at = 'form'; draw(); history.back(); };
+$('paid').onclick = () => {
+  if (LINK) { location.href = LINK; return; }
+  paid = true; try { localStorage.setItem(PAID, '1'); } catch { /* asks again next time */ }
+  at = 'form'; history.back(); ask();
+};
 
 /* ---------- 1. the feed: the only place the chariot's location comes from ----------
    null while no ride is on. The database itself refuses to hand out a location
@@ -59,13 +157,19 @@ function fresh(feed) {
 
 /* ---------- 2. the screens ---------- */
 let map = null, chariot = null, mePin = null, follow = true, ride = null, good = false;
-let me = null, note = '', picked = false;
+let me = null, picked = false;
+/* The map shows once a request is in and the chariot is out. Until then the rider stays on the same page. */
 function draw() {
-  const on = !!ride;
-  $('view').className = !on ? 'off' : good ? '' : 'lost';
+  const on = asked && !!ride;
+  $('choose').hidden = side === 'patron' || side === 'worker';
+  $('to').hidden = side !== 'patron' || at !== 'form' || on;
+  $('pay').hidden = at !== 'pay';
   for (const id of ['map', 'logo', 'ride']) $(id).hidden = !on;
-  for (const id of ['empty', 'none']) $(id).hidden = on;
-  if (!on) { if (chariot) chariot.forget(); return; }
+  $('view').className = on && !good ? 'lost' : '';
+  $('where').readOnly = asked;
+  say('go', asked ? 'Cancel' : 'Ride'); $('go').classList.toggle('quiet', asked);
+  $('go').disabled = !DB;                                     // no database yet: nothing can be sent, so nothing can be pressed
+  if (!on) { if (chariot) chariot.forget(); if (side === 'patron') fill(); return; }
   if (!map) {
     map = makeMap(); chariot = makeChariot(map, POLL);
     map.on('dragstart', () => { follow = false; });
@@ -78,12 +182,8 @@ function draw() {
   if (me) mePin.setLatLng(me); else if (mePin) { mePin.remove(); mePin = null; }
   if (follow) frame();
 
-  const m = me && good ? metres(me, ride) : null;
-  const head = !good ? 'Chariot lost' : note || (hailId && m !== null ? (m < HERE ? 'Here' : minutes(m) + ' min') : '');
-  $('head').hidden = !head; if (head) say('head', head);
-  say('hail', picked ? 'Tip' : hailId || asking ? 'Cancel' : 'Hail');
-  $('hail').classList.toggle('quiet', !!(hailId || asking) && !picked);
-  $('hail').disabled = !good && !hailId && !picked;
+  say('hail', picked ? 'Tip' : 'Cancel');
+  $('hail').classList.toggle('quiet', !picked);
   $('gift').hidden = picked;
 }
 function frame() {
@@ -92,78 +192,90 @@ function frame() {
   else map.panTo(ride, { animate: !calm });
 }
 
-let years = 1478;            // from the last race at the Circus Maximus, 549, to 2027
-$('again').onclick = () => { say('wait', (++years).toLocaleString('en-US') + 'y'); tick(); };
-
-/* ---------- 3. hailing: the only time this page asks where the rider is ----------
-   The location goes under a long random name that only this page knows, and only
+/* ---------- 3. hailing: the only time the rider's location leaves the phone ----------
+   It goes under a long random name that only this page knows, and only
    the driver can list them. It is deleted on Cancel, on pickup, when the page
    closes and when the ride ends. */
-let hailId = null, asking = false, watch = null, beat = 0, sent = false;
+let hailId = null, askId = null, refused = 0, asking = false, watch = null, beat = 0, sent = false;
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 
 function hail() {
-  if (picked) { location.href = 'tip/'; return; }
-  if (hailId || asking) { stop(); draw(); return; }
-  note = ''; asking = true; follow = true; draw();
-  if (!navigator.geolocation) { stop(); note = 'Location off'; draw(); return; }
-  watch = navigator.geolocation.watchPosition(p => {
+  if (hailId || asking || picked) return;
+  follow = true;
+  if (place) { hailId = askId; pulse(); return; }
+  if (!navigator.geolocation) { no_location(); return; }
+  asking = true; const since = Date.now();
+  const mine = watch = navigator.geolocation.watchPosition(p => {
     if (watch === null) return;
+    if (p.coords.accuracy > ROUGH) { if (asking && Date.now() - since > 15000) no_location(); return; }   // too rough to find anyone by
     me = { lat: p.coords.latitude, lng: p.coords.longitude };
-    if (asking) {
-      if (!ride || metres(me, ride) > FAR) { stop(); note = 'Too far'; draw(); return; }
-      asking = false; hailId = newId(); sent = false; pulse();
-    }
+    if (asking) { asking = false; hailId = askId; pulse(); }
     draw();
   }, e => {
     if (watch === null || (e.code !== 1 && hailId)) return;   // a missed fix is fine once we have one
-    stop(); note = 'Location off'; draw();
+    no_location();
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  /* Some phones give one rough location and then go quiet. */
+  setTimeout(() => { if (asking && watch === mine) no_location(); }, 20000);
 }
 async function pulse() {
   clearTimeout(beat);
   const id = hailId;
   if (!id) return;
+  if (elsewhere()) { cancel(false); return; }
   try {
-    const had = sent ? await db('GET', 'hails/' + id) : null;
+    const had = await db('GET', 'hails/' + id);                // every time: the answer to an earlier try may have got lost
     if (id !== hailId) return;
-    if (had && had.value && had.value.picked) { stop(); picked = true; draw(); return; }
-    const r = await db('PUT', 'hails/' + id, { body: { lat: +me.lat.toFixed(5), lng: +me.lng.toFixed(5), at: NOW } });
+    if (had.value && had.value.picked) { stop(); forget(); picked = true; draw(); return; }
+    const r = await db('PUT', 'hails/' + id, { body: place ? { place, at: NOW } : { lat: +me.lat.toFixed(5), lng: +me.lng.toFixed(5), at: NOW } });
     if (id !== hailId) { drop(id); return; }                  // cancelled while it was on its way
-    if (!r.denied) sent = true;
-  } catch { /* no signal: try again on the next beat */ }
+    if (!r.denied) { sent = true; keep(); }
+    else if (!sent && ++refused > 1 && ride) { cancel(); return; }   // still refused with a ride on, so don't look as if it went. Once can be a ride that just ended
+  } catch { if (id !== hailId) { drop(id); return; } }        // no signal: try again on the next beat. Cancelled meanwhile: it may have arrived all the same
   if (id === hailId) beat = setTimeout(pulse, BEAT);
 }
 const drop = (id, last) => db('DELETE', 'hails/' + id, { last }).catch(() => last || setTimeout(drop, 5000, id));
 function stop(last) {
   if (watch !== null) navigator.geolocation.clearWatch(watch);
-  clearTimeout(beat); watch = null; asking = false; me = null; note = '';
+  clearTimeout(beat); watch = null; asking = false; me = null;
   if (hailId) { const id = hailId; hailId = null; drop(id, last); }
 }
-$('hail').onclick = hail;
-addEventListener('pagehide', () => stop(true));
+$('hail').onclick = () => { if (picked) location.href = 'tip/'; else cancel(); };
+$('gift').onclick = () => { leaving = true; setTimeout(() => { leaving = false; }, 5000); };   // only looking at the tip page: the request stays
+addEventListener('pagehide', () => { if (!leaving) stop(true); });
 
 /* ---------- 4. running: looks only while the page is on screen ---------- */
-let timer = 0, turn = 0, misses = 0;
+let timer = 0, turn = 0, misses = 0, leaving = false;
 async function tick() {
   const mine = ++turn;
   clearTimeout(timer);
-  if (document.hidden) return;
+  if (document.hidden || !asked) return;
   try {
     const feed = await getFeed();
     if (mine !== turn) return;
     misses = 0; ride = feed; good = !!feed && fresh(feed);
-    if (!feed) { stop(); picked = false; }
+    if (!picked) { if (elsewhere()) { cancel(false); return; } keep(); }
+    if (feed) hail();
+    else if (picked) { cancel(); return; }                    // picked up, and that ride is over
+    else stop();                                              // the ride ended first: keep waiting for the next one
   } catch {
     if (mine !== turn) return;
     if (ride && ++misses > 5) good = false;                   // our own signal is gone
   }
+  if (!asked) return;
   draw();
   timer = setTimeout(tick, POLL + Math.random() * 500);
 }
 document.addEventListener('visibilitychange', () => { tick(); if (!document.hidden) pulse(); });
-addEventListener('pageshow', e => { if (e.persisted) { draw(); tick(); } });
-tick();
+addEventListener('pageshow', e => { if (e.persisted) { leaving = false; draw(); tick(); } });
+addEventListener('storage', e => { if (e.key === ASK && asked && !picked && elsewhere()) cancel(false); });
+if (side === 'worker') location.replace('driver/');
+else {
+  let k = side === 'patron' ? kept() : null; if (k && !(Math.abs(Date.now() - k.at) < KEPT)) { forget(); k = null; }
+  /* A request is still open: carry on with it, under the same name. */
+  if (k) { asked = true; askId = k.id; place = String(k.place || ''); $('where').value = place || HERE_WORDS; keep(); tick(); }
+  draw();
+}
 }
 </script>
 </body>
