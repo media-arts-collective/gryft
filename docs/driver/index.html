@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Gryft driver</title>
+<title>Gryft</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ff3d9a">
@@ -18,7 +18,7 @@
 
   <section class="card" id="login" hidden>
     <form id="form">
-      <h1 id="wrong" role="alert" hidden>Wrong</h1>
+      <div class="sign" id="wrong" role="alert" hidden></div>
       <input id="email" type="email" name="username" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="Email" aria-label="Email" required>
       <input id="password" type="password" name="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required>
       <button class="go" id="enter">Go</button>
@@ -26,7 +26,7 @@
   </section>
 
   <section class="card" id="idle" hidden>
-    <h1 id="trouble" role="alert" hidden></h1>
+    <div class="sign" id="trouble" role="alert" hidden></div>
     <div class="row">
       <button class="icon" id="home" type="button" aria-label="Hide the chariot near this spot" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500M5.500 10v10h13V10"/></svg></button>
       <span></span>
@@ -36,7 +36,8 @@
   </section>
 
   <section class="card" id="riding" hidden>
-    <div class="row"><span class="live" id="state" role="status"></span><b id="count"></b></div>
+    <div class="row"><span class="live" id="state" role="img"></span></div>
+    <div id="asks"></div>
     <button class="go quiet" id="stop" type="button">Stop</button>
   </section>
 
@@ -54,8 +55,20 @@
 {
 const SEND = 3000;           // ms between location updates
 const LOOK = 3000;           // ms between looks at the hails
-const QUIET = 60000;         // a hail with no update for this long is dropped
+const QUIET = 600000;        // a hail with no update for this long is dropped. A phone in a pocket sends nothing
+const FADE = 60000;          // and after this long it's drawn faded
+const AGAIN = 1800000;       // a page opened again carries on with a ride this recent, not with yesterday's
 const HIDE = 300;            // metres around the home spot where nothing is sent
+
+/* Trouble is shown as a picture, not in words. The label is for screen readers. */
+const SIGN = {
+  'No signal': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 9C8 4.200 16 4.200 21.500 9M6 13C9.500 10 14.500 10 18 13M9.500 16.800C11 15.600 13 15.600 14.500 16.800M12 20.500V20.500M4 3L20 21"/></svg>',
+  'Location off': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.500C7 16 5 13 5 9.800A7 7 0 0 1 19 9.800C19 13 17 16 12 21.500zM4 3L20 21"/></svg>',
+  'Screen may sleep': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500z"/></svg>',
+  'Hidden': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500M5.500 10v10h13V10"/></svg>',
+  'Wrong': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9.500H6zM8.500 11V8A3.500 3.500 0 0 1 15.500 8V11M4 4L20 22"/></svg>',
+};
+function sign(id, what) { const e = $(id); if (e.dataset.what === what) return; e.dataset.what = what; e.innerHTML = SIGN[what] || ''; e.setAttribute('aria-label', what); }
 
 /* ---------- 1. login ----------
    Google checks the password. This page never keeps it: it keeps the login that
@@ -65,7 +78,7 @@ const store = { get: k => { try { return localStorage.getItem('gryft.' + k); } c
 let refresh = store.get('login'), token = null, tokenUntil = 0;
 
 async function google(url, body) {
-  const r = await fetch(AUTH + url + '?key=' + encodeURIComponent(window.GRYFT.webKey), { method: 'POST', headers: typeof body === 'string' ? { 'content-type': 'application/json' } : {}, body, signal: AbortSignal.timeout(10000) });
+  const r = await fetch(AUTH + url + '?key=' + encodeURIComponent(window.GRYFT.webKey), { method: 'POST', headers: typeof body === 'string' ? { 'content-type': 'application/json' } : {}, body, signal: within(10000) });
   if (r.status === 400 || r.status === 403) return null;       // refused, rather than unreachable
   if (!r.ok) throw new Error('login ' + r.status);
   return r.json();
@@ -95,18 +108,22 @@ $('form').onsubmit = async e => {
   } catch { word = 'No signal'; if (token) logout(); }
   $('password').value = '';
   $('enter').disabled = false;
-  say('wrong', word); $('wrong').hidden = !word;
+  if (word) sign('wrong', word); $('wrong').hidden = !word;
   draw();
 };
 $('leave').onclick = logout;
 
 /* ---------- 2. the ride ---------- */
-let riding = false, here = null, hereAt = 0, watch = null, nudge = 0, sender = 0, sentAt = 0, blocked = false, startedAt = 0, up = false;
+let riding = false, here = null, hereAt = 0, watch = null, nudge = 0, sender = 0, sentAt = 0, blocked = false, startedAt = 0, up = false, rough = false;
 let home = null; try { home = JSON.parse(store.get('home')); } catch { /* none */ }
 const hidden = () => !!(home && here && metres(home, here) < HIDE);
 
 const FIX = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
-function gotFix(p) { here = { lat: p.coords.latitude, lng: p.coords.longitude }; hereAt = Date.now(); blocked = false; draw(); }
+function gotFix(p) {
+  rough = p.coords.accuracy > ROUGH;                          // precise location is off, or only cell towers so far
+  if (rough) return;
+  here = { lat: p.coords.latitude, lng: p.coords.longitude }; hereAt = Date.now(); blocked = false; draw();
+}
 function noFix(e) { if (e.code === 1) { blocked = true; draw(); } }
 
 let askedAt = 0;
@@ -117,7 +134,7 @@ function locate() {
 }
 
 async function start() {
-  riding = true; blocked = false; startedAt = Date.now(); store.set('riding', '1');
+  riding = true; blocked = false; startedAt = Date.now(); store.set('riding', Date.now());
   if (navigator.geolocation) {
     locate();
     /* Standing still, some phones stop reporting. Ask afresh, or the chariot looks lost. */
@@ -131,26 +148,30 @@ function quiet() {
   watch = null; here = null; hereAt = sentAt = 0; hails = {}; chosen = null; up = false;
   if (lock) lock.release().catch(() => {}); lock = null;
 }
-let ending = false;
+let ending = false, going = null;
 async function stop() {
-  riding = false; ending = true; quiet(); draw();
+  riding = false; ending = true; store.set('riding', 'ending'); quiet(); draw();   // kept, so a reload finishes the job and doesn't start again
+  let late = going;
   /* The location has to come off the map, so keep at it until it does. */
   for (;;) {
-    try { await mine('DELETE', 'ride'); await mine('DELETE', 'hails'); break; }
+    try { await mine('DELETE', 'ride'); await mine('DELETE', 'hails'); if (!late) break; await late; late = null; }   // a location was still on its way: clear once more after it
     catch { if (!refresh) break; await new Promise(r => setTimeout(r, 2000)); }
   }
   ending = false; store.set('riding', null); draw();
 }
-async function send() {
+function send() {
   clearTimeout(sender);
   if (!riding) return;
+  const mine = going = sending().catch(() => {}).then(() => { if (going === mine) going = null; });
+}
+async function sending() {
   try {
     if (hidden()) {
       if (up !== null) { await mine('DELETE', 'ride'); await mine('DELETE', 'hails'); up = null; }
       sentAt = Date.now();
     } else if (here && Date.now() - hereAt < 15000) {          // never send an old fix as a new one
       const r = await mine('PUT', 'ride', { body: { lat: +here.lat.toFixed(5), lng: +here.lng.toFixed(5), at: NOW } });
-      if (!r.denied) { sentAt = Date.now(); up = true; if (r.value && r.value.at > 0) sentClock = r.value.at; }
+      if (!r.denied) { sentAt = Date.now(); up = true; if (riding) store.set('riding', sentAt); if (r.value && r.value.at > 0) sentClock = r.value.at; }
       if (!riding) await mine('DELETE', 'ride');               // Stop was pressed while it was on its way
     }
   } catch { /* the screen says No signal once sentAt gets old */ }
@@ -164,6 +185,7 @@ $('home').onclick = () => {
   if (home) { home = null; store.set('home', null); draw(); return; }
   $('home').disabled = true;
   navigator.geolocation.getCurrentPosition(p => {
+    if (p.coords.accuracy > ROUGH) { blocked = true; $('home').disabled = false; draw(); return; }   // it would hide the wrong place
     home = { lat: p.coords.latitude, lng: p.coords.longitude };
     store.set('home', JSON.stringify(home)); $('home').disabled = false; blocked = false; draw();
   }, () => { blocked = true; $('home').disabled = false; draw(); }, FIX);
@@ -177,7 +199,7 @@ async function look() {
   try {
     const r = await mine('GET', 'hails');
     if (!riding) return;
-    const all = r.value || {}, newest = Math.max(sentClock, ...Object.values(all).map(h => h.at || 0));
+    const all = r.value || {}, newest = clock = Math.max(sentClock, ...Object.values(all).map(h => h.at || 0));
     hails = {};
     for (const [id, h] of Object.entries(all)) {
       if (newest - h.at > QUIET) mine('DELETE', 'hails/' + id).catch(() => {});
@@ -190,7 +212,7 @@ async function look() {
   looker = setTimeout(look, LOOK);
 }
 /* "at" is the database's clock, so old hails are judged by it too, not by this phone's. */
-let sentClock = 0;
+let sentClock = 0, clock = 0;
 $('pickup').onclick = async () => {
   const id = chosen;
   if (!id) return;
@@ -212,6 +234,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ri
 
 /* ---------- 5. the screens ---------- */
 let map = null, chariot = null, pins = {}, follow = true;
+const old = h => clock - h.at > FADE;                        // both by the database's clock
+const words = h => String(h.place || '').slice(0, 40);
 /* Keeps the chariot in view, and any rider within a 25 minute pull. */
 function frame() {
   const near = Object.values(hails).filter(h => metres(h, here) < 1500);
@@ -223,7 +247,7 @@ function draw() {
   for (const id of ['login', 'idle', 'riding', 'rider']) $(id).hidden = id !== page;
   $('empty').hidden = riding; $('map').hidden = $('logo').hidden = !riding;
   $('home').setAttribute('aria-pressed', !!home);
-  $('trouble').hidden = !blocked; if (blocked) say('trouble', 'Location off');
+  $('trouble').hidden = !blocked; if (blocked) sign('trouble', 'Location off');
   $('start').disabled = ending; $('leave').disabled = ending;
   if (!riding) { if (chariot) chariot.forget(); for (const p of Object.values(pins)) p.remove(); pins = {}; return; }
 
@@ -232,25 +256,33 @@ function draw() {
   if (here) { chariot.move(here); if (follow) frame(); }
   for (const id of Object.keys(pins)) if (!hails[id]) { pins[id].remove(); delete pins[id]; }
   for (const [id, h] of Object.entries(hails)) {
+    if (typeof h.lat !== 'number') continue;                    // this rider typed a place: listed below, not on the map
     if (!pins[id]) pins[id] = L.marker(h, { icon: pin('hail'), alt: 'Rider', zIndexOffset: 900 }).addTo(map).on('click', () => { chosen = id; draw(); });
     pins[id].setLatLng(h);
     pins[id].getElement().classList.toggle('on', id === chosen);
+    pins[id].getElement().classList.toggle('old', old(h));
   }
   const lateFix = Date.now() - Math.max(hereAt, startedAt) > 30000, lateSend = Date.now() - Math.max(sentAt, startedAt) > 20000;
-  const state = blocked ? 'Location off' : lateFix || lateSend ? 'No signal' : hidden() ? 'Hidden' : sleepy ? 'Sleepy' : 'Live';
+  const state = blocked || (rough && lateFix) ? 'Location off' : lateFix || lateSend ? 'No signal' : hidden() ? 'Hidden' : sleepy ? 'Screen may sleep' : 'Live';
   $('view').className = state === 'Live' || state === 'Hidden' ? '' : 'bad';
-  $('count').hidden = state.includes(' ');                      // keeps the screen at 5 words
-  say('state', state);
-  const n = Object.keys(hails).length;
-  say('count', n + (n === 1 ? ' hail' : ' hails'));
-  if (chosen && here) say('away', minutes(metres(here, hails[chosen])) + ' min');
+  sign('state', state);
+  if (chosen) { const h = hails[chosen]; say('away', typeof h.lat !== 'number' ? words(h) : ''); }
+  /* Typed places. Anyone can write one, so it is only ever shown as plain text. */
+  const typed = Object.entries(hails).filter(([, h]) => typeof h.lat !== 'number'), key = JSON.stringify(typed.map(([id, h]) => [id, words(h), old(h)]));
+  if (key !== $('asks').dataset.key) {
+    $('asks').dataset.key = key;
+    $('asks').replaceChildren(...typed.map(([id, h]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = words(h); b.className = old(h) ? 'old' : ''; b.onclick = () => { chosen = id; draw(); }; return b; }));
+  }
 }
-setInterval(() => { if (riding) draw(); }, 5000);
+setInterval(() => { if (riding) { awake(); draw(); } }, 5000);     // awake: some phones let go of the screen by themselves
 
 $('start').onclick = () => { follow = true; start(); };
 $('stop').onclick = stop;
 draw();
-if (refresh && store.get('riding')) start();                    // the page was reloaded mid-ride
+/* The page was reloaded, or the phone died and is back. A ride from the last half
+   hour carries on. Anything else, or a Stop that didn't get through, is cleared away
+   and waits for Start, so a phone switched on in storage doesn't give the place away. */
+if (refresh && store.get('riding')) { if (Math.abs(Date.now() - store.get('riding')) < AGAIN) start(); else stop(); }
 }
 </script>
 </body>

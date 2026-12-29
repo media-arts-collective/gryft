@@ -9,11 +9,17 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
 /* ---------- the data: plain web requests to the Firebase Realtime Database ----------
    /ride        { lat, lng, at }          the chariot. There only while a ride is on.
    /hails/<id>  { lat, lng, at }          one rider asking. Only the driver can list these.
+                { place, at }             the same, when the rider typed where they are.
                 { picked: true, at }      set by the driver, and the location goes away.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
 const NOW = { '.sv': 'timestamp' };
 const DB = (() => { try { return new URL(window.GRYFT.database); } catch { return null; } })();
+
+/* Gives up on a request after `ms`. Also works on phones too old for AbortSignal.timeout. */
+const within = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
+/* A location worse than this many metres is a guess from cell towers, or a phone with precise location off. */
+const ROUGH = 200;
 
 async function db(method, path, { body, token, last } = {}) {
   if (!DB) throw new Error('config.js is empty');
@@ -21,7 +27,7 @@ async function db(method, path, { body, token, last } = {}) {
   u.pathname = '/' + path + '.json';
   if (token) u.searchParams.set('auth', token);
   const r = await fetch(u, {
-    method, cache: 'no-store', keepalive: !!last, signal: last ? undefined : AbortSignal.timeout(8000),
+    method, cache: 'no-store', keepalive: !!last, signal: last ? undefined : within(8000),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (r.status === 401 || r.status === 403) return { denied: true };
@@ -34,8 +40,6 @@ function metres(a, b) {
   const k = Math.PI / 180, y = (b.lat - a.lat) * k, x = (b.lng - a.lng) * k * Math.cos((a.lat + b.lat) / 2 * k);
   return Math.hypot(x, y) * 6371000;
 }
-/* A pulled chariot: about 80 metres a minute, and streets are longer than a straight line. */
-const minutes = m => Math.max(1, Math.round(m * 1.3 / 80));
 
 /* ---------- the map ---------- */
 const NOLA = [29.955, -90.07];

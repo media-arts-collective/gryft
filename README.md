@@ -1,12 +1,12 @@
 # Gryft
 
-A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders see the chariot on a map and hail it. The driver logs in and shares the chariot's location.
+A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-Nothing is online yet. It passes tests in two desktop browsers against a local copy of Firebase. It hasn't been tried on real phones or on the real street map.
+This version passes a rehearsal in a page simulator: lost signal, dead phones, closed pages, locked screens, refused and rough locations. It hasn't been run in a real browser, on real phones or on the real street map.
 
 | Page | Address once it's live |
 |---|---|
-| Riders (goes in the QR code) | `gryft.kreweofvaporwave.com` |
+| Rider or worker, two pictures (goes in the QR code) | `gryft.kreweofvaporwave.com` |
 | Driver, with a login | `gryft.kreweofvaporwave.com/driver/` |
 | Tipping, a joke, no real money | `gryft.kreweofvaporwave.com/tip/` |
 
@@ -15,7 +15,7 @@ Nothing is online yet. It passes tests in two desktop browsers against a local c
 - `docs/` is the whole website. Plain HTML and JavaScript, no build step.
 - `docs/config.js` is the only file to fill in.
 - `database.rules.json` decides who can read and write locations.
-- `test/` has the tests. They need Node, the Firebase command line tools and a headless Chromium. See the comment in `test/run.sh`.
+- `test/` has the tests. They need Node, the Firebase command line tools and a headless Chromium. See the comment in `test/run.sh`. The rehearsal needs only Node and the `jsdom` package: `MODS=<folder where jsdom is installed> node test/rehearse.mjs`, about 40 seconds.
 
 ## Set it up
 
@@ -32,7 +32,7 @@ It needs no payment card. The database and the pages can be set up separately. T
 
 ### The pages
 
-Until the database exists, riders see the "No chariots near you" screen and the driver page can't log in.
+Until the database exists, the Ride button is grayed out, because nothing could be sent, and the driver page can't log in.
 
 1. Settings > Pages > Deploy from a branch > `main` and `/docs`.
 2. Settings > Pages > Custom domain. Do this before adding the domain record.
@@ -43,17 +43,43 @@ Until the database exists, riders see the "No chariots near you" screen and the 
 
 Put the database address and the Web API key in `docs/config.js`, as `database` and `webKey`. The web key isn't a password, and Google says it can sit in a page's code while it's restricted to Firebase services. The rules protect the data.
 
+### The first page
+
+Two pictures and no words. The person opens the ride page, the horse opens the driver page. The choice is kept on that phone only, and the next visit skips the pictures. A way to switch belongs in a settings menu, which isn't built. While testing, open the address with `#reset` on the end.
+
+The driver page still has one kind of login, for whoever carries the chariot's phone. Other workers stop at the login.
+
+### The season pass
+
+The first press of Ride opens the season pass, one payment. Its price and payment link are in the `pass` part of `docs/config.js`. While `link` is empty it's a pretend prompt marked "Test" that charges nothing.
+
+These pages never see a card. A payment company's page takes it and sends the rider back to `?paid`. The phone then keeps a "paid" mark, which anyone can fake, so it proves nothing to the driver. The payment company's own list says who paid.
+
+### Requests
+
+Ride asks for a chariot whether or not one is out. The database takes requests only during a ride, so before that the rider's own page holds the request and sends it when the driver presses Start. So the page has to be on the screen after Start is pressed.
+
+The phone keeps the open request for 10 minutes, with no position in it. A reload, a look at the tip page, or closing the page and opening it again carries on with it. Closing the page takes the rider off the driver's map until then.
+
+### Typed locations
+
+The ride page fills in "Current location". If the rider edits it, the driver gets the words, up to 40 characters, and no position. That needs the `place` lines in `database.rules.json`. With the older rules a typed location is refused, and the button goes back to "Ride".
+
 ## Check that it works
 
-- Open the rider page with no ride running. It says "No chariots near you".
-- Log in on the driver page on one phone, allow location, press Start.
-- The chariot appears on another phone. Hail it, then press the dot and Pickup on the driver phone.
-- Press Stop. The chariot disappears from the rider page.
+- Open the ride page with no ride running and press Ride. The button turns to "Cancel" and the page stays as it is. Keep it open.
+- Log in on the driver page on another phone, allow location, press Start.
+- The chariot appears on the rider's phone, and the rider's dot on the driver phone. Press the dot, then Pickup.
+- Do it again with a typed location. The words show up on the driver phone. Press them, then Pickup.
+- Press Stop. The map goes away on the rider's phone.
 - Try an iPhone and an Android phone, outdoors, each as driver and rider. Leave the driver phone untouched for 30 minutes and see that it stays awake.
 
 ## Good to know
 
 - The chariot shows only during a ride. A location older than 5 minutes is withheld.
-- Only a listed driver can see riders, and only while they hail.
+- Only a listed driver can see riders, and only while they hail. A phone in a pocket sends nothing, so after a minute its dot is faded, and after 10 minutes it's gone.
+- Locations worse than 200 metres are ignored, because they put people in the wrong place. The driver page then shows the crossed pin, and the ride page empties its box for typing. On a phone, that's usually precise location switched off.
+- If the driver phone dies, the page carries on by itself when it's opened within 30 minutes. Later than that it waits for Start.
 - The free plan allows 100 phones connected at once (Firebase's pricing page, Dec 28, 2026).
-- Text rule for any new screen: no prose, no slogans, 5 words a screen.
+- Text rule for any screen: a word is there only because the krewe asked for it or the page can't work without it. No slogans, no jokes, no made-up numbers, 5 words a screen at most.
+- Trouble on the driver page is a red picture: a crossed pin for location off, crossed waves for no signal, a crossed lock for a wrong login, a moon when the phone may go to sleep. A house means the location is hidden near storage.
