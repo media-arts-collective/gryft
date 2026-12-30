@@ -11,7 +11,7 @@
 </head>
 <body>
 <main id="view">
-  <!-- The first page: two choices, no words. Then where the rider is, and Ride. -->
+  <!-- The first page: two choices, no words. Then a map, where the rider is, and Ride. -->
   <div id="choose" hidden>
     <button id="patron" type="button" aria-label="Ride"><svg viewBox="0 0 200 200" aria-hidden="true">
       <path d="M128 118C140 104 146 84 148 58" fill="none" stroke="#fff" stroke-width="21" stroke-linecap="round"/><path d="M140 52L132 34M147 48L145 24M155 49L159 27M161 56L173 42" stroke="#fff" stroke-width="8.500" stroke-linecap="round"/><circle cx="150" cy="54" r="12.500" fill="#fff"/>
@@ -24,7 +24,6 @@
       <path d="M15 84C30 98 50 99 66 91" fill="none" stroke="var(--ink)" stroke-width="13"/><path d="M15 84C30 98 50 99 66 91" fill="none" stroke="#ffc23d" stroke-width="7"/><circle cx="33" cy="93" r="5.500" fill="#ffc23d" stroke="var(--ink)" stroke-width="3"/><path d="M33 93L-60 80" stroke="var(--ink)" stroke-width="4"/>
       <path d="M48 24C54 40 56 56 54 72M75 40C73 52 70 64 65 75M52 56L71 60" fill="none" stroke="var(--ink)" stroke-width="3.500" stroke-linecap="round"/></svg></button>
   </div>
-  <form id="to" hidden><input id="where" type="text" maxlength="40" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="go"><button class="go" id="go">Ride</button></form>
   <!-- The payment step. No card box here, ever: a payment company's own page takes the card. -->
   <div id="pay" hidden>
     <button class="shut" id="shut" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -34,6 +33,8 @@
 
   <div id="map" hidden></div>
   <button class="logo" id="logo" type="button" aria-label="Center" data-mark hidden></button>
+  <!-- The box sits at the top, where a phone's keyboard can't cover it. -->
+  <form class="card" id="to" hidden><input id="where" type="text" maxlength="40" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="go"><button class="go" id="go">Ride</button></form>
 
   <section class="card" id="ride" hidden>
     <div class="row">
@@ -48,6 +49,7 @@
 <script src="lib/leaflet.js"></script>
 <script src="config.js"></script>
 <script src="lib/gryft.js"></script>
+<script src="lib/corners.js"></script>
 <script>
 {
 const POLL = 3000;           // ms between looks at the chariot
@@ -80,28 +82,44 @@ function choose(s) {
 $('patron').onclick = () => choose('patron');
 $('worker').onclick = () => choose('worker');
 
-/* The location field fills itself in when the phone gives a location. No address
-   is looked up, because that would send the rider's position to someone else.
-   Left alone, Ride sends the phone's location. Edited, Ride sends the words
-   instead, and the location stays on the phone. */
-const HERE_WORDS = 'Current location';
-let filled = false, tries = 0, place = '';
-function fill() {
-  if (filled || asked || side !== 'patron' || !navigator.geolocation) return;
-  filled = true;
-  const again = () => { if (++tries < 6) setTimeout(() => { filled = false; if (!$('where').value) fill(); }, 3000); };
-  navigator.geolocation.getCurrentPosition(p => {
-    if (p.coords.accuracy > ROUGH) again();                   // the first one is often rough
-    else if (!$('where').value && document.activeElement !== $('where')) $('where').value = HERE_WORDS;
-  }, e => { if (e.code !== 1) again(); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+/* Where the rider is, once the phone shares it: a dot on the map, and the nearest
+   corner in the box. The corners are a list in lib/corners.js, so nobody is asked
+   to look one up. The position stays on the phone until Ride is pressed.
+   Left alone, the box means the phone's location, and that is what Ride sends.
+   Edited, Ride sends the words instead, and the location stays on the phone. */
+const HERE_WORDS = 'Current location';                        // for a rider who isn't near a listed corner
+const NEAR = 150;                                             // metres
+let seek = null, denied = false, spot = null, auto = '', place = '';
+function corner(p) {
+  let best = null, gap = NEAR;
+  for (const c of CORNERS) { const m = metres(p, c); if (m < gap) { gap = m; best = c; } }
+  return best ? best.name : HERE_WORDS;
 }
+function fill() {
+  const box = $('where'), ours = !box.value || box.value === auto;
+  if (!spot || !ours || (asked ? place : document.activeElement === box)) return;
+  auto = corner(spot); if (box.value !== auto) box.value = auto;
+}
+/* Watches while the ride page is open, so a slow or late yes still counts. Once a
+   request is waiting and the dot is up, it rests. During a ride, hail() has its own. */
+function look(want) {
+  if (!want || denied) { if (seek !== null) navigator.geolocation.clearWatch(seek); seek = null; return; }
+  if (seek !== null || !navigator.geolocation) return;
+  const mine = seek = navigator.geolocation.watchPosition(p => {
+    if (seek !== mine || p.coords.accuracy > ROUGH) return;   // a rough one would put the dot in the wrong place
+    spot = { lat: p.coords.latitude, lng: p.coords.longitude };
+    fill(); draw();
+  }, e => { if (e.code === 1 && seek === mine) { denied = true; spot = null; draw(); } }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+}
+/* Location switched on after a no, in the phone's settings. Some phones never tell the page. */
+try { navigator.permissions.query({ name: 'geolocation' }).then(s => { s.onchange = () => { if (s.state !== 'denied') { denied = false; draw(); } }; }).catch(() => {}); } catch { /* an older phone */ }
 $('where').onfocus = () => { if (!asked) $('where').select(); };
 $('to').onsubmit = e => {
   e.preventDefault();
   if (asked || at !== 'form' || !DB) return;
   const words = $('where').value.replace(/\s+/g, ' ').trim();
   if (!words) { $('where').focus(); return; }
-  place = words === HERE_WORDS ? '' : words.slice(0, 40);
+  place = words === auto || words === HERE_WORDS ? '' : words.slice(0, 40);
   $('where').blur();
   if (owes()) prompt_pay(); else ask();
 };
@@ -159,33 +177,48 @@ function fresh(feed) {
 /* ---------- 2. the screens ---------- */
 let map = null, chariot = null, mePin = null, follow = true, ride = null, good = false;
 let me = null, picked = false;
-/* The map shows once a request is in and the chariot is out. Until then the rider stays on the same page. */
+let was = false, framed = '';
+/* The map is there from the start. Once a request is in and the chariot is out, it follows the two of them. */
 function draw() {
-  const on = asked && !!ride;
+  const on = asked && !!ride, form = side === 'patron' && at === 'form';
   $('choose').hidden = side === 'patron' || side === 'worker';
-  $('to').hidden = side !== 'patron' || at !== 'form' || on;
+  $('to').hidden = !form || on;
   $('pay').hidden = at !== 'pay';
-  for (const id of ['map', 'logo', 'ride']) $(id).hidden = !on;
+  $('map').hidden = !form; $('logo').hidden = $('ride').hidden = !on;
   $('view').className = on && !good ? 'lost' : '';
   $('where').readOnly = asked;
   say('go', asked ? 'Cancel' : 'Ride'); $('go').classList.toggle('quiet', asked);
   $('go').disabled = !DB;                                     // no database yet: nothing can be sent, so nothing can be pressed
-  if (!on) { if (chariot) chariot.forget(); if (side === 'patron') fill(); return; }
+  look(form && !on && !document.hidden && !(asked && spot));
+  if (!form) return;
   if (!map) {
     map = makeMap(); chariot = makeChariot(map, POLL);
     map.on('dragstart', () => { follow = false; });
     $('logo').onclick = () => { follow = true; frame(); };
-    follow = true; map.setView(ride, 16, { animate: false });
   }
   map.invalidateSize();
+  const dot = on ? me : spot;
+  if (dot && !mePin) mePin = L.marker(dot, { icon: pin(), interactive: false, keyboard: false }).addTo(map);
+  if (dot) mePin.setLatLng(dot); else if (mePin) { mePin.remove(); mePin = null; }
+  if (!on) { was = false; chariot.forget(); around(); return; }
+  if (!was) { was = true; framed = ''; follow = true; map.setView(ride, 16, { animate: false }); }
   if (good) chariot.move({ lat: ride.lat, lng: ride.lng }); else chariot.forget();
-  if (me && !mePin) mePin = L.marker(me, { icon: pin(), interactive: false, keyboard: false }).addTo(map);
-  if (me) mePin.setLatLng(me); else if (mePin) { mePin.remove(); mePin = null; }
   if (follow) frame();
 
   say('hail', picked ? 'Tip' : 'Cancel');
   $('hail').classList.toggle('quiet', !picked);
   $('gift').hidden = picked;
+}
+/* Before a ride: the Marigny and the blocks around it, the same for everyone. A rider
+   outside it gets a wider map with their dot on it. Moves only when that changes, so
+   a map the rider dragged stays put. */
+const MARIGNY = L.latLngBounds([29.9590, -90.0605], [29.9715, -90.0470]);
+function around() {
+  const out = spot && !MARIGNY.contains(spot), key = out ? spot.lat.toFixed(2) + spot.lng.toFixed(2) : 'marigny';
+  if (key === framed) return;
+  framed = key;
+  const all = L.latLngBounds(MARIGNY.getSouthWest(), MARIGNY.getNorthEast());
+  map.fitBounds(out ? all.extend(spot) : all, { paddingTopLeft: [16, 104], paddingBottomRight: [16, 48], animate: false });
 }
 function frame() {
   if (!map || !good) return;
@@ -267,14 +300,14 @@ async function tick() {
   draw();
   timer = setTimeout(tick, POLL + Math.random() * 500);
 }
-document.addEventListener('visibilitychange', () => { tick(); if (!document.hidden) pulse(); });
+document.addEventListener('visibilitychange', () => { draw(); tick(); if (!document.hidden) pulse(); });
 addEventListener('pageshow', e => { if (e.persisted) { leaving = false; draw(); tick(); } });
 addEventListener('storage', e => { if (e.key === ASK && asked && !picked && elsewhere()) cancel(false); });
 if (side === 'worker') location.replace('driver/');
 else {
   let k = side === 'patron' ? kept() : null; if (k && !(Math.abs(Date.now() - k.at) < KEPT)) { forget(); k = null; }
   /* A request is still open: carry on with it, under the same name. */
-  if (k) { asked = true; askId = k.id; place = String(k.place || ''); $('where').value = place || HERE_WORDS; keep(); tick(); }
+  if (k) { asked = true; askId = k.id; place = String(k.place || ''); $('where').value = place || (auto = HERE_WORDS); keep(); tick(); }
   draw();
 }
 }

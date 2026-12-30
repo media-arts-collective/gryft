@@ -14,8 +14,9 @@ This version passes a rehearsal in a page simulator: lost signal, dead phones, c
 
 - `docs/` is the whole website. Plain HTML and JavaScript, no build step.
 - `docs/config.js` is the only file to fill in.
+- `docs/lib/corners.js` lists 617 street corners, from OpenStreetMap. `tools/corners.html` makes the list again.
 - `database.rules.json` decides who can read and write locations.
-- `test/` has the tests. They need Node, the Firebase command line tools and a headless Chromium. See the comment in `test/run.sh`. The rehearsal needs only Node and the `jsdom` package: `MODS=<folder where jsdom is installed> node test/rehearse.mjs`, about 40 seconds.
+- `test/` has the tests. They need Node, the Firebase command line tools and a headless Chromium. See the comment in `test/run.sh`. `test/where.html` tests the map and location in any browser: serve the repository and open it. The rehearsal needs only Node and the `jsdom` package: `MODS=<folder where jsdom is installed> node test/rehearse.mjs`, about 40 seconds.
 
 ## Set it up
 
@@ -63,9 +64,13 @@ Ride asks for a chariot whether or not one is out. The database takes requests o
 
 The phone keeps the open request for 10 minutes, with no position in it. A reload, a look at the tip page, or closing the page and opening it again carries on with it. Closing the page takes the rider off the driver's map until then.
 
-### Typed locations
+### The map and the location
 
-The ride page fills in "Current location". If the rider edits it, the driver gets the words, up to 40 characters, and no position. That needs the `place` lines in `database.rules.json`. With the older rules a typed location is refused, and the button goes back to "Ride".
+The ride page opens on a map of the Marigny and the blocks around it, the same for everyone. When the phone shares its location, a dot goes on the map and the box fills in with the nearest corner, from the French Quarter to the Industrial Canal. Anywhere else it says "Current location". Nothing is sent until Ride is pressed.
+
+The corner comes from the list in `docs/lib/corners.js`, so no outside service looks it up. The map pictures come from OpenStreetMap's servers. Inside the Marigny everyone asks for the same pictures. For a rider outside it, the map widens to show their dot, so OpenStreetMap can tell roughly which area it shows.
+
+If the rider edits the box, the driver gets the words, up to 40 characters, and no position. That needs the `place` lines in `database.rules.json`. With the older rules a typed location is refused, and the button goes back to "Ride".
 
 ## Check that it works
 

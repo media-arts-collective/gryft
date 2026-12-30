@@ -107,7 +107,7 @@ export class Phone {
   tap(q) { if (!this.shown(q)) throw new Error('not on screen: ' + q); if (!this.$(q).disabled) this.$(q).click(); }
   type(q, t) { this.$(q).value = t; }
   // rider
-  get rider() { if (this.shown('#choose')) return 'choose'; if (this.shown('#pay')) return 'pay'; const lost = this.$('#view').className === 'lost'; if (this.shown('#map')) return this.$('#hail').textContent + (lost ? ' gray' : ' map'); return this.$('#go').textContent + ' form'; }
+  get rider() { if (this.shown('#choose')) return 'choose'; if (this.shown('#pay')) return 'pay'; const lost = this.$('#view').className === 'lost'; if (this.shown('#ride')) return this.$('#hail').textContent + (lost ? ' gray' : ' map'); return this.$('#go').textContent + ' form'; }
   async ride(where) { if (!this.dom) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); this.tap('#go'); if (this.shown('#pay')) this.tap('#paid'); }
   // driver
   get driver() { for (const p of ['login', 'idle', 'riding', 'rider']) if (this.shown('#' + p)) return p === 'riding' ? this.$('#state').getAttribute('aria-label') : p; }
