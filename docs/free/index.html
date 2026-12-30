@@ -262,7 +262,7 @@ addEventListener('pageshow', e => { if (e.persisted) { if (ride) step(); else dr
 if (location.hash === '#reset') { note(KEY, null); history.replaceState(null, '', location.pathname); }
 draw_offer();
 { let k = null; try { k = JSON.parse(got(KEY)); } catch { /* not ours */ }
-  if (k && k.goal && k.me && k.fees && Math.abs(Date.now() - k.since) < HELD) { ride = k; go_on(); } else draw(); }
+  if (k && k.goal && k.me && k.fees && Math.abs(Date.now() - k.since) < HELD && FAST === 1) { ride = k; go_on(); } else draw(); }
 }
 </script>
 </body>

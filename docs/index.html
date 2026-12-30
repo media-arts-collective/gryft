@@ -298,7 +298,7 @@ draw_offer();
 if (!elsewhere) { 
   if (mine) { note('gryft.krewe', mine.trim()); history.replaceState(null, '', location.pathname + location.hash); }
   const k = parse(KEY, null); if (G.server) pay_up();
-  if (k && k.goal && k.me && k.fees && Math.abs(Date.now() - k.since) < HELD) { ride = k; be(k.mode || 'play'); go_on(); } else { be(mode); if (mode === 'waiting') knock(); }
+  if (k && k.goal && k.me && k.fees && Math.abs(Date.now() - k.since) < HELD && !(QUICK && k.mode !== 'krewe')) { ride = k; be(k.mode || 'play'); go_on(); } else { be(mode); if (mode === 'waiting') knock(); }
 }
 }
 </script>
