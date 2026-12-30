@@ -58,8 +58,8 @@ Rider: the location box and Ride, then Cancel, then Tip after a pickup. Driver: 
 
 Each ride costs $10, paid when it's asked for. Ride opens the payment company's page, and there is no page of ours before it. The link is in `docs/config.js`, under `pay`, and takes real money. The price is on that page only. After paying, people come back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side, and the request goes out by itself with the place they had set.
 
-- Ride is gray while no chariot is out, so nobody pays for nothing.
-- One payment is one ride. The driver's pickup uses it up. After a cancel, or when nobody comes, it stays on that phone, and the next Ride skips the payment. If the driver stops while someone is paying, the same.
+- Ride works all the time, also with no chariot out, once there's a place in the box. So somebody can pay on a day when nobody drives. The payment stays on their phone for another day, and refunds are made by hand on the payment company's side.
+- One payment is one ride. The driver's pickup uses it up. After a cancel, or when nobody comes, it stays on that phone, and the next Ride skips the payment. 
 - It's kept in that phone's browser only. Another phone, another browser or cleared website data doesn't have it. Refunds are made on the payment company's side.
 - Coming back to `?paid` twice adds nothing. It counts after a press of Ride, or the first time ever in that browser. If the payment company can put its own number in the address, `?paid=cs_...`, each number counts exactly once.
 - There is no server, so nothing checks the payment. Somebody who types the address after a press of Ride rides free. The payment company's own list says who paid.
@@ -71,9 +71,9 @@ With an empty `pay`, nobody is asked to pay. To test without paying: press Ride,
 
 ### Requests
 
-The database takes requests only during a ride. If the driver stops while a rider waits, the rider's own page holds the request and sends it at the next Start, as long as it's on the screen.
+The database takes requests only during a ride: its rules refuse one when the chariot's last location is over 5 minutes old. With no chariot out, or when the driver stops while a rider waits, the rider's own page holds the request. The page shows the place and Cancel, and sends the request by itself within a few seconds of the next Start, as long as it's on the screen. With the phone locked or the page closed, the driver sees nothing until the rider looks at the page again.
 
-The phone keeps the open request for 10 minutes, with no position in it. A reload, or closing the page and opening it again, carries on with it. Closing the page takes the rider off the driver's map until then.
+The phone keeps the open request for 10 minutes, or 12 hours if no chariot was out when the page was last open, with no position in it. A reload, or closing the page and opening it again, carries on with it. Closing the page takes the rider off the driver's map until then.
 
 A pickup leaves a mark in the database, with no place in it, so a phone that was in a pocket still learns about it after the ride. The rider's page clears it, or the driver's page after a day.
 
@@ -91,11 +91,11 @@ If the rider edits the box, the driver gets the words, up to 40 characters, with
 
 ## Check that it works
 
-- Open the ride page with no ride running. Ride is gray. Keep it open.
+- Open the ride page with no ride running. Press Ride, pay, or go to `/?paid` instead. The button says Cancel. Keep the page open.
 - Log in on the driver page on another phone, allow location, press Start. The page asks for the location right after the login.
-- Ride lights up on the rider's phone. Press it, pay, or go to `/?paid` instead. The chariot appears there, and the rider's dot on the driver phone. Press the dot to see the corner, then press it again to mark them picked up.
+- The chariot appears on the rider's phone within a few seconds, and the rider's dot on the driver phone. Press the dot to see the corner, then press it again to mark them picked up.
 - Do it again with a typed location. The words show up on the driver phone. Press them twice, a second apart.
-- Press Stop. Ride goes gray on the rider's phone.
+- Press Stop. The chariot goes off the rider's map.
 - Try an iPhone and an Android phone, outdoors, each as driver and rider. Leave the driver phone untouched for 30 minutes and see that it stays awake.
 
 ## Good to know
