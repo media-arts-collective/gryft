@@ -4,7 +4,8 @@
 
    No key is ever written here: this file is public. They go in the script's own settings,
    Project Settings, Script properties:
-     STRIPE_KEY, STRIPE_PUBLIC   the live pair: a restricted key (rk_live_) and pk_live_
+     STRIPE_KEY, STRIPE_PUBLIC   the live pair: a key with only three permissions (rk_live_ or
+                                sk_live_, Stripe uses both) and pk_live_
      TEST_KEY, TEST_PUBLIC       the test mode pair, for test/pay.html. No real money
      OPEN                        yes, and krewe phones can really be charged while the driver's
                                  switch is on. Anything else, and nobody can be
@@ -72,7 +73,7 @@ function doPost(e) {
 }
 const answer = v => ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON);
 /* The two pairs can't be mixed up: test keys never open the site, and live ones never run a test. */
-const ready = (at, t) => t ? /^[sr]k_test_/.test(at.key) && /^pk_test_/.test(at.pub) : prop('OPEN') === 'yes' && /^rk_live_/.test(at.key) && /^pk_live_/.test(at.pub);
+const ready = (at, t) => t ? /^[sr]k_test_/.test(at.key) && /^pk_test_/.test(at.pub) : prop('OPEN') === 'yes' && /^[rs]k_live_/.test(at.key) && /^pk_live_/.test(at.pub);
 
 /* ---------- the database, as its owner ---------- */
 function db(method, path, body) {
@@ -292,10 +293,13 @@ function start() {
   say('every hour', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyHours(1).create(); });
   for (const [n, k, p, t] of [['Stripe test mode', 'TEST_KEY', 'TEST_PUBLIC', true], ['Stripe live', 'STRIPE_KEY', 'STRIPE_PUBLIC', false]]) say(n, () => {
     const at = { key: prop(k), pub: prop(p) };
-    if (!(t ? /^[sr]k_test_/ : /^rk_live_/).test(at.key)) return k + ' is missing or of the wrong kind';
+    if (!(t ? /^[sr]k_test_/ : /^[rs]k_live_/).test(at.key)) return k + ' is missing or of the wrong kind';
     if (!(t ? /^pk_test_/ : /^pk_live_/).test(at.pub)) return p + ' is missing or of the wrong kind';
     stripe(at, 'get', 'payment_intents?limit=1'); stripe(at, 'get', 'charges?limit=1');
     stripe(at, 'post', 'payment_method_domains', { domain_name: SITE });      // for Apple Pay and Google Pay on the site
+    if (t) return;
+    let more = true; try { stripe(at, 'get', 'customers?limit=1'); } catch (x) { more = !/^Stripe 40[13] /.test(x.message); }
+    if (more) return 'works, but NO: this key can do more than it needs. Set all but the three permissions to None';
   });
 }
 /* ---------- one long window, for testing with real cards: press Run, once ----------

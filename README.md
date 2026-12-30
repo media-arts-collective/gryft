@@ -45,7 +45,7 @@ Ride puts a hold on the card for the most a ride can cost: a cent or two, and ea
 ### Put the server in place
 
 1. On [script.google.com](https://script.google.com), signed in as the account that owns the Firebase project: a new project, with what `node tools/pack.mjs` prints as its code, which is `server/Code.gs` without the comments, and `server/appsscript.json` as its manifest (Project Settings has a box that shows it). It's there since December 30, 2026, as "Gryft server".
-2. Project Settings > Script properties: `TEST_KEY` and `TEST_PUBLIC`, Stripe's test pair, then `STRIPE_KEY` and `STRIPE_PUBLIC`, the live pair. The live secret key is a restricted one that can write PaymentIntents, Charges and Refunds, and Payment method domains, and do nothing else. No key goes anywhere but here.
+2. Project Settings > Script properties: `TEST_KEY` and `TEST_PUBLIC`, Stripe's test pair, then `STRIPE_KEY` and `STRIPE_PUBLIC`, the live pair. The live secret key (it may start with `rk_live_` or `sk_live_`) is a limited one that can write PaymentIntents, Charges and Refunds, and Payment method domains, and do nothing else. No key goes anywhere but here.
 3. Run `start`, and allow what Google asks. The log says what works. Its first line, `code:` and twelve letters and digits, is the last line but one of `node test/server-local.mjs` when the code in Google is the code here.
 4. Deploy > New deployment > Web app, run as yourself, open to anyone. After a change to the code: Manage deployments > edit > New version, and the address stays.
 5. Publish `database.rules.json`, which has a line for the switch.
