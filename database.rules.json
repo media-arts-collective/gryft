@@ -9,7 +9,12 @@
       "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2" },
       "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8" },
       "at": { ".validate": "newData.val() === now" },
+      "by": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
       "$other": { ".validate": false }
+    },
+    "market": {
+      ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true && !newData.exists()"
     },
     "doors": {
       ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true"

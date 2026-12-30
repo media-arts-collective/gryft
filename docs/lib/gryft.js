@@ -7,7 +7,8 @@ const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentCol
 document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
 
 /* ---------- the data: plain web requests to the Firebase Realtime Database ----------
-   /ride        { lat, lng, at }          the chariot, while the driver shares it. Only drivers read this one.
+   /ride        { lat, lng, at, by }      the chariot, while the driver shares it, and the name saved on the driver's
+                                          page. Only drivers read this one, and the server.
    /hails/<id>  { lat, lng, at }          one rider asking. Only the driver can list these.
                 { place, at }             the same, when the rider typed where they are.
                 { place, lat, lng, at }   the same, when the page knows the typed place.
@@ -19,6 +20,8 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
                                           somebody who opened such a link can work out, see door_of()
    /riders/<door>/<id>  { lat, lng, at }  a krewe rider, from Ride until the ride ends. With place, the
                                           words they typed. { picked: true, at } once the driver has them
+   /market      { cents, at, stop: true } the paying ride's price. Only the server writes it. stop: it reached
+                                          $100 and no more rides are sold, until a driver clears it away.
    /doors       { <door>: 'lux' }         the doors there are, or 'krewe'. Edited in the console only, read by drivers.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
