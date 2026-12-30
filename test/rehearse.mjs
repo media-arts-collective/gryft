@@ -18,7 +18,7 @@ const paying = (name, search) => scene('paid ride, ' + name, async ({ ok, D, R, 
     await R.ride(where); const kept = R.$('#where').value; ok(where + ': Ride opens the $10 page', /^https:\/\/buy\.stripe\.com\/\w+$/.test(R.went), R.went); ok('with no request yet', !db.hails().length); R.shut(); await sleep(60);
     await R.open(); ok('gone back unpaid: the place is there', R.rider === FORM && R.$('#where').value === kept, R.$('#where').value); await when(() => !R.$('#go').disabled); R.tap('#go'); R.shut(); await sleep(60);
     R.search = search(lat); await R.open(); ok('paid: the place is there', R.$('#where').value === kept, R.$('#where').value); ok('and the driver gets it by itself', await when(() => D.pins === 1, 15) && db.hails()[0].place === kept && (lat ? Math.abs(db.hails()[0].lat - lat) < .001 : !db.hails()[0].lat), JSON.stringify(db.hails()[0]));
-    await D.pickup(D.$('.pin.hail') ? '.pin.hail' : '#asks button'); ok('picked up: Tip', await when(() => R.rider === TIP, 15), R.rider); ok('and the payment is used up', !R.store.get('gryft.fare'), R.store.get('gryft.fare')); R.shut(); await R.open(); }
+    await D.pickup(D.$('.pin.hail') ? '.pin.hail' : '#asks button'); ok('picked up: Tip', await when(() => R.rider === TIP, 15), R.rider); ok('and the payment is used up', !R.store.get('gryft.fare'), R.store.get('gryft.fare')); ok('and the mark is cleared away', await when(() => !db.hails().length)); R.shut(); await R.open(); }
   await R.ride('Royal & Frenchmen'); ok('the next ride is charged', !!R.went, R.went); });
 paying('?paid', () => '?paid'); paying('with a number', lat => '?paid=cs_test_' + (lat ? 'b' : 'a'));
 

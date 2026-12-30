@@ -14,7 +14,7 @@ This version passes a rehearsal with stand-in phones in a real browser: lost sig
 
 - `docs/` is the whole website. Plain HTML and JavaScript, no build step.
 - `docs/config.js` is the only file to fill in.
-- `docs/lib/corners.js` lists 1,265 street corners and `docs/lib/addresses.js` the house numbers on 148 streets, both from OpenStreetMap. `docs/lib/places.js` finds a typed place in them. `tools/places.html` makes the lists again.
+- `docs/lib/corners.js` lists 1,265 street corners and `docs/lib/addresses.js` the house numbers on 148 streets, both around the Marigny. `docs/lib/city.js` has the house numbers on every street in New Orleans, a little less exactly, and the names of bars, hotels and parks from the French Quarter to Bywater. All of it is from OpenStreetMap. `docs/lib/places.js` finds a typed place in them. `tools/places.html` and `tools/city.html` make the lists again. After changing one, raise the number after its name in the pages, because browsers keep the old file for ten minutes.
 - `database.rules.json` decides who can read and write locations.
 - `test/` has the tests. Two run in any browser with nothing to install: serve the repository and open `test/where.html`, every page with a pretend phone and database, or `test/rehearse.html`, a driver and riders with bad signal, dead phones and closed pages. `node test/rules-local.mjs` tests the rules against a stand-in for the database. `test/run.sh` runs the rest against Google's own emulator and needs the Firebase command line tools and a headless Chromium: it was changed for one button a page and $10 a ride on December 29, 2026 and hasn't been run since.
 
@@ -81,7 +81,7 @@ A pickup leaves a mark in the database, with no place in it, so a phone that was
 
 The ride page opens on a map of the Marigny and the blocks around it, the same for everyone. When the phone shares its location, a dot goes on the map and the box fills in with the nearest corner, from the French Quarter to the Industrial Canal and as far back as about North Broad. Anywhere else it says "Current location". Nothing is sent until Ride is pressed.
 
-Typing a corner or an address moves the map and the dot there: "frenchmen and chartres", "2405 port st", small slips included. A street by itself is shaded, not dotted. Enter only looks the place up. The Ride button asks for the ride. A place the page can't find leaves the map alone and still goes to the driver as words.
+Typing a corner or an address moves the map and the dot there: "frenchmen and chartres", "2405 port st", "3000 magazine st, new orleans, la", small slips included. Any address or corner in New Orleans works, and so do bars, hotels and parks from the French Quarter to Bywater by name. A number that a street hasn't got shades the street. A street by itself is shaded, not dotted. Enter only looks the place up. The Ride button asks for the ride. A place the page can't find leaves the map alone and still goes to the driver as words.
 
 Computers often know their location only roughly. Worse than 200 metres is shaded as an area with no dot, and the box waits for words. Worse than 5 kilometres isn't shown.
 
