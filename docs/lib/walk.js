@@ -14,9 +14,12 @@ const turn = (a, b, c) => Math.sign((b.lng - a.lng) * (c.lat - a.lat) - (b.lat -
 const walled = (a, b) => WALLS.some(([c, d]) => Math.max(a.lat, b.lat) >= Math.min(c.lat, d.lat) && Math.max(c.lat, d.lat) >= Math.min(a.lat, b.lat) && Math.max(a.lng, b.lng) >= Math.min(c.lng, d.lng) && Math.max(c.lng, d.lng) >= Math.min(a.lng, b.lng) && turn(a, b, c) * turn(a, b, d) <= 0 && turn(c, d, a) * turn(c, d, b) <= 0);
 const BLOCK = 230;                                            // metres to the first corner, at most: about a long block
 const nearby = p => CORNERS.map((c, i) => [i, metres(p, c)]).filter(([i, d]) => d < BLOCK && NEXT[i].length).sort((a, b) => a[1] - b[1]).slice(0, 8).filter(([i]) => !walled(p, CORNERS[i]));
+/* The streets, and what lies across them, are known from the Quarter to the canal only. Anywhere else
+   there is no walk, however short, because nobody knows what is in between. */
+const known = p => nearby(p).length > 0;
 /* The shortest safe walk: { dist, path }, the corners in order, or null when there is none. */
 function route(a, b) {
-  if (metres(a, b) < 120 && !walled(a, b)) return { dist: metres(a, b), path: [] };
+  if (metres(a, b) < 120 && known(a) && known(b) && !walled(a, b)) return { dist: metres(a, b), path: [] };
   const last = new Map(nearby(b)), best = new Map(), from = new Map(), open = nearby(a).map(([i, d]) => (best.set(i, d), i));
   let end = null, dist = Infinity;
   while (open.length) {
@@ -28,6 +31,14 @@ function route(a, b) {
   if (end === null) return null;
   const path = []; for (let i = end; i !== undefined; i = from.get(i)) path.unshift(CORNERS[i]);
   return { dist, path };
+}
+/* A dot that walks by itself, where there is no walk: straight on. The page draws no way there. */
+function straight(a, b, on) { const k = Math.min(1, on / Math.max(1, metres(a, b))); return { lat: a.lat + (b.lat - a.lat) * k, lng: a.lng + (b.lng - a.lng) * k }; }
+/* Where the made up chariot goes when it has no streets: some place around the rider, near to far
+   metres away. From where it is, on the same side, so it never comes past them. */
+function around(me, near, far, car) {
+  const E = 111320 * Math.cos(me.lat * Math.PI / 180), a = car ? Math.atan2((car.lat - me.lat) * 111320, (car.lng - me.lng) * E) + (Math.random() - .5) * 2 : Math.random() * 6.2832, d = near + Math.random() * (far - near);
+  return { lat: me.lat + Math.sin(a) * d / 111320, lng: me.lng + Math.cos(a) * d / E };
 }
 /* One rider's walk. W holds the numbers. goal: where it leads, and it may move. W.total: how far
    in all, or none. W.pace: with it there is a clock for each spot, which runs only while the goal

@@ -98,11 +98,11 @@ window.GRYFT = { price: { was: 1000, now: [1, 2] }, fees: { cancel: 500, still: 
 <script src="../lib/gryft.js?7"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/walks.js?2"></script>
-<script src="../lib/walk.js?3"></script>
+<script src="../lib/walk.js?4"></script>
 <script src="../lib/addresses.js"></script>
 <script src="../lib/city.js?1"></script>
-<script src="../lib/places.js?2"></script>
-<script src="../lib/here.js?1"></script>
+<script src="../lib/places.js?3"></script>
+<script src="../lib/here.js?3"></script>
 <script src="../lib/terms.js?2"></script>
 <script>
 'use strict';
@@ -113,7 +113,7 @@ window.GRYFT = { price: { was: 1000, now: [1, 2] }, fees: { cancel: 500, still: 
    What the phone keeps, for twelve hours:
      gryft.free   { goal, me, typed, id, since, walk, car, price, tail, fees, still, over } */
 const got = k => { try { return localStorage.getItem(k); } catch { return null; } };
-const KEY = 'gryft.free', HELD = 12 * 3600000, FAR = 3218, G = window.GRYFT;      // FAR: two miles, in metres
+const KEY = 'gryft.free', HELD = 12 * 3600000, G = window.GRYFT;
 const FAST = location.hash === '#fast' ? 15 : 1, STRIDE = 1.1 * FAST;              // metres a second, for a dot that walks by itself. #fast is for showing it
 const note = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private window: lost on a reload */ } };
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
@@ -146,8 +146,9 @@ $('to').onsubmit = async e => {
   e.preventDefault(); if (ride) return; read(true);
   if (asked) return; if (!$('where').value.trim()) { asked = true; await me.ask(); asked = false; if (ride) return; read(false); }      // on this press, for a phone that wants one
   const s = start();
-  if (!s || !nearby(s).length) { mark($('where')); return; }                                               // nowhere, or no streets here that it knows to be safe to walk
-  if (!going || metres(s, going) > FAR || !route(s, going)) { mark($('dest')); return; }                   // no such place, too far, or no safe way on foot
+  /* Anywhere they like, near or far. Where there's no safe way on foot the page just shows none. */
+  if (!s) { mark($('where')); return; }
+  if (!going) { mark($('dest')); return; }
   $('where').blur(); $('dest').blur();
   ride = { id: newId(), since: Date.now(), goal: { name: going.name, lat: going.lat, lng: going.lng }, typed: FAST > 1 || !here() || !me.place.sharp, me: { lat: s.lat, lng: s.lng }, price: offer.cents, tail: offer.tail, fees: [], still: 0, over: '' };
   coins(24); go_on();
@@ -175,8 +176,10 @@ const CLOSE = 130, SPEED = 6;                                 // metres, and met
 let car = null, path = [], shy = false;
 function wander(sec) {
   const me = ride.me, roads = CORNERS.map((c, i) => [c, i]).filter(([c, i]) => NEXT[i].length);
-  if (!car) { const l = roads.filter(([c]) => { const d = metres(c, me); return d > 350 && d < 650; }); car = ride.car || { ...(any(l.length ? l : roads)[0]) }; shy = false; path = []; }
+  const streets = roads.some(([c]) => metres(c, me) < 650);     // or else it flies
+  if (!car) { const l = roads.filter(([c]) => { const d = metres(c, me); return d > 350 && d < 650; }); car = ride.car || (l.length ? { ...any(l)[0] } : around(me, 350, 650)); shy = false; path = []; }
   for (let go = SPEED * sec, n = 0; go > 0 && n < 60; n++) {
+    if (!path.length && !(streets && known(car))) { path = [shy ? around(me, 380, 800, car) : around(me, 170, 260, car)]; shy = !shy; }
     if (!path.length) {
       const far = roads.filter(([c]) => { const d = metres(c, me), h = metres(c, car); return h > 80 && h < 900 && (shy ? d > 380 && d < 800 : d > CLOSE + 40 && d < 260); }), to = far.length ? any(far)[0] : any(roads.filter(([c]) => metres(c, car) < 500 && metres(c, me) > CLOSE + 40))?.[0], r = to && route(car, to);
       shy = !shy; path = r ? [...r.path, { lat: to.lat, lng: to.lng }] : []; if (!path.length) continue;
@@ -202,7 +205,7 @@ function step() {
     }
     for (let n = 0; n < 400 && !ride.over; n++) {
       const g = trip.step(ride.me, ride.goal, now); aim = null;
-      if (!g) break;
+      if (!g) { if (ride.typed) ride.me = straight(ride.me, ride.goal, on); break; }
       if (g.there) { finish('there'); coins(30); break; }
       aim = g; if (on <= 0) break;
       while (on > 0 && g.way.length) { const p = g.way[0], d = metres(ride.me, p); if (d > on) { const k = on / d; ride.me = { lat: ride.me.lat + (p.lat - ride.me.lat) * k, lng: ride.me.lng + (p.lng - ride.me.lng) * k }; on = 0; } else { ride.me = { lat: p.lat, lng: p.lng }; on -= d; if (g.way.length === 1) break; g.way.shift(); } }
@@ -242,7 +245,7 @@ function draw() {
   if (wide) { round ||= L.circle(wide, { interactive: false, className: 'area', radius: 1 }).addTo(map); round.setLatLng(wide).setRadius(wide.acc); } else if (round) { round.remove(); round = null; }      // how rough it is
   const way = aim ? [ride.me, ...aim.way] : []; trail ||= L.polyline(way, { interactive: false, className: 'trail' }).addTo(map); trail.setLatLngs(way);
   /* The map moves when there is something new to see, so one the rider dragged stays put. */
-  const all = ride ? (ride.over || !(way.length || car) ? [ride.me] : [...way, car].filter(Boolean)) : s && going && metres(s, going) < 2 * FAR ? [s, going] : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null;
+  const all = ride ? (ride.over || !(way.length || car) ? [ride.me] : [...way, car].filter(Boolean)) : s && going ? [s, going] : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null;
   const away = ride && !ride.over && car && !map.getBounds().pad(-.12).contains(car), key = ride ? ride.over || (aim ? aim.lat + ' ' + aim.lng : 'none') : JSON.stringify(wide ? wide : all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3)));
   if (key === framed && !away || (ride && !follow)) return; framed = key;
   map.fitBounds(all ? all.getCenter ? all : L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 176], paddingBottomRight: ride ? [50, 60] : [30, 40] });

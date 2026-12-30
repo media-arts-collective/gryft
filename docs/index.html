@@ -81,11 +81,11 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 <script src="lib/gryft.js?8"></script>
 <script src="lib/corners.js"></script>
 <script src="lib/walks.js?2"></script>
-<script src="lib/walk.js?3"></script>
+<script src="lib/walk.js?4"></script>
 <script src="lib/addresses.js"></script>
 <script src="lib/city.js?1"></script>
-<script src="lib/places.js?2"></script>
-<script src="lib/here.js?2"></script>
+<script src="lib/places.js?3"></script>
+<script src="lib/here.js?3"></script>
 <script src="lib/surge.js?1"></script>
 <script src="lib/terms.js?3"></script>
 <script src="lib/terms-paid.js?5"></script>
@@ -127,7 +127,7 @@ if (elsewhere) location.replace(elsewhere);
    and for longer: gryft.krewe, the code of the krewe link; gryft.owed, rides that ended by the X and
    the server doesn't know yet; gryft.rides, the names of paid rides, for refund/; gryft.loot, the one
    that the loot box is for, or play; gryft.left, a request that the database may still have. */
-const KEY = 'gryft.scam', HELD = 12 * 3600000, FAR = 3218, G = window.GRYFT;      // FAR: two miles, in metres
+const KEY = 'gryft.scam', HELD = 12 * 3600000, G = window.GRYFT;
 /* The address with #fast is for showing it to somebody: always the pretend ride, fifteen times as fast,
    with charging on or off, and the dot walks by itself. #surge is the same, and first the price
    climbs and falls. Never over a paid ride that is still going on. */
@@ -166,13 +166,16 @@ for (const e of [$('where'), $('dest')]) {
   e.onfocus = () => e.select(); e.oninput = () => { e.classList.remove('no'); clearTimeout(late); late = setTimeout(read, 200, false); };
   e.onkeydown = k => { if (k.key !== 'Enter') return; k.preventDefault(); read(true); e.blur(); }; e.addEventListener('blur', () => { me.fill(); read(false); });
 }
+/* The server itself takes places in and around New Orleans only: place() in server/Code.gs. Past that a paid ride can't begin. */
+const served = p => p.lat > 29.8 && p.lat < 30.2 && p.lng > -90.4 && p.lng < -89.8;
 const start = () => here() ? me.place.sharp ? me.spot : me.place : typed && !typed.line ? typed : null;
 $('to').onsubmit = async e => {
   e.preventDefault(); if (ride || mode === 'waiting' || (bank && bank.busy)) return; read(true);
   if (asked) return; if (!$('where').value.trim()) { asked = true; const found = await me.ask(); asked = false; if (ride || (found && mode === 'krewe')) return; read(false); }      // on this press, for a phone that wants one
   const s = start();
-  if (!s || !nearby(s).length) { mark($('where')); return; }                                               // nowhere, or no streets here that it knows to be safe to walk
-  if (!going || metres(s, going) > FAR || !route(s, going)) { mark($('dest')); return; }                   // no such place, too far, or no safe way on foot
+  /* Anywhere they like, near or far. Where there's no safe way on foot the page just shows none. */
+  if (!s || (mode === 'krewe' && !served(s))) { mark($('where')); return; }
+  if (!going || (mode === 'krewe' && !served(going))) { mark($('dest')); return; }
   const to = going, id = order.id, dot = FAST > 1 || !here() || !me.place.sharp;      // dot: it walks by itself, because where the phone is isn't known
   if (!$('tick').checked) { mark($('agree')); $('tick').focus(); return; }
   let r = null;
@@ -323,8 +326,10 @@ const CLOSE = 130, SPEED = 6;                                 // metres, and met
 let path = [], shy = false;
 function wander(sec) {
   const me = ride.me, roads = CORNERS.map((c, i) => [c, i]).filter(([c, i]) => NEXT[i].length);
-  if (!car) { const l = roads.filter(([c]) => { const d = metres(c, me); return d > 350 && d < 650; }); car = ride.car || { ...(any(l.length ? l : roads)[0]) }; shy = false; path = []; }
+  const streets = roads.some(([c]) => metres(c, me) < 650);     // or else it flies
+  if (!car) { const l = roads.filter(([c]) => { const d = metres(c, me); return d > 350 && d < 650; }); car = ride.car || (l.length ? { ...any(l)[0] } : around(me, 350, 650)); shy = false; path = []; }
   for (let go = SPEED * sec, n = 0; go > 0 && n < 60; n++) {
+    if (!path.length && !(streets && known(car))) { path = [shy ? around(me, 380, 800, car) : around(me, 170, 260, car)]; shy = !shy; }
     if (!path.length) {
       const far = roads.filter(([c]) => { const d = metres(c, me), h = metres(c, car); return h > 80 && h < 900 && (shy ? d > 380 && d < 800 : d > CLOSE + 40 && d < 260); }), to = far.length ? any(far)[0] : any(roads.filter(([c]) => metres(c, car) < 500 && metres(c, me) > CLOSE + 40))?.[0], r = to && route(car, to);
       shy = !shy; path = r ? [...r.path, { lat: to.lat, lng: to.lng }] : []; if (!path.length) continue;
@@ -335,11 +340,12 @@ function wander(sec) {
   }
   ride.car = { lat: car.lat, lng: car.lng };
 }
-/* The walk to the destination: the pretend one, and the dot of a typed ride. on: how far the dot goes. True once it's there. */
+/* The walk to the destination: the pretend one, and the dot of a typed ride. on: how far the dot goes. True once it's there.
+   Where there is no safe way, the dot goes straight there, and no way is shown. */
 function stroll(on, now) {
   for (let n = 0; n < 400; n++) {
     const g = trip.step(ride.me, ride.goal, now); aim = null;
-    if (!g) break; if (g.there) return true;
+    if (!g) { if (ride.typed) ride.me = straight(ride.me, ride.goal, on); break; } if (g.there) return true;
     aim = g; if (on <= 0) break;
     while (on > 0 && g.way.length) { const p = g.way[0], d = metres(ride.me, p); if (d > on) { const k = on / d; ride.me = { lat: ride.me.lat + (p.lat - ride.me.lat) * k, lng: ride.me.lng + (p.lng - ride.me.lng) * k }; on = 0; } else { ride.me = pair(p); on -= d; if (g.way.length === 1) break; g.way.shift(); } }
   }
@@ -410,7 +416,7 @@ function draw() {
   if (wide) { round ||= L.circle(wide, { interactive: false, className: 'area', radius: 1 }).addTo(map); round.setLatLng(wide).setRadius(wide.acc); } else if (round) { round.remove(); round = null; }      // how rough it is
   trail ||= L.polyline(way, { interactive: false, className: 'trail' }).addTo(map); trail.setLatLngs(way);
   /* The map moves when there is something new to see, so one the rider dragged stays put. */
-  const all = !ride ? s && going && metres(s, going) < 2 * FAR ? [s, going] : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null
+  const all = !ride ? s && going ? [s, going] : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null
     : state === 'over' ? [ride.me] : state === 'wait' ? [ride.me, ride.goal] : [ride.me, ...way, ...(car ? [car] : [])];
   const off = p => { const q = map.latLngToContainerPoint(p), z = map.getSize(); return q.x < 40 || q.y < 40 || q.x > z.x - 40 || q.y > z.y - 40; };      // too close to the edge
   const away = ride && !ride.over && ((car && off(car)) || (paid() && off(ride.me))), key = !ride ? JSON.stringify(wide ? wide : all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3))) : state === 'on' ? ride.me.lat.toFixed(4) + ride.me.lng.toFixed(4) : state !== 'come' ? state : spotted ? spotted.lat.toFixed(3) + spotted.lng.toFixed(3) : 'none';
