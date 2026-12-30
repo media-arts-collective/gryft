@@ -12,6 +12,7 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
                 { place, at }             the same, when the rider typed where they are.
                 { place, lat, lng, at }   the same, when the page knows the typed place.
                 { picked: true, at }      set by the driver, and the location goes away.
+   /pass        'lux' or 'plus'            the pass Ride asks for. Anyone can read it.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
 const NOW = { '.sv': 'timestamp' };
@@ -35,6 +36,13 @@ async function db(method, path, { body, token, last } = {}) {
   if (!r.ok) throw new Error('database ' + r.status);
   return { value: await r.json() };
 }
+
+/* ---------- the two passes, from config.js ----------
+   Plus counts only once its payment page is filled in, so nobody lands on a dead
+   one. Anything but a clear "plus" from the database means Lux. */
+const page = l => { try { const u = new URL(l); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+const PASS = { lux: window.GRYFT.pass || {}, plus: window.GRYFT.plus || {} }, PLUS = !!page(PASS.plus.link);
+async function offered() { return PLUS && (await db('GET', 'pass')).value === 'plus' ? 'plus' : 'lux'; }
 
 /* ---------- distance ---------- */
 function metres(a, b) {

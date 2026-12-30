@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff3d9a">
 <link rel="icon" href="../lib/logo.svg">
 <link rel="stylesheet" href="../lib/leaflet.css">
-<link rel="stylesheet" href="../lib/gryft.css">
+<link rel="stylesheet" href="../lib/gryft.css?3">
 </head>
 <body>
 <main id="view">
@@ -29,7 +29,7 @@
     <div class="sign" id="trouble" role="alert" hidden></div>
     <div class="row">
       <button class="icon" id="home" type="button" aria-label="Hide the chariot near this spot" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500M5.500 10v10h13V10"/></svg></button>
-      <span></span>
+      <div class="swap" role="group" aria-label="Pass"><button id="lux" type="button">Lux</button><button id="plus" type="button">Plus</button></div>
       <button class="icon" id="leave" type="button" aria-label="Log out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M9.500 12H21M17 8l4 4-4 4"/></svg></button>
     </div>
     <button class="go" id="start" type="button">Start</button>
@@ -50,7 +50,7 @@
 
 <script src="../lib/leaflet.js"></script>
 <script src="../config.js"></script>
-<script src="../lib/gryft.js"></script>
+<script src="../lib/gryft.js?3"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/places.js"></script>
 <script>
@@ -193,6 +193,21 @@ $('home').onclick = () => {
   }, () => { blocked = true; $('home').disabled = false; draw(); }, FIX);
 };
 
+/* The pass riders are asked for. One setting in the database, for every rider, and
+   only a login on the driver list can change it. The dark one is what the database
+   last said. Neither is dark while that isn't known. */
+let pick = null, saving = false, snag = '';
+async function see() { try { pick = await offered(); snag = ''; } catch { pick = null; snag = 'No signal'; } draw(); }
+async function swap(to) {
+  if (to === pick) return;
+  saving = true; snag = ''; draw();
+  try { if ((await mine('PUT', 'pass', { body: to })).denied) snag = 'Wrong'; else pick = to; }
+  catch { pick = null; snag = 'No signal'; }                    // it may have arrived all the same
+  saving = false; draw();
+}
+$('lux').onclick = () => swap('lux');
+$('plus').onclick = () => swap('plus');
+
 /* ---------- 3. hails ---------- */
 let hails = {}, chosen = null, looker = 0;
 async function look() {
@@ -232,10 +247,10 @@ async function awake() {
   catch { sleepy = true; }
   draw();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && riding) { awake(); send(); look(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (riding) { awake(); send(); look(); } else if (refresh && !saving) see(); });
 
 /* ---------- 5. the screens ---------- */
-let map = null, chariot = null, pins = {}, follow = true;
+let map = null, chariot = null, pins = {}, follow = true, was = '';
 const old = h => clock - h.at > FADE;                        // both by the database's clock
 const words = h => String(h.place || '').slice(0, 40);
 /* Keeps the chariot in view, and any rider within a 25 minute pull. */
@@ -249,7 +264,9 @@ function draw() {
   for (const id of ['login', 'idle', 'riding', 'rider']) $(id).hidden = id !== page;
   $('empty').hidden = riding; $('map').hidden = $('logo').hidden = !riding;
   $('home').setAttribute('aria-pressed', !!home);
-  $('trouble').hidden = !blocked; if (blocked) sign('trouble', 'Location off');
+  const wrong = blocked ? 'Location off' : snag; $('trouble').hidden = !wrong; if (wrong) sign('trouble', wrong);
+  for (const p of ['lux', 'plus']) { $(p).setAttribute('aria-pressed', p === pick); $(p).disabled = saving || (p === 'plus' && !PLUS); }
+  if (page !== was) { was = page; if (page === 'idle') see(); }
   $('start').disabled = ending; $('leave').disabled = ending;
   if (!riding) { if (chariot) chariot.forget(); for (const p of Object.values(pins)) p.remove(); pins = {}; return; }
 
