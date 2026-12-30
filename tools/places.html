@@ -7,7 +7,7 @@
 <script src="../docs/lib/corners.js"></script>
 <script src="../docs/lib/addresses.js"></script>
 <script>
-const SERVERS = ['https://overpass.kumi.systems', 'https://overpass.private.coffee', 'https://overpass-api.de'];
+const SERVERS = ['https://overpass.kumi.systems', 'https://overpass-api.de'];
 const WAYS = 'way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street|pedestrian|trunk)$"]["name"]';
 // The French Quarter and Treme to the Industrial Canal, river to about North Broad. The last line leaves out Algiers and most of downtown.
 const ASK = `[out:json][timeout:60][maxsize:67108864];${WAYS}(29.950,-90.0785,29.9860,-90.0265)->.w;.w out tags;.w;node(way_cnt:2-)(29.951,-90.0775,29.9855,-90.0275);out skel qt;way.w;out skel qt;`;
@@ -17,10 +17,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getE
 const short = n => n.replace(/^Saint /, 'St ').replace(/^North /, 'N ').replace(/^South /, 'S ').replace(/ (Street|Avenue|Boulevard|Drive|Road)$/, '');
 const bare = n => n.replace(/^[NS] /, '');
 async function ask(what, state) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 4; i++) {
     const s = SERVERS[i % SERVERS.length]; $(state).textContent = `asking ${s}, try ${i + 1}`;
     try { const r = await fetch(s + '/api/interpreter?data=' + encodeURIComponent(what), { signal: AbortSignal.timeout(100000) }); if (r.ok) { const j = await r.json(); if (j.elements.length > 50) return j; } } catch { /* the next one */ }
-    await sleep(5000);
+    await sleep(120000 * 2 ** i);      // they block whoever asks again too soon, and rightly
   }
   throw new Error('no server answered');
 }

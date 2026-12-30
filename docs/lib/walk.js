@@ -1,11 +1,15 @@
 /* Walk to pickup: a street corner a little way along, and once the rider gets there, the next.
    They lead to the chariot, or, with no chariot out, all the way to where the rider is going.
-   Only along real streets, and never across the interstate, rail tracks or water: see walks.js.
+   Only along real streets, and never across the interstate or water. Rail tracks only at the two
+   street crossings in walks.js, and no spot is within RAILS metres of them.
    Everything is worked out on the phone. */
 'use strict';
-const WALLS = BARRIERS.split('\n').flatMap(l => l.split('|').slice(1)).flatMap(l => { const p = l.split(',').map(x => { const [a, b] = x.split(' '); return { lat: 29.9 + a / 1e4, lng: -90 - b / 1e4 }; }); return p.slice(1).map((q, i) => [p[i], q]); });
+const RAILS = 45, pieces = l => l.split('|').slice(1).flatMap(l => { const p = l.split(',').map(x => { const [a, b] = x.split(' '); return { lat: 29.9 + a / 1e4, lng: -90 - b / 1e4 }; }); return p.slice(1).map((q, i) => [p[i], q]); }), WALLS = BARRIERS.split('\n').flatMap(pieces), RAIL = BARRIERS.split('\n').filter(l => l.startsWith('rail|')).flatMap(pieces);
 const NEXT = CORNERS.map(() => []);
 for (const l of LINKS.split(';')) { const [a, ...on] = l.split(' ').map(Number); for (const b of on) { const d = metres(CORNERS[a], CORNERS[a + b]); NEXT[a].push([a + b, d]); NEXT[a + b].push([a, d]); } }
+for (const p of CROSSINGS) { const [a, b] = p.map(n => CORNERS.findIndex(c => c.name === n)), d = metres(CORNERS[a], CORNERS[b]); NEXT[a].push([b, d]); NEXT[b].push([a, d]); }
+/* Next to the tracks: within RAILS metres of a line. */
+const by_rail = p => RAIL.some(([a, b]) => { const x = (b.lng - a.lng) * 96400, y = (b.lat - a.lat) * 111320, u = (p.lng - a.lng) * 96400, v = (p.lat - a.lat) * 111320, l = x * x + y * y, t = l ? Math.max(0, Math.min(1, (u * x + v * y) / l)) : 0; return Math.hypot(u - t * x, v - t * y) < RAILS; });
 const turn = (a, b, c) => Math.sign((b.lng - a.lng) * (c.lat - a.lat) - (b.lat - a.lat) * (c.lng - a.lng));
 const walled = (a, b) => WALLS.some(([c, d]) => Math.max(a.lat, b.lat) >= Math.min(c.lat, d.lat) && Math.max(c.lat, d.lat) >= Math.min(a.lat, b.lat) && Math.max(a.lng, b.lng) >= Math.min(c.lng, d.lng) && Math.max(c.lng, d.lng) >= Math.min(a.lng, b.lng) && turn(a, b, c) * turn(a, b, d) <= 0 && turn(c, d, a) * turn(c, d, b) <= 0);
 const BLOCK = 230;                                            // metres to the first corner, at most: about a long block
@@ -33,10 +37,10 @@ function walking(W, kept) {
   const s = { left: W.total || Infinity, spot: null, ms: 0, ...kept }; if (s.left === null) s.left = Infinity;
   let at = 0, seen = [], way = null;
   const plan = (me, goal) => {
-    const r = route(me, goal); s.spot = way = null; if (!r || r.dist > s.left) return;
-    const on = r.path.filter((c, i) => i || metres(me, c) > W.near * 1.5), k = on.length > 2 && r.dist > 200 ? on[1] : null;    // two corners along, or the end
+    const r = route(me, goal); s.spot = way = null; if (!r || r.dist > s.left + W.near * 2) return;      // getting near a spot isn't getting to it, so a little is always left over
+    const on = r.path.filter((c, i, l) => i || metres(me, c) > W.near * 1.5 || (l[1] && walled(me, l[1]))), i = on.length > 2 && r.dist > 200 ? on.findIndex((c, i) => i && !by_rail(c)) : -1, k = on[i];    // two corners along, or the end
     s.spot = k ? { lat: k.lat, lng: k.lng, name: k.name } : { lat: goal.lat, lng: goal.lng, end: true };
-    way = [...(k ? on.slice(0, 1) : on), s.spot]; s.left -= way.reduce((d, p, i) => d + metres(i ? way[i - 1] : me, p), 0);
+    way = [...(k ? on.slice(0, i) : on), s.spot]; s.left -= way.reduce((d, p, i) => d + metres(i ? way[i - 1] : me, p), 0);
     s.ms = W.pace ? (W.grace + metres(me, s.spot) * 1.4 / W.pace) * 1000 : 0;
   };
   return {

@@ -17,7 +17,7 @@ To show it without walking: type both places, and open the address with `#fast` 
 
 - The numbers are in `docs/config.js`: the prices, the two fees, how long standing still takes.
 - The terms are in `docs/lib/terms.js`, made by `tools/terms.mjs`.
-- `docs/lib/walks.js` has the streets between the corners, and the interstate, rail tracks and water that no walk crosses. `docs/lib/walk.js` finds the way. Walks go from the French Quarter to the Industrial Canal and back to about North Broad, two miles at most.
+- `docs/lib/walks.js` has the streets between the corners, and the interstate, rail tracks and water that no walk crosses, except over the tracks at Press Street on the sidewalks of St Claude and Chartres. `docs/lib/walk.js` finds the way. Walks go from the French Quarter to the Industrial Canal and back to about North Broad, two miles at most.
 - Tests: `test/scam.html` in a browser for the whole prototype, and `node test/walk-local.mjs` for thousands of walks.
 
 Everything below is about the real thing, Lux and the driver, as it stood when it was the first page. Its page tests in `test/` go with that version, commit 306f95b.
