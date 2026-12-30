@@ -12,7 +12,6 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
                 { place, at }             the same, when the rider typed where they are.
                 { place, lat, lng, at }   the same, when the page knows the typed place.
                 { picked: true, at }      set by the driver, and the location goes away.
-   /pass        'lux' or 'plus'            the pass Ride asks for. Anyone can read it.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
 const NOW = { '.sv': 'timestamp' };
@@ -37,13 +36,6 @@ async function db(method, path, { body, token, last } = {}) {
   return { value: await r.json() };
 }
 
-/* ---------- the two passes, from config.js ----------
-   Plus counts only once its payment page is filled in, so nobody lands on a dead
-   one. Anything but a clear "plus" from the database means Lux. */
-const page = l => { try { const u = new URL(l); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
-const PASS = { lux: window.GRYFT.pass || {}, plus: window.GRYFT.plus || {} }, PLUS = !!page(PASS.plus.link);
-async function offered() { return PLUS && (await db('GET', 'pass')).value === 'plus' ? 'plus' : 'lux'; }
-
 /* ---------- distance ---------- */
 function metres(a, b) {
   const k = Math.PI / 180, y = (b.lat - a.lat) * k, x = (b.lng - a.lng) * k * Math.cos((a.lat + b.lat) / 2 * k);
@@ -58,6 +50,11 @@ function makeMap() {
   /* The credit has to stay visible: OpenStreetMap's tile policy asks for it. */
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '©&nbsp;<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
   return map;
+}
+/* Dragging the map is for looking around. Ten seconds later it keeps up with the chariot again. */
+function lookAround(map, follow) {
+  let t = 0;
+  map.on('dragstart', () => { clearTimeout(t); follow(false); }).on('dragend', () => { clearTimeout(t); t = setTimeout(follow, 10000, true); });
 }
 const pin = (cls = '') => L.divIcon({ className: 'pin ' + cls, iconSize: [48, 48], html: '<i></i>' });
 
