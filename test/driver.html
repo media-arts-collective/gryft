@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The driver's page, pretend</title>
+<!-- The driver's page with a pretend database, already logged in, with a krewe rider waiting. For
+     looking, and for pictures. Nothing here reaches the real database. ?home starts at the storage spot. -->
+<style>html,body,#phones,iframe{margin:0;width:100%;height:100%;border:0;display:block;overflow:hidden}</style><div id="phones"></div>
+<script type="module">
+import { database, Phone } from './fake.mjs';
+const db = database(await (await fetch('../database.rules.json')).json()), d = 'd'.repeat(64); db.user('driver@example.com', 'pw', true); db.admin('doors/' + d, true);
+db.admin('riders/' + d + '/' + 'a'.repeat(32), { place: 'Royal & Frenchmen', lat: 29.9645, lng: -90.0578, at: Date.now() });
+const D = new Phone(new URL('../docs/', location.href).href, db, [29.9670, -90.0560], {}); await D.drive();
+if (new URLSearchParams(location.search).has('home')) setTimeout(() => D.tap('#home'), 1500);
+</script>
