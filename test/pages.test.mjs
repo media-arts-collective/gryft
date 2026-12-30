@@ -34,7 +34,7 @@ const D=await phone(b1,G(29.9640,-90.0600)), R=await phone(b2,G(29.9600,-90.0640
 await Promise.all([D.p.goto(B+'driver/'),R.p.goto(B)]);
 if(PART==='core'){
 await R.p.click('#patron'); await until(R.p,FORM); await snap(R.p,'rider-form');
-ok('no chariot out: Ride is gray',await R.p.evaluate(()=>document.querySelector('#go').disabled)); await snap(R.p,'rider-gray');
+ok('no chariot out: Ride works all the same',await R.p.evaluate(()=>!document.querySelector('#go').disabled));
 await snap(D.p,'driver-login');
 await login(D.p,EM,'nope-nope'); ok('wrong password refused',await when(()=>D.p.isVisible('#wrong'))&&(await D.p.evaluate(()=>document.querySelector('#wrong').getAttribute('aria-label')))==='Wrong'); await snap(D.p,'driver-wrong');
 await login(D.p,FAN,'test-only-pw'); await sleep(1500); ok('a login not on the driver list is refused',await D.p.isVisible('#wrong')&&await D.p.isVisible('#login'));
