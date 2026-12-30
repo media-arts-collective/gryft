@@ -51,13 +51,9 @@ The driver page still has one kind of login, for whoever carries the chariot's p
 
 ### The season pass
 
-Off for now: `docs/config.js` has no `pass` part, so nobody is asked to pay. To turn it on, add this after `webKey`:
+The first press of Ride opens the season pass, one payment. Its price and payment link are in the `pass` part of `docs/config.js`. The link takes real money. It has to send people back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side. The price shown is only text, so change both together.
 
-```js
-pass: { price: '$100', link: 'https://...' }
-```
-
-`link` is the payment company's page. It has to send people back to `https://gryft.kreweofvaporwave.com/?paid`. The first press of Ride then opens the season pass, one payment. Never put a secret key in that file: everyone can read it. With `test: true` and no link, it's a pretend prompt marked "Test" that charges nothing.
+To turn payment off, take the whole `pass` part out. With `test: true` and an empty `link`, it's a pretend prompt marked "Test" that charges nothing.
 
 These pages never see a card. A payment company's page takes it and sends the rider back to `?paid`. The phone then keeps a "paid" mark, which anyone can fake, so it proves nothing to the driver. The payment company's own list says who paid.
 
