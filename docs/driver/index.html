@@ -141,12 +141,19 @@ function quiet() {
   if (lock) lock.release().catch(() => {}); lock = null;
 }
 let ending = false, going = null;
+/* Takes the location and the open requests away. Pickup marks stay a day, with no
+   place in them, for riders whose phone was in a pocket. */
+async function clear() {
+  await mine('DELETE', 'ride');
+  const all = (await mine('GET', 'hails')).value || {};
+  for (const [id, h] of Object.entries(all)) if (!h.picked || Math.abs(Date.now() - h.at) > 86400000) await mine('DELETE', 'hails/' + id);
+}
 async function stop() {
   riding = false; ending = true; store.set('riding', 'ending'); quiet(); draw();   // kept, so a reload finishes the job and doesn't start again
   let late = going;
   /* The location has to come off the map, so keep at it until it does. */
   for (;;) {
-    try { await mine('DELETE', 'ride'); await mine('DELETE', 'hails'); if (!late) break; await late; late = null; }   // a location was still on its way: clear once more after it
+    try { await clear(); if (!late) break; await late; late = null; }   // a location was still on its way: clear once more after it
     catch { if (!refresh) break; await new Promise(r => setTimeout(r, 2000)); }
   }
   ending = false; store.set('riding', null); draw();
@@ -180,8 +187,9 @@ async function look() {
     const all = r.value || {}, newest = clock = Math.max(sentClock, ...Object.values(all).map(h => h.at || 0));
     hails = {};
     for (const [id, h] of Object.entries(all)) {
+      if (h.picked) continue;
       if (newest - h.at > QUIET) mine('DELETE', 'hails/' + id).catch(() => {});
-      else if (!h.picked) hails[id] = h;
+      else hails[id] = h;
     }
     if (chosen && !hails[chosen]) chosen = null;
   } catch { /* try again on the next look */ }

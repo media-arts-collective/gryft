@@ -16,7 +16,7 @@ This version passes a rehearsal in a page simulator: lost signal, dead phones, c
 - `docs/config.js` is the only file to fill in.
 - `docs/lib/corners.js` lists 1,265 street corners and `docs/lib/addresses.js` the house numbers on 148 streets, both from OpenStreetMap. `docs/lib/places.js` finds a typed place in them. `tools/places.html` makes the lists again.
 - `database.rules.json` decides who can read and write locations.
-- `test/` has the tests. They need Node, the Firebase command line tools and a headless Chromium. See the comment in `test/run.sh`. `test/where.html` tests the map and location in any browser: serve the repository and open it. The rehearsal needs only Node and the `jsdom` package: `MODS=<folder where jsdom is installed> node test/rehearse.mjs`, about 40 seconds.
+- `test/` has the tests. They need Node, the Firebase command line tools and a headless Chromium. See the comment in `test/run.sh`. `test/where.html` tests every page in any browser, with a pretend phone and database: serve the repository and open it. The others were changed for one button a page and $10 a ride on December 29, 2026 and haven't been run since. The rehearsal needs only Node and the `jsdom` package: `MODS=<folder where jsdom is installed> node test/rehearse.mjs`, about 40 seconds.
 
 ## Set it up
 
@@ -52,23 +52,28 @@ The driver page still has one kind of login, for whoever carries the chariot's p
 
 ### One button on each page
 
-Location box and Ride, then Pay, then Cancel. Login, Start, Stop. After a pickup, Tip. No menus, no links but the map's credit, and Back is the phone's own. The first page is the one with two choices.
+Rider: the location box and Ride, then Cancel, then Tip after a pickup. Driver: the login, Start, Stop. No menus and no links but the map's credit. Back is the phone's own. The first page is the one with two choices.
 
 ### The payment
 
-The first press of Ride opens the payment page, and a phone that has paid skips it. The price and the link are in `docs/config.js`, under `pass`, and nowhere else. It's $10 a month, paid again every month until it's canceled. The link takes real money. It has to send people back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side (`?paid=plus` works too). The price shown is only text, so change both together.
+Each ride costs $10, paid when it's asked for. Ride opens the payment company's page, and there is no page of ours before it. The link is in `docs/config.js`, under `pay`, and takes real money. The price is on that page only. After paying, people come back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side, and the request goes out by itself with the place they had set.
 
-Nothing in the app cancels the monthly payment. People do that on the payment company's page: https://billing.stripe.com/p/login/dRm00l4MB9nu7Z7dES9IQ00. The phone's "paid" mark doesn't expire, so a phone that paid keeps riding after the payment is canceled.
+- Ride is gray while no chariot is out, so nobody pays for nothing.
+- One payment is one ride. The driver's pickup uses it up. After a cancel, or when nobody comes, it stays on that phone, and the next Ride skips the payment. If the driver stops while someone is paying, the same.
+- It's kept in that phone's browser only. Another phone, another browser or cleared website data doesn't have it. Refunds are made on the payment company's side.
+- Coming back to `?paid` twice adds nothing. It counts after a press of Ride, or the first time ever in that browser. If the payment company can put its own number in the address, `?paid=cs_...`, each number counts exactly once.
+- There is no server, so nothing checks the payment. Somebody who types the address after a press of Ride rides free. The payment company's own list says who paid.
+- Phones that paid the $100 season pass before December 30, 2026, or opened `?paid` back then, still skip the payment. `#reset` clears that.
 
-To turn payment off, take the whole `pass` part out. With `test: true` and an empty `link`, it's a pretend prompt marked "Test" that charges nothing.
-
-These pages never see a card. A payment company's page takes it and sends the rider back to `?paid`. The phone then keeps a "paid" mark, which anyone can fake, so it proves nothing to the driver. The payment company's own list says who paid.
+With an empty `pay`, nobody is asked to pay. To test without paying: press Ride, and when the payment page opens, go to `/?paid`.
 
 ### Requests
 
-Ride asks for a chariot whether or not one is out. The database takes requests only during a ride, so before that the rider's own page holds the request and sends it when the driver presses Start. So the page has to be on the screen after Start is pressed.
+The database takes requests only during a ride. If the driver stops while a rider waits, the rider's own page holds the request and sends it at the next Start, as long as it's on the screen.
 
 The phone keeps the open request for 10 minutes, with no position in it. A reload, or closing the page and opening it again, carries on with it. Closing the page takes the rider off the driver's map until then.
+
+A pickup leaves a mark in the database, with no place in it, so a phone that was in a pocket still learns about it after the ride. The rider's page clears it, or the driver's page after a day.
 
 ### The map and the location
 
@@ -84,11 +89,11 @@ If the rider edits the box, the driver gets the words, up to 40 characters, with
 
 ## Check that it works
 
-- Open the ride page with no ride running and press Ride. The button turns to "Cancel" and the page stays as it is. Keep it open.
+- Open the ride page with no ride running. Ride is gray. Keep it open.
 - Log in on the driver page on another phone, allow location, press Start. The page asks for the location right after the login.
-- The chariot appears on the rider's phone, and the rider's dot on the driver phone. Press the dot to see the corner, then press it again to mark them picked up.
+- Ride turns green on the rider's phone. Press it, pay, or go to `/?paid` instead. The chariot appears there, and the rider's dot on the driver phone. Press the dot to see the corner, then press it again to mark them picked up.
 - Do it again with a typed location. The words show up on the driver phone. Press them twice, a second apart.
-- Press Stop. The map goes away on the rider's phone.
+- Press Stop. Ride goes gray on the rider's phone.
 - Try an iPhone and an Android phone, outdoors, each as driver and rider. Leave the driver phone untouched for 30 minutes and see that it stays awake.
 
 ## Good to know

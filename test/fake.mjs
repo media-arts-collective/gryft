@@ -54,7 +54,7 @@ export function database(rulesFile, port = 0) {
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 export const site = (docs, dbUrl) => new Promise(ok => { const s = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(docs, p); if (!f.startsWith(docs) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
-  let b = fs.readFileSync(f); if (p === '/config.js') b += `;Object.assign(window.GRYFT,{database:'${dbUrl}',webKey:'test',authTest:'${dbUrl}',pass:{price:'$100',link:'',test:true}})`;
+  let b = fs.readFileSync(f); if (p === '/config.js') b += `;Object.assign(window.GRYFT,{database:'${dbUrl}',webKey:'test',authTest:'${dbUrl}',pay:''})`;
   r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); r.end(b); }).listen(0, '127.0.0.1', () => ok({ s, url: 'http://127.0.0.1:' + s.address().port + '/' })); });
 
 /* ---- a phone: storage that outlives the page, a signal, a location, a screen that locks ----
@@ -107,8 +107,8 @@ export class Phone {
   tap(q) { if (!this.shown(q)) throw new Error('not on screen: ' + q); if (!this.$(q).disabled) this.$(q).click(); }
   type(q, t) { this.$(q).value = t; }
   // rider
-  get rider() { if (this.shown('#choose')) return 'choose'; if (this.shown('#pay')) return 'pay'; const lost = this.$('#view').className === 'lost'; if (this.shown('#ride')) return this.$('#hail').textContent + (lost ? ' gray' : ' map'); return this.$('#go').textContent + ' form'; }
-  async ride(where) { if (!this.dom) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); this.tap('#go'); if (this.shown('#pay')) this.tap('#paid'); }
+  get rider() { if (this.shown('#choose')) return 'choose'; const lost = this.$('#view').className === 'lost'; if (this.shown('#ride')) return this.$('#hail').textContent + (lost ? ' gray' : ' map'); return this.$('#go').textContent + ' form'; }
+  async ride(where) { if (!this.dom) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); await when(() => !this.$('#go').disabled); this.tap('#go'); }
   // driver
   get driver() { for (const p of ['login', 'idle', 'riding']) if (this.shown('#' + p)) return p === 'riding' ? this.$('#state').getAttribute('aria-label') : p; }
   async pickup(q = '.pin.hail') { this.$(q).click(); await sleep(1); this.$(q).click(); }         // two presses on the rider

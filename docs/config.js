@@ -9,12 +9,10 @@ window.GRYFT = {
   database: 'https://gryft-afb35-default-rtdb.firebaseio.com',   // https://something.firebaseio.com or ...firebasedatabase.app
   webKey: 'AIzaSyCg9ETL7UsXwATeHdzJqUQYeMYsLIhCkzw',     // used by the driver page only
 
-  /* The payment: asked for by the Ride button, once per phone. Take the whole part
-     out and nobody is asked to pay.
-       price: the only place the price is written. It has to match the link, and say
-              so when it repeats: '$10/month'.
-       link:  a payment company's https page. It has to send people back to
-              https://gryft.kreweofvaporwave.com/?paid after they pay.
-     Never put a secret key or a card number here: everyone can read this file. */
-  pass: { price: '$10/month', link: 'https://buy.stripe.com/28E5kFdj72Z6env44i9IQ02' },
+  /* The payment for one ride, $10: a payment company's https page. The price is on
+     that page and nowhere on this site, so a new price is a new link here. It has to
+     send people back to https://gryft.kreweofvaporwave.com/?paid after they pay.
+     Empty, and nobody is asked to pay. Never put a secret key or a card number here:
+     everyone can read this file. */
+  pay: 'https://buy.stripe.com/14A00lcf37fm6V330e9IQ04',
 };
