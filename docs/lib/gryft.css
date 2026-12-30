@@ -22,7 +22,7 @@ main{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:co
 .row>span{flex:1 1 auto}
 .go{display:block;width:100%;min-height:64px;margin-top:18px;border-radius:32px;background:var(--deep);color:#fff;font-weight:800;font-size:26px;text-align:center}
 .go.quiet{background:#efe9f5;color:var(--ink)}
-.bar{border-top:.07em solid;padding-top:.02em}
+.bar{display:inline-block;line-height:.78;border-top:.07em solid}
 .frac{font-size:.42em;vertical-align:1.05em;line-height:0;margin-left:.08em}
 #price{margin-bottom:12px;font-weight:800;font-size:34px;line-height:1.15;text-align:center;font-variant-numeric:tabular-nums}
 #ride .eta{margin-bottom:14px}.eta{margin-bottom:12px;font-weight:800;font-size:26px;text-align:center}
