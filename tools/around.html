@@ -18,16 +18,18 @@
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; }, sleep = ms => new Promise(r => setTimeout(r, ms));
 /* s and w: the corner that a list's places are counted from. */
 const FROM = [
-  { id: 'jefferson', s: 29.665, w: -90.32, url: 'https://webmap.jeffparish.net/arcgis/rest/services/JPFeatures2025/MapServer/5/query', where: '1=1', fields: 'OBJECTID,PREDIR,STREET_NAME,ST_TYPE,SUFDIR,FRADDL,TOADDL,FRADDR,TOADDR',
+  { id: 'jefferson', script: true, s: 29.665, w: -90.32, url: 'https://webmap.jeffparish.net/arcgis/rest/services/JPFeatures2025/MapServer/5/query', where: '1=1', fields: 'OBJECTID,PREDIR,STREET_NAME,ST_TYPE,SUFDIR,FRADDL,TOADDL,FRADDR,TOADDR',
     read: a => [[a.PREDIR, a.STREET_NAME, a.ST_TYPE, a.SUFDIR].filter(x => x && x.trim()).join(' '), a.FRADDL, a.TOADDL, a.FRADDR, a.TOADDR] },
   { id: 'bernard', s: 29.7, w: -90.02, url: 'https://maps.nola.gov/server/rest/services/Basemap/Vector_Basemap/FeatureServer/8/query', where: "Parish_FIPS='087'", fields: 'OBJECTID,FULL_NAME,LFROMADD,LTOADD,RFROMADD,RTOADD',
     read: a => [a.FULL_NAME, a.LFROMADD, a.LTOADD, a.RFROMADD, a.RTOADD] },
   { id: 'orleans', s: 29.86, w: -90.15, url: 'https://maps.nola.gov/server/rest/services/Streets/Transportation/MapServer/4/query', where: '1=1', fields: 'OBJECTID,FULLNAMEABV,FULLNAME,FROMLEFT,TOLEFT,FROMRIGHT,TORIGHT',
     read: a => [a.FULLNAMEABV || a.FULLNAME, a.FROMLEFT, a.TOLEFT, a.FROMRIGHT, a.TORIGHT], gaps: true }];
+/* These map servers answer other sites' pages with a script that calls a function, if they're asked for one. */
+const by_script = u => new Promise((done, no) => { const s = document.createElement('script'), t = setTimeout(() => no(new Error('no answer')), 90000); window.told = d => { clearTimeout(t); s.remove(); done(d); }; s.onerror = () => no(new Error('the script did not load')); s.src = u + '&callback=told'; document.head.append(s); });
 async function ask(f, last) {
   const u = f.url + '?' + new URLSearchParams({ where: `(${f.where}) AND OBJECTID>${last}`, outFields: f.fields, orderByFields: 'OBJECTID', returnGeometry: true, outSR: 4326, geometryPrecision: 5, resultRecordCount: 2000, f: 'json' });
   const box = await caches.open('around'), had = await box.match(u); if (had) return had.json();
-  const r = await fetch(u, { signal: AbortSignal.timeout(90000) }), d = await r.json(); if (!r.ok || !d.features) throw new Error(f.id + ': ' + JSON.stringify(d).slice(0, 300));
+  const d = f.script ? await by_script(u) : await (await fetch(u, { signal: AbortSignal.timeout(90000) })).json(); if (!d.features) throw new Error(f.id + ': ' + JSON.stringify(d).slice(0, 300));
   await box.put(u, new Response(JSON.stringify(d))); await sleep(1500); return d;
 }
 async function pieces(f) { const out = []; for (let last = 0; ;) { say(`${f.id}: ${out.length} pieces`); const d = await ask(f, last); if (!d.features.length) return out; for (const x of d.features) { last = Math.max(last, x.attributes.OBJECTID); if (x.geometry && x.geometry.paths) out.push([f.read(x.attributes), x.geometry.paths]); } } }
@@ -81,7 +83,7 @@ function thin(raw, slack) {
   const c = $('pic'), g = c.getContext('2d'), im = g.createImageData(c.width, c.height), half = [...new Uint8Array(new Uint32Array([zip.length]).buffer), ...zip].flatMap(b => [b >> 4, b & 15]);
   for (let i = 0, k = 0; i < im.data.length; i++) im.data[i] = i % 4 === 3 ? 255 : (half[k++] || 0) * 17;
   g.putImageData(im, 0, 0); say(`done: ${zip.length} bytes packed, ${half.length > im.data.length * .75 ? 'TOO BIG FOR THE PICTURE, ' : ''}${hash}. ${told.join('. ')}`);
-})().catch(e => say(String(e && e.message)));
+})().catch(e => say($('state').textContent + ': ' + (e && e.message)));
 /* As a page asks: in the city's lists, then in these. The town is the one nearest to the spot. */
 async function finally_find(words, spot) { if (typeof farther !== 'function') return null; find('1 x, metairie', () => {}); await farther(); const t = TOWNS.filter(t => t.r).map(t => [metres(t, spot), t]).sort((a, b) => a[0] - b[0])[0]; return find(words + (t[0] < 6000 ? ', ' + t[1].name : ''), () => {}) || find(words, () => {}); }
 }
