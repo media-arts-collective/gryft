@@ -9,6 +9,7 @@
 <link rel="icon" href="../lib/logo.svg">
 <link rel="stylesheet" href="../lib/leaflet.css">
 <link rel="stylesheet" href="../lib/gryft.css?11">
+<style>#money.sign{margin-bottom:0;color:#d3124a}</style>
 </head>
 <body>
 <main id="view">
@@ -40,7 +41,7 @@
 </main>
 
 <script src="../lib/leaflet.js"></script>
-<script src="../config.js?5"></script>
+<script src="../config.js?6"></script>
 <script src="../lib/gryft.js?8"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/places.js?1"></script>
@@ -109,18 +110,24 @@ $('form').onsubmit = async e => {
    Shown only when a server is set up in config.js. A press puts the time and the driver's name under
    /switch, and an hour later it is off by itself. Another press takes it away. The server can put
    it on for one longer window, and then says until when. The name is what loot
-   boxes are given in, and it saves itself on this phone. */
-const HOUR = 3600000; let charging = 0, switching = 0;
+   boxes are given in, and it saves itself on this phone.
+   The price can reach $100. Then the server sells no more rides, and the same button says so, in
+   red. One press clears /market, the price starts over, and it is the $ again. */
+const HOUR = 3600000; let charging = 0, switching = 0, full = false;
 const driver_name = () => (store.get('name') || '').replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
 if (window.GRYFT.server) {
   $('name').hidden = $('money').hidden = false; $('name').value = driver_name();
   $('name').oninput = () => store.set('name', $('name').value || null); $('name').onblur = () => { $('name').value = driver_name(); }; $('name').onkeydown = e => { if (e.key === 'Enter') $('name').blur(); };
-  $('money').onclick = async () => { $('money').disabled = true; try { if (charging) await mine('DELETE', 'switch'); else await mine('PUT', 'switch', { body: { at: NOW, ...(driver_name() && { by: driver_name() }) } }); } catch { /* it shows what is true */ } await see_switch(); $('money').disabled = false; };
+  $('money').onclick = async () => { $('money').disabled = true; try { if (full) await mine('DELETE', 'market'); else if (charging) await mine('DELETE', 'switch'); else await mine('PUT', 'switch', { body: { at: NOW, ...(driver_name() && { by: driver_name() }) } }); } catch { /* it shows what is true */ } await see_switch(); $('money').disabled = false; };
 }
 async function see_switch() {
   clearTimeout(switching); switching = 0; if (!window.GRYFT.server || !refresh) return;
+  const price = mine('GET', 'market').catch(() => ({ denied: true }));   // no answer, or rules from before /market: as it was
   try { const s = (await mine('GET', 'switch')).value; charging = s && (Date.now() - s.at < HOUR || s.until > Date.now()) ? s.at : 0; } catch { /* as it was */ }
-  $('money').setAttribute('aria-pressed', !!charging); $('money').classList.toggle('quiet', !charging); switching = setTimeout(see_switch, 30000);
+  const m = await price; if (!m.denied) full = !!m.value && m.value.stop === true;
+  const b = $('money'); say('money', full ? '$100' : '$'); b.setAttribute('aria-label', full ? 'Start the price over' : 'Charge the krewe'); b.classList.toggle('sign', full); b.classList.toggle('quiet', full || !charging);
+  if (full) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', !!charging);
+  clearTimeout(switching); switching = setTimeout(see_switch, 30000);
 }
 
 /* ---------- 2. sharing ----------
@@ -199,7 +206,7 @@ async function sending() {
     if (at_home()) { await unshare(); sentAt = Date.now(); }
     else if (here && Date.now() - hereAt < 15000) {          // never send an old fix as a new one
       if (!doors || Date.now() - doorsAt > 60000) { const d = await mine('GET', 'doors'); doorsAt = Date.now(); if (!d.denied) doors = Object.entries(d.value || {}).filter(([, w]) => w === 'lux').map(([k]) => k); }
-      const body = { lat: +here.lat.toFixed(5), lng: +here.lng.toFixed(5), at: NOW }, [r] = await Promise.all(['ride', ...(doors || []).map(d => 'chariot/' + d)].map(p => mine('PUT', p, { body })));
+      const body = { lat: +here.lat.toFixed(5), lng: +here.lng.toFixed(5), at: NOW }, [r] = await Promise.all([mine('PUT', 'ride', { body: { ...body, ...(driver_name() && { by: driver_name() }) } }), ...(doors || []).map(d => mine('PUT', 'chariot/' + d, { body }))]);
       if (!r.denied) { sentAt = Date.now(); if (r.value && r.value.at > 0) sentClock = r.value.at; }
       if (!riding || at_home()) await unshare();               // Stop was pressed while it was on its way
     }

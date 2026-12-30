@@ -1,12 +1,11 @@
-/* The price of a ride by how many people are waiting, from `surge` in config.js: about 1 cent with
-   nobody much around, about $5 from 3 waiting, about $10 from 6. Each price is drawn with a little
-   noise, two decimals, and ends in 9/100 of a cent or in a bar for digits that go on forever.
-   Nobody really waits, since no ride comes. The number waiting is made up from the clock, the same
-   on every phone at the same minute: a slow wave and a quicker one, so it's quiet about half of the
-   time. With #surge it climbs from 0 to 8 and back down, so that the whole model can be watched.
-   Only the pretend ride uses this. A real charge has its price from the server. */
+/* The price of the pretend ride: $10.00, going up and down in steps of 10%. Nobody books anything
+   there, so the step comes from the clock and is the same on every phone at the same minute: a slow
+   wave and a quicker one, between five steps down, about $6, and five up, about $16. The price ends in
+   9/100 of a cent, or in a bar for digits that go on forever.
+   With #surge it climbs by itself from $10.00 to eight steps up, about $21, and falls again, so that
+   it can be watched. A real charge has its price from the server, where a booking really is one step
+   up, and a day one step down. */
 'use strict';
-const surge_step = (list, n) => list.filter(s => n >= s.from).pop();
-function surge_price(list, n) { const s = surge_step(list, n); return { cents: Math.max(1, s.price - s.noise + Math.floor(Math.random() * (2 * s.noise + 1))), tail: Math.random() < .5 ? '9/100' : 'bar' }; }
-const surge_crowd = ms => { const t = ms / 60000; return Math.max(0, Math.min(8, Math.round(2.6 + 3 * Math.sin(t / 7) + 2.4 * Math.sin(t / 2.9 + 1)))); };
-const surge_show = k => [0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1][k % 16];
+const surge_price = n => ({ cents: Math.round(1000 * 1.1 ** n), tail: n % 2 ? 'bar' : '9/100' });
+const surge_step = ms => { const t = ms / 60000; return Math.max(-5, Math.min(5, Math.round(3 * Math.sin(t / 7) + 2.4 * Math.sin(t / 2.9 + 1)))); };
+const surge_show = k => 8 - Math.abs(8 - k % 16);

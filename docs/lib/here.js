@@ -44,6 +44,7 @@ function pickup(box, { busy = () => false, changed = () => {} } = {}) {
     ask: () => new Promise(done => { if (place) { show(); done(true); return; } wait.push(done); wanted = true; again(); setTimeout(answer, 9000); if (!G) answer(); }),
     fill: show,
     filled: () => !!auto && box.value === auto,
+    get fix() { return fix; },                                 // { lat, lng, acc, at }, as the phone gave it
     get place() { return place; },                             // { name, lat, lng, sharp }
     get spot() { return fix && fix.acc <= SHARP ? { lat: fix.lat, lng: fix.lng } : null; },
     get round() { return fix && place && !place.sharp ? { lat: fix.lat, lng: fix.lng, acc: fix.acc } : null; },
