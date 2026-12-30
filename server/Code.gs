@@ -255,7 +255,7 @@ function owed() {
   for (;;) {
     const l = stripe(at, 'get', 'payment_intents?limit=100&expand[]=data.latest_charge' + after);
     for (const p of l.data) if (p.metadata.for === 'loot' && settled(p)) {
-      const s = sum[p.metadata.to] ||= { boxes: 0, owed: 0, fee: 0, drivers: {} }, d = p.metadata.driver || '-';
+      const s = sum[p.metadata.to] || (sum[p.metadata.to] = { boxes: 0, owed: 0, fee: 0, drivers: {} }), d = p.metadata.driver || '-';
       s.boxes++; s.owed += +p.metadata.to_cents; s.fee += +p.metadata.nomac_fee_cents; s.drivers[d] = (s.drivers[d] || 0) + +p.metadata.to_cents;
     }
     if (!l.has_more) break; after = '&starting_after=' + l.data[l.data.length - 1].id;

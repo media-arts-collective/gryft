@@ -9,6 +9,7 @@ export function pack(code) {
     now += (now && ' ') + line; for (const c of line) deep += '([{'.includes(c) ? 1 : ')]}'.includes(c) ? -1 : 0;
     if (!deep && /[;}]$/.test(now)) { out.push(now); now = ''; }
   }
+  if (/(\|\||&&|\?\?)=/.test(out.join())) throw new Error("Google's editor doesn't know ||=");
   if (now || deep) throw new Error('left over: ' + now.slice(0, 80)); return HEAD + out.join('\n') + '\n';
 }
 if (process.argv[1] && process.argv[1].endsWith('pack.mjs')) process.stdout.write(pack(fs.readFileSync(new URL('../server/Code.gs', import.meta.url), 'utf8')));
