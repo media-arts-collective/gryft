@@ -27,7 +27,7 @@
   <!-- The payment step. No card box here, ever: a payment company's own page takes the card. -->
   <div id="pay" hidden>
     <div class="full"><div class="plate"><i data-mark></i></div></div>
-    <section class="card"><p class="test" id="test">Test</p><h1 class="price" id="price"></h1><button class="go" id="paid" type="button">Pay</button></section>
+    <section class="card"><p class="test" id="test">Test</p><h1 class="price"><span id="price"></span><small id="each"></small></h1><button class="go" id="paid" type="button">Pay</button></section>
   </div>
 
   <div id="map" hidden></div>
@@ -146,14 +146,14 @@ function no_location() { cancel(); $('where').value = ''; typed = null; $('where
    What stays on the phone is a mark, "paid", and nothing else. Anyone can fake
    the mark, so it proves nothing to the driver. */
 const PASS = window.GRYFT.pass || {}, LINK = (() => { try { const u = new URL(PASS.link); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } })();
-const back = location.search === '?paid' && !!LINK;
+const back = /^\?paid(=plus)?$/.test(location.search) && !!LINK;   // both endings are in use on the payment company's side
 let paid = false;
 try {
   if (back) { localStorage.setItem(PAID, '1'); history.replaceState(null, '', location.pathname); }
   paid = localStorage.getItem(PAID) === '1';
 } catch { paid = back; }
 const owes = () => !paid && !!(LINK || PASS.test);
-$('test').hidden = !!LINK; say('price', PASS.price || '');
+$('test').hidden = !!LINK; { const [sum, each] = String(PASS.price || '').split('/'); say('price', sum); say('each', each ? '/' + each : ''); }
 function prompt_pay() { at = 'pay'; history.pushState(null, ''); draw(); }   // one step ahead in the phone's history, so Back closes it
 addEventListener('popstate', () => { if (at === 'pay') { at = 'form'; draw(); } });
 $('paid').onclick = () => {

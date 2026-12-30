@@ -41,6 +41,7 @@ main{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:co
 .plate i{display:block;width:44%}
 .full .plate svg{width:100%;height:100%;max-width:none;max-height:none}
 .test{display:inline-block;padding:6px 18px;border:3px dashed var(--ink);border-radius:14px;font-weight:800;font-size:24px}
+.price small{font-size:34px}
 .price{margin-top:6px;font-weight:800;font-size:76px;line-height:1;color:var(--pink)}
 #asks{max-height:30vh;overflow-y:auto}
 #asks button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;font-weight:700;font-size:20px;text-align:left;overflow-wrap:anywhere}

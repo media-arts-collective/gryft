@@ -11,9 +11,10 @@ window.GRYFT = {
 
   /* The payment: asked for by the Ride button, once per phone. Take the whole part
      out and nobody is asked to pay.
-       price: the only place the price is written. It has to match the link.
+       price: the only place the price is written. It has to match the link, and say
+              so when it repeats: '$10/month'.
        link:  a payment company's https page. It has to send people back to
               https://gryft.kreweofvaporwave.com/?paid after they pay.
      Never put a secret key or a card number here: everyone can read this file. */
-  pass: { price: '$100', link: 'https://buy.stripe.com/6oUaEZ0wl2Z6gvDbwK9IQ03' },
+  pass: { price: '$10/month', link: 'https://buy.stripe.com/28E5kFdj72Z6env44i9IQ02' },
 };

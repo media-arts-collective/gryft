@@ -110,7 +110,8 @@ export class Phone {
   get rider() { if (this.shown('#choose')) return 'choose'; if (this.shown('#pay')) return 'pay'; const lost = this.$('#view').className === 'lost'; if (this.shown('#ride')) return this.$('#hail').textContent + (lost ? ' gray' : ' map'); return this.$('#go').textContent + ' form'; }
   async ride(where) { if (!this.dom) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); this.tap('#go'); if (this.shown('#pay')) this.tap('#paid'); }
   // driver
-  get driver() { for (const p of ['login', 'idle', 'riding', 'rider']) if (this.shown('#' + p)) return p === 'riding' ? this.$('#state').getAttribute('aria-label') : p; }
+  get driver() { for (const p of ['login', 'idle', 'riding']) if (this.shown('#' + p)) return p === 'riding' ? this.$('#state').getAttribute('aria-label') : p; }
+  async pickup(q = '.pin.hail') { this.$(q).click(); await sleep(1); this.$(q).click(); }         // two presses on the rider
   get pins() { return this.w.document.querySelectorAll('.pin.hail, #asks button').length; }
   async drive() { await this.open('driver/'); if (this.driver === 'login') { this.type('#email', 'driver@example.com'); this.type('#password', 'pw'); this.$('#form').dispatchEvent(new this.w.Event('submit', { cancelable: true })); await when(() => this.driver === 'idle'); } if (this.driver === 'idle') this.tap('#start'); }
 }
