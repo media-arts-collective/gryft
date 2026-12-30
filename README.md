@@ -2,7 +2,7 @@
 
 A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-**The site charges nobody.** One word, one press, three pages. The first page looks like any ride app: where you are, where you're going, a price, Ride. What it really is stands only in the terms, which run on below Ride, so pressing it agrees. On page 2 a driver is on the way: the chariot on its map isn't real and never arrives, the clock runs later, and the pickup spot walks you to where you're going, one safe street corner at a time. Standing still and the X each add a pretend $5. Page 3 is a pretend loot box that opens by itself. The pages send nothing: their first lines forbid the browser any connection, and what you type stays on the phone. The same ride with the joke out in the open, a burst, a hand and a crossed out price, is at `/free`.
+**The site charges nobody.** One word, one press, three pages. The first page looks like any ride app: where you are, where you're going, a price, Ride. What it really is stands only in the terms, folded away beside Ride, with a box to tick before Ride works. On page 2 a driver is on the way: the chariot on its map isn't real and never arrives, the clock runs later, and the pickup spot walks you to where you're going, one safe street corner at a time. Standing still and the X each add a pretend $5. Page 3 is a pretend loot box that opens by itself. The pages send nothing: their first lines forbid the browser any connection, and what you type stays on the phone. The same ride with the joke out in the open, a burst, a hand and a crossed out price, is at `/free`.
 
 **The pickup box fills itself in** with the nearest address, worked out on the phone from the lists in `docs/lib/`, all over New Orleans (`docs/lib/here.js`). A rough position gives the nearest corner, or the block. Too rough, turned down, or out of town: the box stays empty and its dot is crossed out. An empty box asks again when it's tapped, and so does Ride. Rides start only between the French Quarter and the Industrial Canal, where the streets are known to be safe to walk, so an address anywhere else turns red on Ride.
 
@@ -27,17 +27,18 @@ To show it without walking, on either page: open the address with `#fast` at the
 - `docs/lib/walks.js` has the streets between the corners, and the interstate, rail tracks and water that no walk crosses, except over the tracks at Press Street on the sidewalks of St Claude and Chartres. `docs/lib/walk.js` finds the way. Walks go from the French Quarter to the Industrial Canal and back to about North Broad, two miles at most.
 - Tests: `test/scam.html` in a browser for both pages and the pickup box, `test/charge.html` for charging with a pretend Stripe, `node test/server-local.mjs` for the server, `node test/here-local.mjs` for the nearest address, and `node test/walk-local.mjs` for thousands of walks. `test/look.html` shows a page from a pretend place.
 
-**Real charging is built and switched off.** `server` in `docs/config.js` is empty, so every page is the prototype. `server/Code.gs`, `docs/refund/` and `tools/live.mjs` belong to it.
+**Real charging is built and switched off.** `server` in `docs/config.js` is empty, so nobody is charged. `server/Code.gs`, `docs/refund/` and `tools/live.mjs` belong to it.
 
 ## Real rides
 
-For the krewe only, and only with `rides: true` in `docs/config.js` (`node tools/live.mjs rides on`, or `rides off`, then publish). It has nothing to do with charging: either can be on without the other. A phone that opened the krewe link:
+Paid rides can really be picked up. For phones that opened the krewe link, with `rides: true` in `docs/config.js` (`node tools/live.mjs rides on`, or `rides off`, then publish), whether charging is on or not:
 
-- sees the real chariot whenever the driver's page shares it, before a ride too. The made up one only wanders during a ride, and only while nobody shares.
-- sends where it is, or the place they typed, from Ride until the ride ends. Only the driver sees it, as a rider on the map. Two presses there: picked up, and the ride ends with neither $5 fee.
-- shows the krewe's terms.
+- From Ride until the ride ends, the phone sends where it is, or the place they typed. Only the driver sees it, as a rider on the map. Two presses there: picked up, and the ride ends with neither $5 fee.
+- The chariot on their map stays the made up one. Their terms say all of this.
 
-Any other phone, `/free`, `#fast` and `#surge` ask and send nothing. The database checks the link itself: the place for the chariot and the riders has a name worked out from the link's code (`door_of` in `docs/lib/gryft.js`), and only names that stand under `doors` in the database work. Put them there by hand, as `true`, and take one out to shut that link. Lux links work the same way, and a phone has to open its Lux link once more after this change.
+Lux phones (`/lux/`) see the real chariot whenever the driver's page shares it, and ride free. Any other phone, `/free`, `#fast` and `#surge` ask and send nothing.
+
+The database checks the links itself. Each has a name worked out from the link's code (`door_of` in `docs/lib/gryft.js`), and only names that stand under `doors` in the database work: `'lux'` may see the chariot, `'krewe'` may send a rider. Put them there by hand, and take one out to shut that link. A phone that opened its Lux link before December 30, 2026 has to open it once more.
 
 The driver's page shares by itself once it's logged in, unless Stop was pressed. The house on it, pressed once where the chariot is stored, keeps the place off every map within 300 metres of there. Until it has been pressed, sharing waits for Start. A web page shares only while it's open and the screen is on.
 
