@@ -110,8 +110,8 @@ if (elsewhere) location.replace(elsewhere);
 /* The whole ride, on one press. No driver comes: the chariot wanders, the time gets later, and the
    pickup spot walks the rider to where they're going. The fees, the end and the loot box come by
    themselves. It's all in the terms. Which ride it is:
-     play    no server in config.js, as now: nothing here is sent anywhere, and nobody is charged.
-             The page may not even make a connection, see the first lines of this file
+     play    no server in config.js, or #fast: nothing here is sent anywhere, and nobody is charged.
+             With no server the page may not even make a connection, see the first lines of this file
      krewe   the server says that charging is on, and knows this phone's krewe link. A tick for the
              terms and the card come first. Then the server holds the most that a ride can cost, and
              at the end takes only what is owed
@@ -124,13 +124,16 @@ if (elsewhere) location.replace(elsewhere);
    doesn't know yet; gryft.rides, the names of paid rides, for refund/; gryft.loot, the one that the
    loot box is for. */
 const KEY = 'gryft.scam', HELD = 12 * 3600000, FAR = 3218, G = window.GRYFT;      // FAR: two miles, in metres
-const FAST = location.hash === '#fast' && (!window.GRYFT.server || window.GRYFT.trial) ? 15 : 1, STRIDE = 1.1 * FAST;              // metres a second, for a dot that walks by itself. #fast is for showing it
+/* The address with #fast is for showing it to somebody: always the pretend ride, fifteen times as fast,
+   with charging on or off. Never over a paid ride that is still going on. */
+const SHOW = location.hash === '#fast' && !!G.server && !G.trial && !/"mode":"krewe"/.test(got(KEY) || '');
+const FAST = location.hash === '#fast' && (!G.server || G.trial || SHOW) ? 15 : 1, STRIDE = 1.1 * FAST;              // metres a second, for a dot that walks by itself
 const note = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private window: lost on a reload */ } };
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 const dollars = c => '$' + (c / 100).toFixed(2), any = l => l[Math.floor(Math.random() * l.length)];
 /* After the cents, a small raised fraction, or a bar over the last digit. */
 function price_in(el, cents, tail) { const t = dollars(cents), bar = tail === 'bar', e = document.createElement(bar ? 'span' : 'sup'); e.className = bar ? 'bar' : 'frac'; e.textContent = bar ? t.slice(-1) : tail.replace('/', '\u2044'); el.replaceChildren(bar ? t.slice(0, -1) : t, e); }
-let mode = G.server ? 'waiting' : 'play', deal = null;      // deal: what the server offers a krewe phone
+let mode = G.server && !SHOW ? 'waiting' : 'play', deal = null;      // deal: what the server offers a krewe phone
 let offer = null; const draw_offer = () => { offer = deal ? { cents: deal.price, tail: deal.tail } : { cents: any(G.price.now), tail: any(['9/100', 'bar']) }; say('old', dollars(G.price.was)); price_in($('now'), offer.cents, offer.tail); };
 
 /* ---------- where they are, and where they're going ---------- */
@@ -214,7 +217,7 @@ function el(tag, text, bold = []) {
 /* ---------- the ride ---------- */
 /* At the end the bill stays up for a moment. Then the loot box, or, after Cancel, the first page. */
 const REST = 3500; let ending = 0;
-function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over === 'there'; if (there && ride.mode === 'krewe') note('gryft.loot', ride.id); ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; if (there) { location.href = 'tip/'; return; } if (mode === 'krewe') { location.reload(); return; } draw_offer(); fill(); draw(); }, REST); }
+function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over === 'there'; if (there && ride.mode === 'krewe') note('gryft.loot', ride.id); ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; if (there) { location.href = 'tip/' + (SHOW ? '#fast' : ''); return; } if (mode === 'krewe') { location.reload(); return; } draw_offer(); fill(); draw(); }, REST); }
 /* It's over: what is owed is noted on the phone first, and then told to the server. */
 function finish(how) { ride.over = how; aim = null; if (ride.mode === 'krewe') { note('gryft.owed', JSON.stringify([...parse('gryft.owed', []).filter(o => o.id !== ride.id), { id: ride.id, fees: ride.fees.map(f => f[0]) }])); pay_up(); } }
 function go_on() { trip = ride.over ? null : walking({ near: 35 }, ride.walk); strideAt = Date.now(); framed = ''; follow = true; step(); }

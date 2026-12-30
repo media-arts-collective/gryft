@@ -106,7 +106,8 @@ $('form').onsubmit = async e => {
 
 /* ---------- the switch: whether krewe phones are charged on the first page ----------
    Shown only when a server is set up in config.js. A press puts the time and the driver's name under
-   /switch, and an hour later it is off by itself. Another press takes it away. The name is what loot
+   /switch, and an hour later it is off by itself. Another press takes it away. The server can put
+   it on for one longer window, and then says until when. The name is what loot
    boxes are given in, and it saves itself on this phone. */
 const HOUR = 3600000; let charging = 0, switching = 0;
 const driver_name = () => (store.get('name') || '').replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
@@ -117,7 +118,7 @@ if (window.GRYFT.server) {
 }
 async function see_switch() {
   clearTimeout(switching); switching = 0; if (!window.GRYFT.server || !refresh) return;
-  try { const s = (await mine('GET', 'switch')).value; charging = s && Date.now() - s.at < HOUR ? s.at : 0; } catch { /* as it was */ }
+  try { const s = (await mine('GET', 'switch')).value; charging = s && (Date.now() - s.at < HOUR || s.until > Date.now()) ? s.at : 0; } catch { /* as it was */ }
   $('money').setAttribute('aria-pressed', !!charging); $('money').classList.toggle('quiet', !charging); switching = setTimeout(see_switch, 30000);
 }
 

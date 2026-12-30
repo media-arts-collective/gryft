@@ -241,7 +241,8 @@ function gift() {
    before anyone pays. Nothing is paid without a press on the amount, and the X is the way past it. */
 const got = k => { try { return localStorage.getItem(k); } catch { return null; } }, note = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private window */ } };
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-const real = window.GRYFT.server ? got('gryft.loot') : null; let desk = null;
+const SHOW = location.hash === '#fast' && !!window.GRYFT.server && !window.GRYFT.trial;      // the pretend one, see the first page
+const real = window.GRYFT.server && !SHOW ? got('gryft.loot') : null; let desk = null;
 const leave = () => { note('gryft.loot', null); note('gryft.box', null); location.href = '../'; };
 function gift_real() {
   const cell = (t, cls) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; return e; }, [what, cut, to] = bill.says;
@@ -329,7 +330,7 @@ async function give() {
   }
   document.dispatchEvent(new CustomEvent('gryft:tip', { detail: { driver: LOOK[S.who].id, amount: TIERS[S.tier].amount, loot: S.item } }));
   over.hidden = true; over.style.background = ''; app.classList.remove('busy'); bust.classList.remove('chew');
-  S.phase = 'over'; soon = setTimeout(() => { location.href = '../'; }, ENJOY);
+  S.phase = 'over'; soon = setTimeout(() => { location.href = '../' + (SHOW ? '#fast' : ''); }, ENJOY);
 }
 function bits(n, power) {
   if (calm || !over.animate) return;
@@ -362,7 +363,7 @@ over.onclick = () => S.phase === 'loot' ? give() : hit();
 
 const fromHash = () => { const i = LOOK.findIndex(l => '#' + l.id === location.hash); if (i >= 0 && S.phase === 'ready') { S.who = i; draw(); } };
 addEventListener('hashchange', fromHash);
-const start = d => { if (d?.worn) Object.assign(S, { who: d.who, tier: d.tier, worn: d.worn }); draw(); if (window.GRYFT.server && !real) { leave(); return; } if (real) open_real(); else { draw_bill(); wait_a_bit(); } if (!d?.worn) fromHash(); };
+const start = d => { if (d?.worn) Object.assign(S, { who: d.who, tier: d.tier, worn: d.worn }); draw(); if (window.GRYFT.server && !real && !SHOW) { leave(); return; } if (real) open_real(); else { draw_bill(); wait_a_bit(); } if (!d?.worn) fromHash(); };
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ who: S.who, tier: S.tier, worn: S.worn }));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});

@@ -22,6 +22,7 @@ const SET = {
   /* For the X, and for not walking. Once each per ride at most, as the terms say. */
   fees: { cancel: 500, still: 500 },
   on: 3600,                    // seconds the driver's switch stays on by itself
+  day: 86400,                  // seconds that the one long window lasts, see day()
   /* The terms that count, by the name tools/terms.mjs gives them, which has a fingerprint of
      every word in it. No tick for exactly these, and no ride. */
   terms: 'gryft 298caef2e61bcd3a',
@@ -79,9 +80,11 @@ function db(method, path, body) {
 
 /* ---------- the door: the switch, and who is krewe ----------
    A driver's login writes the time under /switch, with the name that loot boxes are given in.
-   An hour later it is off by itself. Everyone who isn't krewe gets the free walk, always. */
+   An hour later it is off by itself. day() writes until as well, which no login can, and then it
+   is off at that time. Everyone who isn't krewe gets the free walk, always. */
+const lit = s => !!s && (Date.now() - s.at < SET.on * 1000 || (s.until > Date.now() && s.until - s.at <= SET.day * 1000));
 function door(q, at) {
-  const s = db('get', 'switch'), on = at.base ? q.on !== false : !!s && Date.now() - s.at < SET.on * 1000;      // a test needs no switch
+  const on = at.base ? q.on !== false : lit(db('get', 'switch'));      // a test needs no switch
   return !on ? { on } : krewe(q) ? { on, krewe: true, ...price(at) } : { on };
 }
 /* In test mode the code is just the word trial, so that a real one is never typed into a test. */
@@ -287,8 +290,18 @@ function start() {
     stripe(at, 'post', 'payment_method_domains', { domain_name: SITE });      // for Apple Pay and Google Pay on the site
   });
 }
+/* ---------- one long window, for testing with real cards: press Run, once ----------
+   Krewe phones can be charged for 24 hours from now, and then it is off by itself. The $ on the
+   driver's page ends it sooner, and so does any other value of OPEN. It works one time: DAY in the
+   settings says when that was. Rides and refunds that are left over still end as they should. */
+function day() {
+  if (!ready({ key: prop('STRIPE_KEY'), pub: prop('STRIPE_PUBLIC') }, false)) { console.log('NO: OPEN or a live key is missing. Nothing is on.'); return; }
+  if (prop('DAY')) { console.log('NO: this was used on ' + prop('DAY') + '. Nothing has changed.'); return; }
+  const at = Date.now(), until = at + SET.day * 1000, by = driverOf();
+  db('put', 'switch', { at, until, ...(by && { by }) }); props().setProperty('DAY', new Date(at).toString()); console.log('on until ' + new Date(until).toString());
+}
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, ready, db, door, krewe, secret, sign, drawTail, price, hold, stripe, settled, look, charge, allow, ride, end, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, mark];
+  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, ready, db, lit, door, krewe, secret, sign, drawTail, price, hold, stripe, settled, look, charge, allow, ride, end, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, day, mark];
   return sha((all.map(String).join('') + JSON.stringify([SET, DB, SITE, KREWE, HALFDAY, NOW]) + ID).replace(/\s+/g, '')).slice(0, 12);
 }

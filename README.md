@@ -30,7 +30,7 @@ To show it without walking: type both places, and open the address with `#fast` 
 For the krewe only, and only while somebody has it switched on. A phone is charged when all of these are true, and the server checks each one:
 
 1. `OPEN` is `yes` in the server's settings.
-2. The driver page's `$` switch was pressed within the last hour. It goes off by itself.
+2. The driver page's `$` switch was pressed within the last hour, or the one 24 hour window is open. Both go off by themselves.
 3. The phone has opened a krewe link. The server knows only the links' fingerprints.
 4. The rider ticked the terms, exactly the version the server knows. The tick is kept with its time, in the database and in Stripe.
 
@@ -55,6 +55,8 @@ Ride puts a hold on the card for the most a ride can cost: a cent or two, and ea
 - `node tools/live.mjs <the server's address>` sets the pages to use the server. Then a pull request and `tools/publish.mjs`. `node tools/live.mjs off` goes back to the prototype.
 - `OPEN` = `yes` in the script's properties lets krewe phones be charged. Any other value stops it at once.
 - On the driver page, the name for the loot boxes, then `$`. Press again for off.
+- One window of 24 hours, for testing with real cards: with `OPEN` on `yes`, run `day` in the script. The log says until when. It ends by itself, or sooner with `$` or `OPEN`. It works once: `DAY` in the properties says when that was.
+- The address with `#fast` always plays the pretend ride, fifteen times as fast, with charging on or off. It's for showing Gryft to somebody.
 - `owed` in the script says in its log what each charity is owed. `beat` runs every hour by itself, and lets go of the hold of a phone that went away.
 - A new version of the terms: `node tools/terms.mjs --paid <terms.json>`, which also tells the server's code. Then a new version of the deployment.
 
