@@ -3,7 +3,7 @@
 <!-- Runs the first page, the prototype, from start to end with pretend phones, and checks that it
      sends nothing. Serve the whole repository and open this file. #show has it on one phone, big. -->
 <style>body{margin:12px;font:16px/1.4 sans-serif}iframe{width:390px;height:760px;border:1px solid #999}pre{white-space:pre-wrap}</style>
-<pre id="log">running</pre><div id="phones"></div>
+<pre id="log">running</pre><div id="phones" aria-hidden="true"></div>
 <script>
 const SITE = new URL('../docs/', location.href).href, sleep = ms => new Promise(r => setTimeout(r, ms)), lines = []; let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; lines.push((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  [' + x + ']' : '')); document.getElementById('log').textContent = lines.join('\n'); };
