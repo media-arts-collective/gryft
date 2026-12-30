@@ -276,7 +276,7 @@ function beat() {
    Google asks for its permissions here. Then it says, in the log, what works. No key is shown. */
 function start() {
   const say = (n, f) => { let r; try { r = f() || 'works'; } catch (x) { r = 'NO: ' + x.message; } console.log(n + ': ' + r); };
-  say('code', () => mark());                                  // the same as node test/server-local.mjs says, or something was lost on the way here
+  say('code', mark);
   say('database', () => { db('put', 'trial/start', { at: NOW }); if (!db('get', 'trial/start/at')) throw new Error('nothing came back'); db('delete', 'trial/start'); });
   say('every hour', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyHours(1).create(); });
   for (const [n, k, p, t] of [['Stripe test mode', 'TEST_KEY', 'TEST_PUBLIC', true], ['Stripe live', 'STRIPE_KEY', 'STRIPE_PUBLIC', false]]) say(n, () => {

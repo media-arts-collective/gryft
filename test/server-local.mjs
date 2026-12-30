@@ -1,11 +1,12 @@
 // The server on its own: the door, holds, fees, the end, money back, and the loot box, with a
 // pretend Stripe and a pretend database. Nothing to install: node test/server-local.mjs
 import fs from 'node:fs'; import { createHash } from 'node:crypto'; process.env.FAST = '1';
-const { database, now } = await import('./fake.mjs'), { makeServer, sha256 } = await import('./server.mjs');
+const { database, now } = await import('./fake.mjs'), { makeServer, sha256 } = await import('./server.mjs'), { pack } = await import('../tools/pack.mjs');
 const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), rules = read('../database.rules.json'), CODE = 'a krewe code', code = read('../server/Code.gs').replace(/const KREWE = \['[0-9a-f]{64}'\]/, `const KREWE = ['${createHash('sha256').update(CODE).digest('hex')}']`);
 let bad = 0, n = 0; const ok = (t, c, x = '') => { n++; if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + t + (x !== '' && !c ? '  [' + JSON.stringify(x) + ']' : '')); };
+const packed = pack(code);      // what goes into Google
 const id = k => k.repeat(32).slice(0, 32), HOUR = 3600000;
-const fresh = (o, on = true) => { const db = database(rules), S = makeServer(code, db, o); if (on) db.admin('switch', { at: Math.round(now()), by: 'Candace <b>' }); return [S, db]; };
+const fresh = (o, on = true) => { const db = database(rules), S = makeServer(packed, db, o); if (on) db.admin('switch', { at: Math.round(now()), by: 'Candace <b>' }); return [S, db]; };
 const door = S => S.ask({ do: 'door', krewe: CODE }), go = (S, k, more = {}) => { const d = more.d || door(S); return S.ask({ do: 'ride', id: id(k), krewe: CODE, agreed: d.terms, price: d.price, tail: d.tail, until: d.until, sig: d.sig, token: 'ctoken_ok', cents: d.hold, ...more }); };
 for (const l of [0, 1, 55, 56, 64, 119, 300]) if (Buffer.from(sha256(Buffer.alloc(l, 'é'))).toString('hex') !== createHash('sha256').update(Buffer.alloc(l, 'é')).digest('hex')) ok('stand-in SHA-256 at ' + l, false);
 ok('the terms the server wants are the ones on the page', new Function(read('../docs/lib/terms-paid.js') + ';return TERMS.v')() === code.match(/^  terms: '([^']*)'/m)[1]);
@@ -35,5 +36,5 @@ ok('the terms the server wants are the ones on the page', new Function(read('../
 { const [S, db] = fresh({ TEST_KEY: 'rk_test_good', TEST_PUBLIC: 'pk_test_x' }, false), t = q => S.ask({ ...q, trial: true }), d = t({ do: 'door', krewe: 'trial' }); ok('a test: on without the switch, with the test key', d.on && d.key === 'pk_test_x', d); const r = t({ do: 'ride', id: id('a'), ...d, krewe: 'trial', agreed: d.terms, token: 'ctoken_ok', cents: d.hold }); ok('kept apart from the real ones', r.ok && !!db.get('trial/fares/' + id('a')) && !db.get('fares'), r); ok('the word of a test opens nothing real, and a real code is no test', !S.ask({ do: 'door', krewe: 'trial' }).krewe && !t({ do: 'door', krewe: CODE }).krewe); ok('a price of a test is no price', S.ask({ do: 'door', krewe: CODE }).on === false); }
 { const [S, db] = fresh(); for (let i = 0; i < 40; i++) go(S, 'd' + i % 10, { token: 'ctoken_declined' }); ok('stolen card tests: stopped after thirty', S.stripe.asked.filter(a => /confirm/.test(a)).length === 30); }
 { const [S, db] = fresh(), old = Math.round(now()) - 401 * 864e5; db.admin('fares/old', { at: old }); db.admin('fares/new', { at: old + 5 * 864e5 }); S.beat(); ok('ticks are kept 400 days', Object.keys(db.get('fares')).join() === 'new'); S.start(); S.start(); ok('start says what works, shows no key, and sets the hourly run once', S.log.some(l => /database: works/.test(l)) && S.log.some(l => /live: works/.test(l)) && !S.log.join().includes('rk_live') && S.triggers.length === 1 && S.stripe.domain === 'gryft.kreweofvaporwave.com', S.log); }
-{ const [S] = fresh(); S.start(); const m = S.log.find(x => /^code: /.test(x)); ok('start names the code, so what is in Google can be compared with this', /^code: [0-9a-f]{12}$/.test(m), m); console.log(m); }
+{ const S = makeServer(pack(read('../server/Code.gs')), database(rules)); S.start(); const m = S.log.find(x => /^code: /.test(x)); ok('start names the code, so what is in Google can be compared with this', /^code: [0-9a-f]{12}$/.test(m), m); console.log(m); }
 console.log(bad ? `${bad} of ${n} FAILED` : `all ${n} passed`); process.exitCode = bad ? 1 : 0;
