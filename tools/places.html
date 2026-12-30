@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Corners and addresses</title>
+<!-- Makes the lists in docs/lib/corners.js and docs/lib/addresses.js from OpenStreetMap. Not part of the site.
+     Serve the repository, open this page and wait: the public map servers are often
+     busy, so it keeps asking. Then it says whether the lists in the repository match. -->
+<p id="state">asking</p><pre id="out"></pre><p id="state2">asking</p><pre id="out2"></pre>
+<script src="../docs/lib/corners.js"></script>
+<script src="../docs/lib/addresses.js"></script>
+<script>
+const SERVERS = ['https://overpass.kumi.systems', 'https://overpass.private.coffee', 'https://overpass-api.de'];
+const WAYS = 'way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street|pedestrian|trunk)$"]["name"]';
+// The French Quarter and Treme to the Industrial Canal, river to about North Broad. The last line leaves out Algiers and most of downtown.
+const ASK = `[out:json][timeout:60][maxsize:67108864];${WAYS}(29.950,-90.0785,29.9860,-90.0265)->.w;.w out tags;.w;node(way_cnt:2-)(29.951,-90.0775,29.9855,-90.0275);out skel qt;way.w;out skel qt;`;
+const ADDRESSES = `[out:json][timeout:90][maxsize:134217728];nwr["addr:housenumber"]["addr:street"](29.951,-90.0775,29.9855,-90.0275);out tags center qt;`;
+const wanted = (la, lo) => la > 29.9572 || (la > 29.9525 && lo < -90.0625);
+const sleep = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
+const short = n => n.replace(/^Saint /, 'St ').replace(/^North /, 'N ').replace(/^South /, 'S ').replace(/ (Street|Avenue|Boulevard|Drive|Road)$/, '');
+const bare = n => n.replace(/^[NS] /, '');
+async function ask(what, state) {
+  for (let i = 0; i < 40; i++) {
+    const s = SERVERS[i % SERVERS.length]; $(state).textContent = `asking ${s}, try ${i + 1}`;
+    try { const r = await fetch(s + '/api/interpreter?data=' + encodeURIComponent(what), { signal: AbortSignal.timeout(100000) }); if (r.ok) { const j = await r.json(); if (j.elements.length > 50) return j; } } catch { /* the next one */ }
+    await sleep(5000);
+  }
+  throw new Error('no server answered');
+}
+function build(j) {
+  const name = {}, at = {}, on = {};
+  for (const e of j.elements) { if (e.tags && e.tags.name) name[e.id] = short(e.tags.name); if (e.type === 'node') at[e.id] = [e.lat, e.lon]; }
+  for (const e of j.elements) if (e.type === 'way' && e.nodes) for (const n of e.nodes) if (at[n]) (on[n] ??= new Set()).add(name[e.id]);
+  const found = new Map();                                        // pair of streets: places where they meet
+  for (const [n, set] of Object.entries(on)) {
+    const [la, lo] = at[n]; if (!wanted(la, lo)) continue;
+    const s = [...set].sort().filter((x, i, a) => a.findIndex(y => bare(y) === bare(x)) === i); if (s.length < 2) continue;
+    const list = found.get(s[0] + '|' + s[1]) || []; found.set(s[0] + '|' + s[1], list);
+    const near = list.find(c => Math.abs(c[0][0] - la) < .0006 && Math.abs(c[0][1] - lo) < .0007);   // a median makes two or four crossings of one corner
+    if (near) near.push([la, lo]); else list.push([[la, lo]]);
+  }
+  let left = []; for (const [k, list] of found) for (const c of list) { const m = i => c.reduce((t, p) => t + p[i], 0) / c.length; left.push([...k.split('|'), Math.round((m(0) - 29.9) * 1e4), Math.round((-90 - m(1)) * 1e4)]); }
+  const lines = [];
+  while (left.length) {                                           // busiest street first, each corner once
+    const n = {}; for (const c of left) for (const s of [c[0], c[1]]) n[s] = (n[s] || 0) + 1;
+    const top = Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1))[0], mine = left.filter(c => c[0] === top || c[1] === top); left = left.filter(c => !mine.includes(c));
+    lines.push(top + '|' + mine.map(c => (c[0] === top ? c[1] : c[0]) + ' ' + c[2] + ' ' + c[3]).sort().join('|'));
+  }
+  return lines.join('\n');
+}
+/* House numbers, thinned out: enough of them on each street to work out the rest to within about a house. */
+const END = { Street: 'St', Avenue: 'Ave', Boulevard: 'Blvd', Drive: 'Dr', Road: 'Rd', Place: 'Pl', Alley: 'Aly', Court: 'Ct', Lane: 'Ln' };
+function addresses(j) {
+  const on = {}, M = 111320, K = M * Math.cos(29.965 * Math.PI / 180);          // metres in a degree
+  for (const e of j.elements) {
+    const la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon; if (!la || !wanted(la, lo)) continue;
+    const street = e.tags['addr:street'].replace(/^Saint /, 'St ').replace(/^North /, 'N ').replace(/^South /, 'S ').replace(/ (\w+)$/, (x, w) => ' ' + (END[w] || w));
+    for (const n of e.tags['addr:housenumber'].split(/[;,-]/)) { const k = parseInt(n, 10); if (k > 0 && k < 10000) (on[street] ??= []).push([k, (la - 29.9) * M, (-90 - lo) * K]); }
+  }
+  const lines = [], dist = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]), mid = l => [1, 2].map(i => l.map(p => p[i]).sort((a, b) => a - b)[l.length >> 1]);
+  for (const street of Object.keys(on).sort()) {
+    const raw = on[street].sort((a, b) => a[0] - b[0]);
+    /* The two sides of a street are averaged, and a number far from its neighbors is a mistake in the data. */
+    let p = raw.map(a => { const near = raw.filter(b => Math.abs(a[0] - b[0]) <= 60), [y, x] = mid(near); return near.length > 2 && dist(a, [0, y, x]) > 200 ? null : a; }).filter(Boolean);
+    p = [...new Set(p.map(a => a[0]))].map(k => { for (const w of [6, 14, 30]) { const l = p.filter(b => Math.abs(b[0] - k) <= w), side = s => l.filter(b => b[0] % 2 === s), odd = side(1), even = side(0); if ((odd.length && even.length) || w === 30) { const avg = (l, i) => l.reduce((t, b) => t + b[i], 0) / l.length, both = [odd, even].filter(l => l.length); return [k, ...[0, 1, 2].slice(1).map(i => both.reduce((t, l) => t + avg(l, i), 0) / both.length)]; } } });
+    if (p.length < 3) continue;
+    const keep = new Set([0, p.length - 1]);
+    (function split(a, b) { if (b - a < 2) return; let worst = 0, at = -1; for (let i = a + 1; i < b; i++) { const t = (p[i][0] - p[a][0]) / (p[b][0] - p[a][0]), d = dist(p[i], [0, p[a][1] + (p[b][1] - p[a][1]) * t, p[a][2] + (p[b][2] - p[a][2]) * t]); if (d > worst) { worst = d; at = i; } } if (worst > 14) { keep.add(at); split(a, at); split(at, b); } })(0, p.length - 1);
+    for (let last = 0, i = 1; i < p.length; i++) { if (keep.has(i)) { last = i; continue; } if (p[i + 1] && p[i + 1][0] - p[last][0] > 200) { keep.add(i); last = i; } }
+    lines.push(street + '|' + [...keep].sort((a, b) => a - b).map(i => p[i][0] + ' ' + Math.round(p[i][1] / M * 1e5) + ' ' + Math.round(p[i][2] / K * 1e5)).join('|'));
+  }
+  return lines.join('\n');
+}
+const same = (a, b) => a === b ? 'the same' : 'different', fail = id => e => { $(id).textContent = e.message; };
+ask(ASK, 'state').then(j => { const t = build(j); $('out').textContent = t; $('state').textContent = `${t.split('\n').length} streets, ${t.split('|').length - 1} corners, read ${j.osm3s.timestamp_osm_base}. In the repository: ${same(typeof CORNER_LIST === 'string' && CORNER_LIST, t)}`; }, fail('state'));
+ask(ADDRESSES, 'state2').then(j => { const t = addresses(j); $('out2').textContent = t; $('state2').textContent = `${j.elements.length} addresses, ${t.split('\n').length} streets, ${t.split('|').length - 1} kept, ${t.length} characters, read ${j.osm3s.timestamp_osm_base}. In the repository: ${same(typeof ADDRESS_LIST === 'string' && ADDRESS_LIST, t)}`; }, fail('state2'));
+</script>

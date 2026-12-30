@@ -51,6 +51,8 @@
 <script src="../lib/leaflet.js"></script>
 <script src="../config.js"></script>
 <script src="../lib/gryft.js"></script>
+<script src="../lib/corners.js"></script>
+<script src="../lib/places.js"></script>
 <script>
 {
 const SEND = 3000;           // ms between location updates
@@ -266,7 +268,7 @@ function draw() {
   const state = blocked || (rough && lateFix) ? 'Location off' : lateFix || lateSend ? 'No signal' : hidden() ? 'Hidden' : sleepy ? 'Screen may sleep' : 'Live';
   $('view').className = state === 'Live' || state === 'Hidden' ? '' : 'bad';
   sign('state', state);
-  if (chosen) { const h = hails[chosen]; say('away', typeof h.lat !== 'number' ? words(h) : ''); }
+  if (chosen) { const h = hails[chosen]; say('away', words(h) || nearest(h)); }
   /* Typed places. Anyone can write one, so it is only ever shown as plain text. */
   const typed = Object.entries(hails).filter(([, h]) => typeof h.lat !== 'number'), key = JSON.stringify(typed.map(([id, h]) => [id, words(h), old(h)]));
   if (key !== $('asks').dataset.key) {
