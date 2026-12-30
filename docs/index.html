@@ -9,64 +9,75 @@
 <meta name="theme-color" content="#ff3d9a">
 <link rel="icon" href="lib/logo.svg">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="lib/gryft.css?9">
+<link rel="stylesheet" href="lib/gryft.css?10">
 <style>
-/* As scammy as it gets: a burst, a hand, stars, a fuse. Pictures and layout, no words. */
-#to input{border:4px solid #ffd21f}
-.card{background:linear-gradient(#fff6c9,#ffe04a);overflow:visible}
+/* As scammy as it gets: a burst, a hand, stars, a fuse. Pictures and layout, and one word, Ride.
+   tools/lint.mjs counts the words, and nothing is published with more than a tenth of what there was. */
+#boxes{position:absolute;z-index:2;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;max-width:440px;margin:0 auto}
+#boxes input{display:block;width:100%;height:68px;margin:0 0 10px;padding:0 20px 0 62px;border:4px solid #ffd21f;border-radius:24px;background:#fff no-repeat 18px 50%/30px;font-weight:700;font-size:24px;text-overflow:ellipsis;box-shadow:0 4px 18px #2a0a4840}
+#where{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='14' fill='%2312b5b8' fill-opacity='.3'/%3E%3Ccircle cx='15' cy='15' r='7.5' fill='%2312b5b8'/%3E%3C/svg%3E")!important}
+#dest{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M7 2V29' stroke='%232a0a48' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M8 3H27L21 10L27 17H8Z' fill='%23ff3d9a'/%3E%3C/svg%3E")!important}
+#boxes input.no{box-shadow:0 0 0 4px #e8264f,0 4px 18px #2a0a4840;animation:no .3s}
+/* The first page: the map, Ride, and the terms running on below it, the top of them in sight. */
+html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.asking main{height:auto;min-height:100dvh;background:#fff}html.asking #map{flex:none;height:calc(100vh - 384px);height:calc(100dvh - 384px);min-height:226px}html:not(.asking) :is(#terms,#boxes){display:none}
+.card{background:linear-gradient(#fff6c9,#ffe04a);overflow:visible}#to{margin-top:-22px;padding:18px 20px 10px}
 .fuse{position:absolute;left:0;right:0;top:0;height:10px;border-radius:22px 22px 0 0;overflow:hidden;background:#2a0a4826}
 .fuse::before{content:"";position:absolute;inset:0;transform-origin:left;background:repeating-linear-gradient(115deg,#e8112d 0 14px,#ff7a00 14px 28px);animation:fuse 19s linear infinite}
 @keyframes fuse{from{transform:none}to{transform:scaleX(0)}}
-#promo{display:flex;align-items:center;justify-content:center;gap:10px;height:104px;margin-bottom:6px}
+#promo{display:flex;align-items:center;justify-content:center;gap:14px;height:98px;margin-bottom:4px}
 #old{position:relative;color:#5b4a2a;font-weight:700;font-size:30px;text-decoration:none}
 #old::after{content:"";position:absolute;left:-8px;right:-8px;top:46%;height:6px;border-radius:3px;background:#e8112d;transform:rotate(-14deg)}
-#burst{position:relative;display:grid;place-items:center;width:190px;height:150px;margin:-34px -14px -12px 0;transform:rotate(-7deg)}
+#burst{position:relative;display:grid;place-items:center;width:200px;height:158px;margin:-40px -14px -14px 0;transform:rotate(-7deg)}
 #burst svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:beat .7s ease-in-out infinite alternate}
-#burst>span{position:relative;text-align:center;color:#fff;font-weight:800;line-height:1}#promoword,#now{display:block}
-#promoword{font-size:21px;letter-spacing:.02em;color:#ffe04a}#now{font-size:40px;font-variant-numeric:tabular-nums}
+#now{position:relative;color:#ffe04a;font-weight:800;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
 @keyframes beat{from{transform:scale(.94) rotate(-3deg)}to{transform:scale(1.04) rotate(4deg)}}
-#saved{display:flex;align-items:center;justify-content:center;gap:12px;height:44px;margin-bottom:14px;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+#saved{display:flex;align-items:center;justify-content:center;gap:12px;height:38px;margin-bottom:12px;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
 #saved svg{height:34px}
-.go{position:relative;border:4px solid #fff;background:linear-gradient(#25c93f,#0a8f22);box-shadow:0 6px 0 #06601a,0 10px 22px #0006;min-height:74px;font-size:34px;text-shadow:0 2px 0 #06601a;overflow:hidden}
+.go{position:relative;margin:0;border:4px solid #fff;background:linear-gradient(#25c93f,#0a8f22);box-shadow:0 6px 0 #06601a,0 10px 22px #0006;min-height:74px;font-size:34px;text-shadow:0 2px 0 #06601a;overflow:hidden}
 .go::after{content:"";position:absolute;top:-40%;bottom:-40%;width:50px;left:-90px;background:#ffffff8c;transform:rotate(20deg);animation:shine 1.8s ease-in infinite}@keyframes shine{60%,100%{left:120%}}
-.go.quiet{min-height:44px;margin-top:4px;border:0;background:none;box-shadow:none;text-shadow:none;color:#8b7a45;font-weight:500;font-size:15px}.go.quiet::after{display:none}
-.press{position:relative}.press:not(.calm) .go:not(:disabled){animation:pulse .9s ease-in-out infinite alternate}@keyframes pulse{to{transform:scale(1.03)}}
+.press{position:relative;animation:pulse .9s ease-in-out infinite alternate}@keyframes pulse{to{transform:scale(1.03)}}
 #hand{position:absolute;z-index:2;right:6px;bottom:-14px;width:62px;pointer-events:none;animation:poke .55s ease-in-out infinite alternate}@keyframes poke{from{transform:translate(10px,10px) rotate(-14deg)}to{transform:rotate(-14deg)}}
-#driver{display:flex;align-items:center;gap:14px;margin-bottom:10px}
-#face{flex:none;position:relative;width:74px;height:74px;border-radius:50%;overflow:hidden;background:#ff3d9a;border:4px solid #fff;box-shadow:0 0 0 3px #25c93f}
-#face svg{width:66px;height:66px}
-#driver div{flex:1 1 auto}#way{font-weight:800;font-size:24px;line-height:1.1}#stars{width:118px;margin:5px 0 0}
-#eta{margin:0 0 8px;font-size:34px;color:#c40d27;font-variant-numeric:tabular-nums}
-#walk{margin:0 0 10px;padding:8px;border-radius:14px;background:#ff3d9a;color:#fff;font-size:26px;animation:pulse .6s ease-in-out infinite alternate}
-#bill{display:grid;grid-template-columns:1fr auto;gap:4px 14px;margin:0 0 6px;padding-top:8px;border-top:3px dashed #2a0a4855;font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
-#bill .fee{color:#c40d27}#bill .new{animation:slam .5s cubic-bezier(.2,2,.4,1)}@keyframes slam{from{transform:scale(3);opacity:0}}#bill .sum{font-weight:800;font-size:28px}
-#terms{padding:28px 22px 0;font-size:15px;line-height:1.45;user-select:text;-webkit-user-select:text}
-#terms h1{font-size:27px;line-height:1.15;margin:0 0 14px}#terms h2{font-size:19px;margin:26px 0 8px}#terms p{margin:0 0 10px;overflow-wrap:anywhere}#terms ul{margin:0 0 12px;padding-left:22px;list-style:none}#terms .box{margin:16px 0;padding:16px 16px 6px;border:4px solid var(--ink);border-radius:14px}#terms .box h2{margin-top:0}
-#terms form{position:sticky;bottom:0;margin:24px -22px 0;padding:14px 22px max(18px,env(safe-area-inset-bottom));background:linear-gradient(#fff6c9,#ffe04a);box-shadow:0 -4px 18px #2a0a4833}#terms label{margin-bottom:10px}#terms .go:disabled{background:#cfc48f;box-shadow:none;text-shadow:none;color:#8b7a45}#terms .go:disabled::after{display:none}
+/* The sign that the terms are down there: a page of small print, and an arrow. */
+#sign{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;margin-top:12px}#sign svg{height:30px}#sign svg+svg{height:14px;animation:nod .6s ease-in-out infinite alternate}@keyframes nod{to{transform:translateY(5px)}}
+#terms{position:static;inset:auto;z-index:auto;width:100%;max-width:640px;margin:0 auto;overflow:visible;padding:18px 22px 48px;font-size:15px;line-height:1.45;user-select:text;-webkit-user-select:text}
+#terms h1{font-size:24px;line-height:1.15;margin:0 0 14px}#terms h2{font-size:19px;margin:26px 0 8px}#terms p{margin:0 0 10px;overflow-wrap:anywhere}#terms ul{margin:0 0 12px;padding-left:22px;list-style:none}#terms .box{margin:16px 0;padding:16px 16px 6px;border:4px solid var(--ink);border-radius:14px}#terms .box h2{margin-top:0}
+/* The walk: a driver, a clock that runs later, a path that moves, and numbers. */
+#driver{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+#face{flex:none;display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:#ff3d9a;color:#fff;border:4px solid #fff;box-shadow:0 0 0 3px #25c93f}#face svg{width:56px;animation:gallop .5s ease-in-out infinite alternate}@keyframes gallop{from{transform:translateY(3px) rotate(4deg)}to{transform:translateY(-4px) rotate(-6deg)}}
+#stars{width:136px;margin:0 0 8px}
+#late{display:flex;align-items:center;gap:10px}#late svg{width:40px}#late .min{transform-origin:20px 20px;animation:spin 1.6s linear infinite}#late .hour{transform-origin:20px 20px;animation:spin 19.2s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
+#eta{margin:0;font-size:40px;line-height:1;color:#c40d27;font-variant-numeric:tabular-nums}
+#walk{height:58px;margin:0 0 12px;border-radius:16px;background:#ff3d9a;overflow:hidden}#walk svg{width:100%;height:100%}#walk .steps{animation:march .8s linear infinite}@keyframes march{to{stroke-dashoffset:-26}}#walk .spot{transform-origin:270px 29px;animation:pop .6s ease-in-out infinite alternate}@keyframes pop{from{transform:scale(.8)}to{transform:scale(1.2)}}
+#bill{display:grid;grid-template-columns:34px 1fr;gap:6px 14px;align-items:center;padding-top:10px;border-top:3px dashed #2a0a4855;font-weight:700;font-size:20px;text-align:right;font-variant-numeric:tabular-nums}#bill svg{height:26px;max-width:34px;margin:0 auto}
+#bill .fee{color:#c40d27}#bill .new{animation:slam .5s cubic-bezier(.2,2,.4,1)}@keyframes slam{from{transform:scale(3);opacity:0}}#bill .sum{font-weight:800;font-size:30px}
+#hail{position:absolute;top:18px;right:12px;width:44px;height:44px;display:grid;place-items:center;color:#8b7a45;opacity:.55}#hail svg{width:18px}
 #coins{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}#coins i{position:absolute;top:-40px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6b8 0 14%,#ffd21f 16% 55%,#c98a00 100%);border:2px solid #a86f00}
-@media(max-height:680px){#promo{height:84px}#saved{margin-bottom:8px;height:36px}.go{min-height:62px}.go.quiet{min-height:36px}}
+@media(min-width:760px){html.asking main{background:#fff}#to,#ride{margin-top:-60px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style>
 </head>
 <body>
 <main id="view">
+  <!-- Page 1: where from, where to, Ride. The terms run on below it, so pressing Ride agrees. -->
+  <div id="boxes" data-page="ask"><input id="where" form="to" type="text" maxlength="80" aria-label="Location" autocomplete="off" enterkeyhint="search"><input id="dest" form="to" type="text" maxlength="80" aria-label="Where to" autocomplete="off" enterkeyhint="search"></div>
   <div id="map"></div>
-  <!-- The boxes sit at the top, where a phone's keyboard can't cover them. -->
-  <form class="card two" id="to"><input id="where" type="text" maxlength="80" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="search"><input id="dest" type="text" maxlength="80" placeholder="Where to" aria-label="Where to" autocomplete="off" enterkeyhint="search">
+  <form class="card" id="to">
     <i class="fuse"></i>
-    <div id="promo"><s id="old"></s><div id="burst"><svg viewBox="-100 -80 200 160" aria-hidden="true"></svg><span><span id="promoword">Promo</span><span id="now"></span></span></div></div>
+    <div id="promo"><s id="old"></s><div id="burst"><svg viewBox="-100 -80 200 160" aria-hidden="true"></svg><span id="now"></span></div></div>
     <div id="saved"><svg viewBox="0 0 54 36" aria-hidden="true"><rect width="54" height="36" rx="5" fill="#2a0a48"/><rect y="7" width="54" height="7" fill="#ff3d9a"/><rect x="6" y="20" width="12" height="9" rx="2" fill="#ffd21f"/></svg><span id="number"></span><svg viewBox="0 0 30 36" aria-hidden="true"><path d="M15 1L28 6V17C28 26 22 32 15 35C8 32 2 26 2 17V6Z" fill="#25c93f" stroke="#fff" stroke-width="2"/><path d="M8 18L13 23L22 12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <div class="press"><button class="go" id="go">Ride</button><svg id="hand" viewBox="0 0 60 70" aria-hidden="true"><path d="M20 40V8C20 0 31 0 31 8V28C33 24 40 25 40 30C43 27 49 28 49 33C52 31 57 33 57 38V50C57 62 50 69 38 69H32C25 69 21 66 17 60L5 43C1 37 9 31 14 36Z" fill="#fff" stroke="#2a0a48" stroke-width="3.500" stroke-linejoin="round"/></svg></div>
+    <div id="sign"><svg viewBox="0 0 24 30" role="img" aria-label="Terms and conditions below. Ride agrees to them."><path d="M2 1H16L22 7V29H2Z" fill="#fff" stroke="#2a0a48" stroke-width="2" stroke-linejoin="round"/><path d="M6 9H18M6 13H18M6 17H18M6 21H18M6 25H13" stroke="#2a0a48" stroke-width="1.500"/></svg><svg viewBox="0 0 24 14" aria-hidden="true"><path d="M2 2L12 11L22 2" fill="none" stroke="#2a0a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   </form>
-  <section class="card" id="ride" hidden>
+  <section id="terms"><div id="says"></div></section>
+
+  <!-- Page 2: the walk. Nobody has to press anything. The X is Cancel. Page 3 is tip/. -->
+  <section class="card" id="ride" data-page="walk" hidden>
     <i class="fuse"></i>
-    <div id="driver"><span id="face"></span><div><p id="way">Driver on the way</p><svg id="stars" viewBox="0 0 118 22" aria-hidden="true"></svg></div></div>
-    <p class="eta" id="eta"></p>
-    <p class="eta" id="walk">Walk to pickup</p>
+    <button id="hail" type="button" aria-label="Cancel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3L17 17M17 3L3 17" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
+    <div id="driver"><span id="face" role="img" aria-label="Driver on the way"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M42.21 34.58L42.00 31.18L41.37 27.83L40.31 24.55L38.83 21.38L36.94 18.33L34.62 15.44L31.90 12.72L28.77 10.20L25.22 7.91L21.27 5.86L16.92 4.10L12.16 2.64L7.00 1.50L7.34 2.75L8.10 5.03L8.97 7.04L9.94 8.81L10.46 9.62L11.56 11.08L12.75 12.36L14.00 13.50L6.50 13.00L7.06 14.14L7.66 15.21L8.31 16.21L9.00 17.14L9.73 18.00L10.50 18.81L11.31 19.56L12.16 20.26L13.97 21.51L15.92 22.58L18.00 23.50L12.00 24.50L13.16 26.28L14.50 27.98L16.01 29.58L17.69 31.07L19.52 32.45L21.50 33.70L23.62 34.81L25.89 35.78L28.28 36.60L30.80 37.25L33.44 37.72L36.19 38.01L39.05 38.11L42.00 38.00ZM46.60 16.67L45.52 18.01L44.53 19.50L43.67 21.01L42.03 24.36L43.04 27.51L43.67 30.86L43.91 34.47L43.66 38.38L43.57 38.65L43.28 39.12L42.86 39.47L42.60 39.59L42.06 39.70L39.11 39.81L36.14 39.71L33.26 39.41L30.38 38.89L27.74 38.21L25.34 37.39L22.96 36.38L20.59 35.13L18.61 33.88L17.91 33.36L17.06 33.76L16.19 34.30L15.33 35.01L14.62 34.70L13.70 34.41L12.53 34.19L11.41 34.13L10.35 34.22L9.38 34.41L8.49 34.68L6.37 35.46L5.30 35.76L4.81 35.82L4.32 35.82L3.26 35.70L2.55 35.82L1.92 36.16L1.42 36.68L1.23 36.99L1.02 37.68L1.00 38.04L1.12 38.75L1.27 39.08L1.70 39.65L2.29 40.07L2.98 40.28L3.83 40.40L4.94 40.42L6.23 40.27L7.12 40.05L9.89 39.06L10.94 38.78L11.42 38.73L11.91 38.75L12.46 38.84L13.09 39.04L13.44 39.20L13.43 39.80L13.57 40.93L13.93 42.19L8.76 48.01L8.47 48.39L8.24 48.82L8.09 49.27L8.01 49.75L8.01 50.23L8.08 50.71L8.24 51.16L12.24 60.66L12.45 61.08L12.73 61.46L13.06 61.79L13.45 62.07L13.87 62.28L14.32 62.42L14.78 62.49L15.25 62.49L15.72 62.41L16.16 62.26L16.58 62.05L16.96 61.77L17.29 61.44L17.57 61.05L17.78 60.63L17.92 60.18L17.99 59.72L17.99 59.25L17.91 58.78L17.76 58.34L14.50 50.58L19.13 45.37L20.25 45.35L22.98 45.17L25.00 45.10L41.03 45.60L42.13 45.55L43.19 45.40L44.20 45.15L45.11 44.83L45.69 44.55L53.08 46.90L51.19 51.95L51.06 52.40L51.00 52.87L51.02 53.34L51.11 53.80L51.27 54.24L51.50 54.65L51.79 55.02L52.13 55.35L52.52 55.61L52.95 55.81L53.40 55.94L53.87 56.00L54.34 55.98L54.80 55.89L55.24 55.73L55.65 55.50L56.02 55.21L56.35 54.87L56.61 54.48L56.81 54.05L59.81 46.05L59.94 45.59L60.00 45.10L59.98 44.62L59.87 44.14L59.70 43.69L59.45 43.27L59.14 42.90L58.77 42.58L58.36 42.33L57.91 42.14L50.30 39.72L50.80 38.59L51.23 37.40L51.58 36.14L53.08 30.10L53.72 28.15L54.33 26.70L57.85 27.58L58.60 27.72L59.30 27.76L59.93 27.70L60.56 27.54L61.11 27.31L61.69 26.95L62.16 26.52L62.56 26.02L62.87 25.44L63.08 24.81L63.19 24.12L63.19 23.34L63.08 22.57L62.86 21.79L62.71 21.56L54.49 13.84L52.04 8.74L51.90 8.55L51.70 8.43L51.46 8.40L51.23 8.46L51.05 8.61L50.95 8.76L48.99 14.63L47.77 15.53Z"/></svg></span><div><svg id="stars" viewBox="0 0 118 22" aria-hidden="true"></svg><div id="late"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#c40d27" stroke-width="4"/><path class="min" d="M20 20V7" stroke="#2a0a48" stroke-width="3" stroke-linecap="round"/><path class="hour" d="M20 20V12" stroke="#c40d27" stroke-width="4" stroke-linecap="round"/></svg><p id="eta"></p></div></div></div>
+    <div id="walk" role="img" aria-label="Walk to pickup"><svg viewBox="0 0 300 58" aria-hidden="true"><path class="steps" d="M24 29H246" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="1 25"/><g class="spot"><circle cx="270" cy="29" r="17" fill="#fff" fill-opacity=".45"/><circle cx="270" cy="29" r="9" fill="#fff"/></g></svg></div>
     <div id="bill"></div>
-    <button class="go" id="hail" type="button">Cancel</button>
   </section>
-  <section id="terms" hidden><div id="says"></div><form id="agreed"><label><input type="checkbox" id="tick">I agree</label><div class="press"><button class="go" id="agree" disabled>Ride</button></div></form></section>
   <div id="coins" aria-hidden="true"></div>
 </main>
 
@@ -79,7 +90,7 @@
 <script src="lib/addresses.js"></script>
 <script src="lib/city.js?1"></script>
 <script src="lib/places.js?1"></script>
-<script src="lib/terms.js?1"></script>
+<script src="lib/terms.js?2"></script>
 <script>
 'use strict';
 {
@@ -88,8 +99,9 @@ const got = k => { try { return localStorage.getItem(k); } catch { return null; 
 const lux = got('gryft.paid') === '1' || (window.GRYFT.passes || []).includes(got('gryft.pass')), code = new URLSearchParams(location.search).has('pass');
 const elsewhere = got('gryft.side') === 'worker' && got('gryft.login') && location.hash !== '#reset' ? 'driver/' : code || lux ? 'lux/' + location.search + location.hash : '';
 if (elsewhere) location.replace(elsewhere);
-/* The whole ride. No driver comes: the chariot wanders, the time gets later, and the pickup spot
-   walks the rider to where they're going. It's all in the terms. Nothing here is sent anywhere,
+/* The whole ride, on one press. No driver comes: the chariot wanders, the time gets later, and the
+   pickup spot walks the rider to where they're going. The fees, the end and the loot box come by
+   themselves. It's all in the terms. Nothing here is sent anywhere,
    and nobody is charged: the page may not even make a connection, see the first lines of this
    file. What the phone keeps, for twelve hours:
      gryft.scam   { goal, me, typed, id, since, walk, car, price, tail, fees, still, over } */
@@ -103,7 +115,7 @@ function price_in(el, cents, tail) { const t = dollars(cents), bar = tail === 'b
 let offer = null; const draw_offer = () => { offer = { cents: any(G.price.now), tail: any(['9/100', 'bar']) }; say('old', dollars(G.price.was)); price_in($('now'), offer.cents, offer.tail); };
 
 /* ---------- where they are, and where they're going ---------- */
-const HERE_WORDS = 'Current location';                        // for a rider who isn't near a listed corner
+const HERE_WORDS = '\u25cf';                        // for a rider who isn't near a listed corner
 let seek = null, denied = false, spot = null, auto = '', typed = null, going = null, late = 0;
 let map = null, chariot = null, mePin = null, aimPin = null, endPin = null, trail = null, area = null, shaded = '', framed = '', follow = true;
 let ride = null, trip = null, aim = null, clock = 0, strideAt = 0;
@@ -137,7 +149,9 @@ $('to').onsubmit = e => {
   const s = start();
   if (!s) { mark($('where')); return; }
   if (!going || metres(s, going) > FAR || !route(s, going)) { mark($('dest')); return; }                   // no such place, too far, or no safe way on foot
-  $('where').blur(); $('dest').blur(); terms();
+  $('where').blur(); $('dest').blur();
+  ride = { id: newId(), since: Date.now(), goal: { name: going.name, lat: going.lat, lng: going.lng }, typed: s !== spot, me: { lat: s.lat, lng: s.lng }, price: offer.cents, tail: offer.tail, terms: TERMS.v, fees: [], still: 0, over: '' };
+  coins(24); go_on();
 };
 
 /* ---------- the terms ---------- */
@@ -146,25 +160,16 @@ function el(tag, text, bold = []) {
   for (const b of bold) { const i = rest.indexOf(b); if (i < 0) continue; const s = document.createElement('b'); s.textContent = b; e.append(rest.slice(0, i), s); rest = rest.slice(i + b.length); }
   e.append(rest); return e;
 }
-function terms() {
-  if (!$('says').firstChild) {
-    const T = TERMS, box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
-    $('says').append(el('h1', T.title), ...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last));
-  }
-  $('tick').checked = false; $('agree').disabled = true; $('terms').hidden = false; $('terms').scrollTop = 0;
-}
-$('tick').onchange = () => { $('agree').disabled = !$('tick').checked; };
-$('agreed').onsubmit = e => {
-  e.preventDefault(); if (!$('tick').checked) return;
-  const s = start(); $('terms').hidden = true; if (!s || !going) return;
-  ride = { id: newId(), since: Date.now(), goal: { name: going.name, lat: going.lat, lng: going.lng }, typed: s !== spot, me: { lat: s.lat, lng: s.lng }, price: offer.cents, tail: offer.tail, terms: TERMS.v, fees: [], still: 0, over: '' };
-  coins(24); go_on();
-};
+{ const T = TERMS, box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
+  $('says').append(el('h1', T.title), ...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last)); }
 
 /* ---------- the ride ---------- */
+/* At the end the bill stays up for a moment. Then the loot box, or, after Cancel, the first page. */
+const REST = 3500; let ending = 0;
+function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over === 'there'; ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; draw_offer(); fill(); draw(); if (there) location.href = 'tip/'; }, REST); }
 function go_on() { trip = ride.over ? null : walking({ near: 35 }, ride.walk); strideAt = Date.now(); framed = ''; follow = true; step(); }
 /* Nobody promises a time: it starts about ten minutes away, and for every minute that passes it moves a minute and a half later. */
-function eta() { const s = 9 + parseInt(ride.id.slice(0, 2), 16) % 8, gone = Math.max(0, Date.now() - ride.since) / 60000 * FAST; return new Date(ride.since + Math.ceil(s + gone * 1.5) * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+function eta() { const s = 9 + parseInt(ride.id.slice(0, 2), 16) % 8, gone = Math.max(0, Date.now() - ride.since) / 60000 * FAST; return new Date(ride.since + Math.ceil(s + gone * 1.5) * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/[^\d:.]/g, ''); }
 /* The chariot goes along real streets, now toward the rider and now away, and it never gets there. */
 const CLOSE = 130, SPEED = 6;                                 // metres, and metres a second
 let car = null, path = [], shy = false;
@@ -192,7 +197,7 @@ function step() {
     if (!ride.typed && spot) {
       ride.me = { ...spot };
       if (!stood || metres(stood, spot) > 25) { stood = { ...spot }; ride.still = 0; } else ride.still += Math.min(10, sec);
-      if (ride.still * FAST >= G.still) fee('Not walking', G.fees.still);
+      if (ride.still * FAST >= G.still) fee('still', G.fees.still);
     }
     for (let n = 0; n < 400 && !ride.over; n++) {
       const g = trip.step(ride.me, ride.goal, now); aim = null;
@@ -205,30 +210,29 @@ function step() {
   }
   if (!ride.over) wander(Math.min(20, sec));
   note(KEY, JSON.stringify(ride)); draw();
-  if (!ride.over) clock = setTimeout(step, 2000);
+  if (!ride.over) clock = setTimeout(step, 2000); else rest();
 }
-$('hail').onclick = () => {
-  if (!ride.over) { clearTimeout(clock); fee('Cancel', G.fees.cancel); ride.over = 'cancel'; aim = null; note(KEY, JSON.stringify(ride)); draw(); return; }
-  const there = ride.over === 'there'; clearTimeout(clock); ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; draw_offer(); fill(); draw(); if (there) location.href = 'tip/';
-};
+$('hail').onclick = () => { if (!ride || ride.over) return; clearTimeout(clock); fee('cancel', G.fees.cancel); ride.over = 'cancel'; aim = null; note(KEY, JSON.stringify(ride)); draw(); rest(); };
 
 /* ---------- the screen ---------- */
 function pin_at(p, at, cls) { if (!at) { if (p) p.remove(); return null; } p ||= L.marker(at, { icon: pin(cls), interactive: false, keyboard: false }).addTo(map); p.setLatLng(at); return p; }
 function shade(line) { const key = line ? JSON.stringify(line) : ''; if (key === shaded) return; shaded = key; if (area) area.remove(); area = line ? L.polyline(line, { interactive: false, className: 'way' }).addTo(map) : null; }
+/* What each line of the bill is for: the ride, standing still, the X. */
+const PICTURES = { ride: MARK, still: '<svg viewBox="0 0 24 34" aria-hidden="true"><circle cx="12" cy="5" r="4.500" fill="currentColor"/><path d="M7 11H17V22H15V33H9V22H7Z" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"/></svg>', cancel: $('hail').innerHTML };
 let billed = '';
 function draw_bill() {
   const key = JSON.stringify(ride.fees); if (key === billed) return; billed = key;
-  const row = (n, c, cls = '') => { const a = el('span', n), b = el('span', typeof c === 'number' ? dollars(c) : ''); a.className = b.className = cls; return [a, b]; }, first = row('Ride', ride.price); price_in(first[1], ride.price, ride.tail);
+  const row = (what, c, cls = '') => { const a = document.createElement('span'), b = el('span', dollars(c)); a.innerHTML = PICTURES[what] || ''; a.className = b.className = cls; return [a, b]; }, first = row('ride', ride.price); price_in(first[1], ride.price, ride.tail);
   $('bill').replaceChildren(...first, ...ride.fees.flatMap(([n, c]) => row(n, c, 'fee' + (ride.fresh === n ? ' new' : ''))), ...(ride.fees.length ? row('', ride.price + ride.fees.reduce((t, f) => t + f[1], 0), 'sum') : [])); ride.fresh = '';
 }
+let asks = null;
 const MARIGNY = L.latLngBounds([29.9590, -90.0605], [29.9715, -90.0470]);
 function draw() {
-  $('to').hidden = !!ride; $('ride').hidden = !ride;
+  $('to').hidden = !!ride; $('ride').hidden = !ride; if (document.documentElement.classList.toggle('asking', !ride) !== asks) { asks = !ride; scrollTo(0, 0); }
   look(!document.hidden && !(ride && (ride.typed || ride.over)));
   if (!map) { map = makeMap(); chariot = makeChariot(map, 2000); lookAround(map, to => { follow = to; if (to) { framed = ''; draw(); } }); }
   if (ride) {
-    const on = !ride.over; $('driver').hidden = $('eta').hidden = !on; if (on) say('eta', 'Pickup ' + eta()); $('walk').hidden = !aim; draw_bill();
-    say('hail', on ? 'Cancel' : ride.over === 'there' ? 'Tip' : 'Ride'); $('hail').classList.toggle('quiet', on);
+    const on = !ride.over; $('driver').hidden = $('hail').hidden = !on; if (on) say('eta', eta()); $('walk').hidden = !aim; draw_bill();
     if (on && car) chariot.move(car); else chariot.forget();
   } else billed = '';
   map.invalidateSize();
@@ -239,13 +243,12 @@ function draw() {
   const all = ride ? (ride.over ? [ride.me] : [...way, car].filter(Boolean)) : s && going && metres(s, going) < 2 * FAR ? [s, going] : s ? (s === spot && MARIGNY.contains(spot) ? null : [s]) : typed && typed.line ? typed.line : null;
   const away = ride && !ride.over && car && !map.getBounds().pad(-.12).contains(car), key = ride ? ride.over || (aim ? aim.lat + ' ' + aim.lng : 'none') : JSON.stringify(all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3)));
   if (key === framed && !away || (ride && !follow)) return; framed = key;
-  map.fitBounds(all ? L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 190], paddingBottomRight: ride ? [50, 60] : [30, 70] });
+  map.fitBounds(all ? L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 176], paddingBottomRight: ride ? [50, 60] : [30, 40] });
 }
 /* ---------- the pictures ---------- */
 { let p = ''; for (let i = 0; i < 36; i++) { const a = i / 36 * 6.2832, k = i % 2 ? .78 : 1; p += (i ? 'L' : 'M') + (100 * k * Math.cos(a)).toFixed(1) + ' ' + (80 * k * Math.sin(a)).toFixed(1); }
   $('burst').firstElementChild.innerHTML = `<path d="${p}Z" fill="#7a0014" transform="translate(4 6)"/><path d="${p}Z" fill="#e8112d" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`; }
 $('stars').innerHTML = [0, 1, 2, 3, 4].map(i => `<path transform="translate(${11 + i * 24} 11)" d="M0-11L3.200-3.600 11-3.400 5 1.800 7 9.600 0 5.200-7 9.600-5 1.800-11-3.400-3.200-3.600Z" fill="#ffb400" stroke="#a86f00"/>`).join('');
-$('face').innerHTML = `<svg viewBox="54 -8 50 50" aria-hidden="true">${HORSE('#fff', 'var(--teal)', '')}</svg>`;
 function coins(n) {
   if (calm || !document.body.animate) return;
   for (let i = 0; i < n; i++) { const c = document.createElement('i'); c.style.left = Math.random() * 96 + '%'; $('coins').append(c); c.animate([{ transform: 'none' }, { transform: `translateY(110vh) rotateY(${900 + Math.random() * 900}deg)` }], { duration: 900 + Math.random() * 900, delay: Math.random() * 700, easing: 'ease-in' }).onfinish = () => c.remove(); }
