@@ -23,7 +23,7 @@ const snap=async(p,n,max=5)=>{const t=await text(p),k=t.split(' ').length;await 
 const until=async(p,re,ms=9000)=>{const t0=Date.now();for(;;){const t=await text(p);if(re.test(t))return true;if(Date.now()-t0>ms){console.log('     saw: '+t);return false}await new Promise(r=>setTimeout(r,200))}};
 const place=p=>p.evaluate(()=>{const e=document.querySelector('.chariot');return e?e.style.transform:null}); const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // the ride page: pick the person on the first page, fill in where, press Ride, pay in the pretend prompt
-const ride=async(p,where)=>{if(await p.isVisible('#patron'))await p.click('#patron');if(where!==undefined)await p.fill('#where',where);else await until(p,/^OpenStreetMap Ride .+ & .+$/);await p.click('#go');await sleep(150);if(await p.isVisible('#paid'))await p.click('#paid')};
+const ride=async(p,where)=>{if(await p.isVisible('#patron'))await p.click('#patron');if(where!==undefined)await p.fill('#where',where);else await until(p,/^OpenStreetMap Ride .+ & .+$/);await until(p,/./);await p.click('#go:enabled')};
 const when=async(f,ms=9000)=>{const t0=Date.now();for(;;){if(await f())return true;if(Date.now()-t0>ms)return false;await sleep(200)}};
 const state=(p,want,ms)=>when(()=>p.evaluate(w=>{const e=document.querySelector('#state');return !document.querySelector('#riding').hidden&&e.getAttribute('aria-label')===w},want),ms);   // shown as a picture, so read its hidden label
 const hails=(p,n,ms)=>when(()=>p.evaluate(n=>document.querySelectorAll('.pin.hail,#asks button').length===n,n),ms);
@@ -34,14 +34,13 @@ const D=await phone(b1,G(29.9640,-90.0600)), R=await phone(b2,G(29.9600,-90.0640
 await Promise.all([D.p.goto(B+'driver/'),R.p.goto(B)]);
 if(PART==='core'){
 await R.p.click('#patron'); await until(R.p,FORM); await snap(R.p,'rider-form');
-await ride(R.p); ok('no chariot out: the request waits on the same page',await until(R.p,WAIT)&&!(await R.p.isVisible('#ride'))); await snap(R.p,'rider-waiting'); await sleep(3500); ok('and nothing is sent yet',(await admin('GET','hails'))===null&&WAIT.test(await text(R.p)));
-await R.p.click('#go'); ok('cancel while waiting',await until(R.p,FORM)); await R.p.click('#go'); await until(R.p,WAIT);
+ok('no chariot out: Ride is gray',await R.p.evaluate(()=>document.querySelector('#go').disabled)); await snap(R.p,'rider-gray');
 await snap(D.p,'driver-login');
 await login(D.p,EM,'nope-nope'); ok('wrong password refused',await when(()=>D.p.isVisible('#wrong'))&&(await D.p.evaluate(()=>document.querySelector('#wrong').getAttribute('aria-label')))==='Wrong'); await snap(D.p,'driver-wrong');
 await login(D.p,FAN,'test-only-pw'); await sleep(1500); ok('a login not on the driver list is refused',await D.p.isVisible('#wrong')&&await D.p.isVisible('#login'));
 await login(D.p,EM,'test-only-pw'); ok('driver logs in',await until(D.p,/^Start$/)); await snap(D.p,'driver-idle');
 ok('password not kept on the phone',!(await D.p.evaluate(()=>JSON.stringify(localStorage))).includes('test-only-pw'));
-await D.p.click('#start'); ok('driver goes live',await state(D.p,'Live')); ok('the waiting request goes out on Start',await until(R.p,OUT)&&await hails(D.p,1)); await sleep(1200);
+await D.p.click('#start'); ok('driver goes live',await state(D.p,'Live')); await ride(R.p); ok('the request goes out',await until(R.p,OUT)&&await hails(D.p,1)); await sleep(1200);
 ok('screen kept awake',await D.p.evaluate(()=>__locks.some(l=>l.released===false)));
 const seen=async(p,q)=>p.evaluate(q=>{const e=document.querySelector(q);if(!e)return false;const r=e.getBoundingClientRect(),m=document.querySelector('#map').getBoundingClientRect();return r.width>=26&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=m.bottom},q);
 ok('rider sees their own dot and the chariot',await seen(R.p,'.pin i')&&await seen(R.p,'.chariot')); ok('driver sees the rider and the chariot',await seen(D.p,'.pin.hail i')&&await seen(D.p,'.chariot')); await snap(R.p,'rider-out'); await snap(D.p,'driver-hail');
@@ -51,21 +50,19 @@ const heading=await R.p.evaluate(()=>document.querySelector('.chariot [data-poin
 await R.p.click('#hail'); ok('cancel goes back to the form',await until(R.p,FORM)); ok('cancel clears it for the driver',await hails(D.p,0)); ok('cancel deletes the location',(await admin('GET','hails'))===null);
 const Q=await phone(b2,G(29.9625,-90.0605)); await Q.p.goto(B); await ride(Q.p); await hails(D.p,1); await Q.p.close({runBeforeUnload:false}); ok('closing the page clears the request',await hails(D.p,0,4000));
 const N=await phone(b2,undefined,[]); await N.p.goto(B); await N.p.click('#patron'); await sleep(300); ok('location refused: the box is empty',(await text(N.p))==='OpenStreetMap Ride Location'); await N.p.click('#go'); await sleep(200); ok('Ride does nothing without a location',(await text(N.p))==='OpenStreetMap Ride Location'); await ride(N.p,'Current location'); ok('typed "Current location" with location off: back to an empty box',await until(N.p,/^Ride Location$/)&&(await admin('GET','hails'))===null); await snap(N.p,'rider-no-location'); await N.c.close();
-await ride(R.p); await hails(D.p,1); await D.p.click('.pin.hail'); ok('driver opens the request',await until(D.p,/^OpenStreetMap Pickup$/)); await snap(D.p,'driver-rider');
-await D.p.click('#pickup'); ok('back to the ride',await hails(D.p,0)); ok('rider can tip',await until(R.p,/^OpenStreetMap Tip$/,12000)); await snap(R.p,'rider-picked'); await sleep(500); ok('pickup leaves nothing behind',(await admin('GET','hails'))===null);
+await ride(R.p); await hails(D.p,1); await D.p.click('.pin.hail'); ok('one press shows where, and picks nobody up',await until(D.p,/ & .* Stop$/)&&await hails(D.p,1)); await snap(D.p,'driver-rider');
+await sleep(600); await D.p.click('.pin.hail'); ok('back to the ride',await hails(D.p,0)); ok('rider can tip',await until(R.p,/^OpenStreetMap Tip$/,12000)); await snap(R.p,'rider-picked'); await sleep(500); ok('pickup leaves nothing behind',(await admin('GET','hails'))===null);
 await R.p.click('#hail'); await R.p.waitForURL('**/tip/'); await R.p.waitForSelector('#tip'); await snap(R.p,'tip'); ok('the tip page says only Tip',(await text(R.p))==='Tip',await text(R.p));
 await R.p.click('#tip'); await R.p.waitForTimeout(1200); for(let i=0;i<3;i++){await R.p.click('#over');await R.p.waitForTimeout(500)} await snap(R.p,'tip-loot');
-await R.p.goto(B+'tip/'); await R.p.click('header a'); ok('tip page leads back to the ride page',await until(R.p,FORM)); await ride(R.p); ok('paid once, not asked again',await until(R.p,OUT)); await R.p.click('#hail'); await hails(D.p,0);
+await R.p.goto(B+'tip/'); await R.p.goto(B); await until(R.p,FORM); await ride(R.p); ok('and asks again',await until(R.p,OUT)); await R.p.click('#hail'); await hails(D.p,0);
 const W=await phone(b2,G(29.9600,-90.0640)); await W.p.goto(B); await ride(W.p,'  Frenchmen   & <b>Royal</b> '); ok('typed place: driver sees the words, as plain text',await until(D.p,/Frenchmen & <b>Royal<\/b> /)&&await D.p.evaluate(()=>!document.querySelector('#asks b'))); const hs=Object.values(await admin('GET','hails')||{}); ok('typed place: no position is sent',hs.length===1&&hs[0].place==='Frenchmen & <b>Royal</b>'&&!('lat' in hs[0]),JSON.stringify(hs[0])); await snap(D.p,'driver-typed',99);
-await D.p.click('#asks button'); ok('driver opens it',await until(D.p,/Royal<\/b> Pickup/)); await D.p.click('#pickup'); ok('typed place: rider can tip',await until(W.p,/^OpenStreetMap Tip$/,12000)); await W.c.close();
+await D.p.click('#asks button'); await sleep(600); await D.p.click('#asks button'); ok('typed place: rider can tip',await until(W.p,/^OpenStreetMap Tip$/,12000)); await W.c.close();
 const M=await phone(b2,G(29.9600,-90.0640)); await M.p.goto(B); await ride(M.p,'x'.repeat(60)); await hails(D.p,1); ok('long text is cut to 40',Object.values(await admin('GET','hails'))[0].place.length===40);
 await admin('PUT','ride',{lat:29.96,lng:-90.06,at:Date.now()-301000}); // caught between two updates, so read it straight away
 ok('a five-minute-old location is withheld',(await fetch(`${DB}/ride.json?${NS}`)).status===401);
 await D.p.click('#stop'); ok('driver stops',await until(D.p,/^Start$/)); ok('the rider keeps waiting for the next ride',await until(M.p,/^Cancel x+$/)); await sleep(500); ok('nothing left in the database',(await admin('GET','ride'))===null&&(await admin('GET','hails'))===null);
 await D.p.click('#start'); ok('and is asked for again on the next Start',await hails(D.p,1,12000)); await M.p.click('#hail'); await hails(D.p,0); await M.c.close(); await D.p.click('#stop'); await until(D.p,/^Start$/);
-await D.p.click('#home'); await until(D.p,/Start/); await sleep(600); await D.p.click('#start'); ok('near the home spot: hidden',await state(D.p,'Hidden')); await sleep(4000); ok('nothing is sent there',(await admin('GET','ride'))===null); await snap(D.p,'driver-hidden');
-await D.c.setGeolocation(G(29.9700,-90.0610)); ok('shows up once away from it',await state(D.p,'Live',15000)&&await when(async()=>(await admin('GET','ride'))!==null)); await D.c.setGeolocation(G(29.9631,-90.0610)); ok('disappears coming home',await state(D.p,'Hidden',15000)&&await when(async()=>(await admin('GET','ride'))===null));
-await D.p.click('#stop'); await until(D.p,/Start/); await D.p.click('#leave'); ok('log out',await until(D.p,/Email Password/)); ok('login gone from the phone',!(await D.p.evaluate(()=>localStorage.getItem('gryft.login'))));
+await D.p.click('#stop'); await until(D.p,/Start/); await D.p.goto(B+'#reset'); await D.p.goto(B+'driver/'); ok('#reset logs out',await until(D.p,/Email Password/)); ok('login gone from the phone',!(await D.p.evaluate(()=>localStorage.getItem('gryft.login'))));
 }else{
 await login(D.p,EM,'test-only-pw'); await until(D.p,/^Start$/); await D.p.click('#start'); await state(D.p,'Live'); await ride(R.p); await until(R.p,OUT);
 await sleep(35000); ok('standing still for 35 s: still live',await state(D.p,'Live',500)&&OUT.test(await text(R.p))&&await hails(D.p,1,500),Date.now()-(await admin('GET','ride')).at+' ms old');

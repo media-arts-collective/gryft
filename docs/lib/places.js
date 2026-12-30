@@ -4,7 +4,6 @@
      find('2405 port st')          ->  { name, lat, lng }, worked out between known house numbers
      find('royal st')              ->  { name, line: [corners along it] }
      find('the blue house')        ->  null
-   guess(words, near) gives up to four that the words could become, nearest first.
    nearest(spot) is the name of the corner within 150 metres of it, or nothing. */
 'use strict';
 const ADDRESSES = typeof ADDRESS_LIST === 'string' ? ADDRESS_LIST.split('\n').map(l => {
@@ -16,7 +15,7 @@ function nearest(p) {
   for (const c of CORNERS) { const m = metres(p, c); if (m < gap) { gap = m; best = c; } }
   return best ? best.name : '';
 }
-const { find, guess } = (() => {
+const find = (() => {
   const TYPE = /^(st|str|street|ave?|avenue|blvd|boulevard|pl|place|dr|drive|rd|road|aly|alley|ct|court|ln|lane|way|walk)$/;
   const SAY = { saint: 'st', north: 'n', south: 's', no: 'n', so: 's', gov: 'governor', govenor: 'governor' };
   const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g, '');
@@ -86,11 +85,5 @@ const { find, guess } = (() => {
     const p = s[0].corners.map(c => c.c), tall = Math.max(...p.map(c => c.lat)) - Math.min(...p.map(c => c.lat)) > Math.max(...p.map(c => c.lng)) - Math.min(...p.map(c => c.lng));
     return { name: s[0].name, line: p.map(({ lat, lng }) => ({ lat, lng })).sort((a, b) => tall ? a.lat - b.lat : a.lng - b.lng) };
   }
-  function guess(text, near) {
-    let f = fits(text);
-    if (!f.length && !/^\s*\d/.test(text) && core(words(text)).length > 1) f = which(trim(text)).flatMap(s => s.corners.map(({ to, c }) => ({ name: s.name + ' & ' + to.name, lat: c.lat, lng: c.lng })));
-    const far = p => (p.lat - near.lat) ** 2 + ((p.lng - near.lng) * .866) ** 2, seen = new Set();
-    return f.sort((a, b) => far(a) - far(b)).filter(p => !seen.has(p.name) && seen.add(p.name)).slice(0, 4).map(clean);
-  }
-  return { find, guess };
+  return find;
 })();
