@@ -21,9 +21,9 @@ await p.click('#patron'); await is(p,'Bourbon & Dumaine Ride'); await shot(p,'2-
 ok('only the choice is kept',(await kept(p))==='{"gryft.side":"patron"}',await kept(p));
 await p.reload(); await is(p,'Bourbon & Dumaine Ride');
 await p.fill('#where','   '); await p.click('#go'); ok('Ride needs a location',await p.isVisible('#to')); await p.fill('#where','Frenchmen & Royal'); await is(p,'Frenchmen & Royal Ride');
-await p.click('#go'); await is(p,'Test Season pass $100 Pay'); await shot(p,'3-pay'); ok('no card boxes in the payment step',await p.evaluate(()=>!document.querySelector('#pay input,#pay iframe,#pay form')));
+await p.click('#go'); await is(p,'Test Gryft Lux $100 Pay'); await shot(p,'3-pay'); ok('no card boxes in the payment step',await p.evaluate(()=>!document.querySelector('#pay input,#pay iframe,#pay form')));
 await p.click('#shut'); await sleep(150); await is(p,'Frenchmen & Royal Ride'); ok('closing the prompt leaves no paid mark',!(await kept(p)).includes('paid'));
-await p.click('#go'); await is(p,'Test Season pass $100 Pay'); await p.evaluate(()=>history.back()); await sleep(150); await is(p,'Frenchmen & Royal Ride'); ok('Back closes it too',!(await kept(p)).includes('paid'));
+await p.click('#go'); await is(p,'Test Gryft Lux $100 Pay'); await p.evaluate(()=>history.back()); await sleep(150); await is(p,'Frenchmen & Royal Ride'); ok('Back closes it too',!(await kept(p)).includes('paid'));
 await p.click('#go'); await p.click('#paid'); await is(p,'Frenchmen & Royal Cancel'); await shot(p,'4-waiting'); ok('the phone keeps its marks, the open request and no position',/"gryft.paid":"1"/.test(await kept(p))&&/gryft.ask/.test(await kept(p))&&!/lat|lng/.test(await kept(p)),await kept(p));
 ok('still the same page, the box locked',await p.evaluate(()=>document.querySelector('#where').readOnly&&document.querySelector('#ride').hidden)); await p.click('#go'); await is(p,'Frenchmen & Royal Ride'); await p.click('#go'); await is(p,'Frenchmen & Royal Cancel');
 await p.reload(); await is(p,'Frenchmen & Royal Cancel'); await p.click('#go'); await is(p,'Frenchmen & Royal Ride'); await p.reload(); await is(p,'Bourbon & Dumaine Ride'); await p.click('#go'); await is(p,WAIT);
@@ -32,7 +32,7 @@ await p.click('#worker'); await sleep(200); ok('the worker lands on the driver p
 await p.goto(B); await sleep(200); ok('and goes straight there next time',p.url()===B+'driver/');
 
 // the other ways to set up payment in config.js
-const link=await phone("GRYFT.pass={price:'$250',link:'https://pay.example.com/x',test:true}"); await link.goto(B); await link.click('#patron'); await is(link,'Bourbon & Dumaine Ride'); await link.click('#go'); await is(link,'Season pass $250 Pay'); await shot(link,'x-price');
+const link=await phone("GRYFT.pass={price:'$250',link:'https://pay.example.com/x',test:true}"); await link.goto(B); await link.click('#patron'); await is(link,'Bourbon & Dumaine Ride'); await link.click('#go'); await is(link,'Gryft Lux $250 Pay'); await shot(link,'x-price');
 await link.goto(B+'driver/'); await link.goto(B+'?paid'); await is(link,'Bourbon & Dumaine Ride'); ok('back from the payment page: marked',(await kept(link)).includes('"gryft.paid":"1"')&&!link.url().includes('?paid')); await link.click('#go'); await is(link,WAIT);
 const fake=await phone(); await fake.goto(B+'?paid'); ok('?paid means nothing without a payment link',!(await kept(fake)).includes('paid'));
 for(const l of ['http://pay.example.com','javascript:alert(1)']){const q=await phone(`GRYFT.pass={link:${JSON.stringify(l)}}`);await q.goto(B);await q.click('#patron');await is(q,'Bourbon & Dumaine Ride');await q.click('#go');await is(q,WAIT)}

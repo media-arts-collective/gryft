@@ -50,9 +50,9 @@ Two pictures and no words. The person opens the ride page, the horse opens the d
 
 The driver page still has one kind of login, for whoever carries the chariot's phone. Other workers stop at the login.
 
-### The season pass
+### Gryft Lux
 
-The first press of Ride opens the season pass, one payment. Its price and payment link are in the `pass` part of `docs/config.js`. The link takes real money. It has to send people back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side. The price shown is only text, so change both together.
+The first press of Ride opens Gryft Lux, the season pass: one payment. Its price and payment link are in the `pass` part of `docs/config.js`. The link takes real money. It has to send people back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side. The price shown is only text, so change both together.
 
 To turn payment off, take the whole `pass` part out. With `test: true` and an empty `link`, it's a pretend prompt marked "Test" that charges nothing.
 
