@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><style>body { margin: 0 }</style><title>The city's streets</title>
+<!-- Makes the lists in docs/lib/city.js from OpenStreetMap: house numbers on every street in
+     New Orleans, thinned to the few that place the rest within about half a block, and the names
+     of bars, hotels and the like from the French Quarter to Bywater. Not part of the site.
+     Serve the repository, open this page and wait: the public map servers are often busy.
+     #check asks the lists that are there now for every address, and says how far off they are. -->
+<canvas id="pic" width="1200" height="700" style="display:block"></canvas>
+<p id="state">asking</p><pre id="names"></pre><pre id="out"></pre>
+<script src="../docs/lib/leaflet.js"></script>
+<script src="../docs/lib/gryft.js"></script>
+<script src="../docs/lib/corners.js"></script>
+<script src="../docs/lib/addresses.js"></script>
+<script src="../docs/lib/city.js"></script>
+<script src="../docs/lib/places.js"></script>
+<script>
+{
+const SERVERS = ['https://overpass.private.coffee', 'https://overpass-api.de', 'https://overpass.kumi.systems'];
+const PARISH = 'area["boundary"="administrative"]["admin_level"="6"]["name"="Orleans Parish"]->.a;';
+const TILES = [[29.86, -90.15, 29.945, -90.075], [29.945, -90.15, 29.97, -90.09], [29.97, -90.15, 30.05, -90.085], [29.945, -90.09, 29.975, -90.06], [29.86, -90.075, 29.945, -89.9], [29.975, -90.085, 30.05, -90.055], [29.945, -90.06, 30.05, -90.02], [29.945, -90.02, 30.2, -89.6]];
+const ASK = t => `[out:csv("addr:housenumber","addr:street",::lat,::lon;false;"|")][timeout:120];${PARISH}nwr["addr:housenumber"]["addr:street"](area.a)(${t});out center qt;`;
+const PLACES = `[out:csv("name",::lat,::lon;false;"|")][timeout:90];(nwr["name"]["amenity"~"^(bar|pub|cafe|restaurant|nightclub|theatre|music_venue|arts_centre)$"](29.951,-90.0725,29.973,-90.030);nwr["name"]["tourism"~"^(hotel|hostel|guest_house|museum|attraction)$"](29.951,-90.0725,29.973,-90.030);nwr["name"]["leisure"="park"](29.951,-90.0725,29.973,-90.030);nwr["name"]["amenity"="marketplace"](29.951,-90.0725,29.973,-90.030););out center qt;`;
+const sleep = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
+/* Answers are kept in this browser, so running it again asks the servers nothing. */
+async function ask(what, why) {
+  const box = await caches.open('city'), key = 'https://kept.invalid/' + encodeURIComponent(what), had = await box.match(key);
+  if (had) return (await had.text()).split('\n').map(l => l.split('|'));
+  for (let i = 0; i < 40; i++) {
+    const s = SERVERS[i % SERVERS.length]; say(`${why}: asking ${s}, try ${i + 1}`);
+    try { const r = await fetch(s + '/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: what }), signal: AbortSignal.timeout(130000) }); if (r.ok) { const t = await r.text(); if (!/<html|<\?xml/i.test(t) && t.split('\n').length > 20) { await box.put(key, new Response(t.trim())); return t.trim().split('\n').map(l => l.split('|')); } } } catch { /* the next one */ }
+    await sleep(6000);
+  }
+  throw new Error('no server answered');
+}
+const END = { Street: 'St', Avenue: 'Ave', Boulevard: 'Blvd', Drive: 'Dr', Road: 'Rd', Place: 'Pl', Alley: 'Aly', Court: 'Ct', Lane: 'Ln', Highway: 'Hwy', Parkway: 'Pkwy', Circle: 'Cir', Terrace: 'Ter' };
+const short = n => n.trim().replace(/^Saint /, 'St ').replace(/^North /, 'N ').replace(/^South /, 'S ').replace(/^East /, 'E ').replace(/^West /, 'W ').replace(/ (\w+)$/, (x, w) => ' ' + (END[w] || w));
+const M = 111320, K = M * Math.cos(29.96 * Math.PI / 180), S0 = 29.86, W0 = -90.15;                 // metres in a degree, and the corner everything is counted from
+const dist = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
+/* A street's houses, in groups with no gap over 500 metres: two streets can share a name. */
+function groups(l) {
+  const cell = {}, key = (y, x) => Math.floor(y / 500) + ',' + Math.floor(x / 500), out = []; for (const p of l) (cell[key(p[1], p[2])] ??= []).push(p);
+  const seen = new Set();
+  for (const p of l) { if (seen.has(p)) continue; const g = [], todo = [p]; seen.add(p); while (todo.length) { const q = todo.pop(); g.push(q); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const r of cell[key(q[1] + i * 500, q[2] + j * 500)] || []) if (!seen.has(r) && dist(q, r) <= 500) { seen.add(r); todo.push(r); } } out.push(g); }
+  return out.filter(g => g.length > 2);
+}
+const D = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', two = n => D[Math.floor(n / 62)] + D[n % 62];
+function thin(raw, slack) {
+  raw.sort((a, b) => a[0] - b[0]); const mid = l => [1, 2].map(i => l.map(p => p[i]).sort((a, b) => a - b)[l.length >> 1]);
+  let p = raw.length > 6 ? raw.filter(a => { const near = raw.filter(b => Math.abs(a[0] - b[0]) <= 60); return near.length < 3 || dist(a, [0, ...mid(near)]) <= 200; }) : raw;
+  p = [...new Set(p.map(a => a[0]))].map(k => { const l = p.filter(b => Math.abs(b[0] - k) <= 14), both = [l.filter(b => b[0] % 2), l.filter(b => !(b[0] % 2))].filter(l => l.length), avg = (l, i) => l.reduce((t, b) => t + b[i], 0) / l.length; return [k, ...[1, 2].map(i => both.reduce((t, l) => t + avg(l, i), 0) / both.length)]; });
+  while (p.length > 2 && p[1][0] - p[0][0] > 1000) p.shift();   // a stray low number far from the rest
+  if (p.length < 2) return null;
+  const keep = new Set([0, p.length - 1]);
+  (function split(a, b) { if (b - a < 2) return; let worst = 0, at = -1; for (let i = a + 1; i < b; i++) { const t = (p[i][0] - p[a][0]) / (p[b][0] - p[a][0]), d = dist(p[i], [0, p[a][1] + (p[b][1] - p[a][1]) * t, p[a][2] + (p[b][2] - p[a][2]) * t]); if (d > worst) { worst = d; at = i; } } if (worst <= slack && p[b][0] - p[a][0] > 350) at = p.findIndex((q, i) => i > a && (i === b - 1 || q[0] * 2 >= p[a][0] + p[b][0]));   /* places.js takes a gap over 400 for a street with no houses */
+    if (worst > slack || p[b][0] - p[a][0] > 350) { keep.add(at); split(a, at); split(at, b); } })(0, p.length - 1);
+  return [...keep].sort((a, b) => a - b).map(i => p[i]);
+}
+(async () => {
+  const on = {}; let n = 0;
+  for (const [i, t] of TILES.entries()) { for (const [num, street, la, lo] of await ask(ASK(t), `part ${i + 1} of ${TILES.length}, ${n} addresses so far`)) { const name = short(street || ''); if (!name || !+la || +lo > -89.81) continue; /* the database takes no place east of -89.8 */ for (const x of num.split(/[;,-]/)) { const k = parseInt(x, 10); if (k > 0 && k < 20000) { (on[name] ??= []).push([k, (la - S0) * M, (lo - W0) * K]); n++; } } } await sleep(3000); }
+  /* A name on two places far apart, like a chain's, says nothing about which, so it is left out. */
+  if (location.hash === '#check') {                            // asks the finished lists for every address, and says how far off they are
+    const off = [0, 0, 0, 0], odd = []; let i = 0;
+    for (const name in on) for (const [k, y, x] of on[name]) {
+      const o = find(k + ' ' + name + ', New Orleans, LA'), d = !o || o.line ? 9e9 : metres(o, { lat: S0 + y / M, lng: W0 + x / K }), c = d < 60 ? 0 : d < 150 ? 1 : d < 9e9 ? 2 : 3;
+      off[c]++; if (c > 1 && ++i % 97 === 0) odd.push(`${k} ${name}: ${o ? o.name + ' ' + Math.round(d) : 'nothing'}`);
+    }
+    say(`done: of ${n} addresses, ${off[0]} within 60 metres, ${off[1]} within 150, ${off[2]} farther, ${off[3]} not found`); $('out').textContent = odd.join('\n'); return;
+  }
+  const names = new Map(); for (const [name, la, lo] of await ask(PLACES, 'names')) { const y = Math.round((la - S0) * 1e4), x = Math.round((lo - W0) * 1e4), k = (name || '').toLowerCase(), had = names.get(k); if (!name || name.length > 36 || /[|~`\\$]/.test(name)) continue; if (!had) names.set(k, { y, x, line: name + '|' + two(y) + two(x) }); else if (Math.hypot(had.y - y, had.x - x) > 12) had.line = ''; }
+  const make = slack => { const lines = []; for (const name of Object.keys(on).sort()) for (const g of groups(on[name])) { const p = thin(g, slack); if (p) lines.push(name + '|' + p.map(q => two(Math.round(q[1] / M * 1e4)) + two(Math.round(q[2] / K * 1e4)) + q[0].toString(36)).join(' ')); } return lines; };
+  const lines = make(+(location.hash.slice(1) || 45)), text = lines.join('\n');
+  const hash = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16), nt = [...names.values()].map(n => n.line).filter(Boolean).sort().join('\n');
+  say(`done: ${n} addresses, ${lines.length} streets, ${text.split(' ').length} kept, ${text.length} characters, ${await hash(text)}. ${names.size} names, ${nt.length} characters, ${await hash(nt)}`);
+  /* The same two lists packed into a picture, four bits to a colour, for reading off a screenshot. */
+  const zip = new Uint8Array(await new Response(new Blob([nt + '\0' + text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  const c = $('pic'), g = c.getContext('2d'), im = g.createImageData(c.width, c.height), half = [...new Uint8Array(new Uint32Array([zip.length]).buffer), ...zip].flatMap(b => [b >> 4, b & 15]);
+  for (let i = 0, k = 0; i < im.data.length; i++) im.data[i] = i % 4 === 3 ? 255 : (half[k++] || 0) * 17;
+  g.putImageData(im, 0, 0);
+  $('names').textContent = nt.replaceAll('\n', '~'); $('out').textContent = text.replaceAll('\n', '~');
+})().catch(e => say(e.message));
+}
+</script>
