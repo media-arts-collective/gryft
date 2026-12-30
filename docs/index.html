@@ -43,7 +43,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 #bill{display:grid;grid-template-columns:30px 1fr;gap:6px 12px;align-items:center;margin:0;padding-top:12px;border-top:1px solid #e4e1ea;font-weight:500;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}#bill svg{height:22px;max-width:30px;margin:0 auto}#bill .sum{font-weight:700;font-size:22px}
 #hail{position:absolute;top:18px;right:12px;width:44px;height:44px;display:grid;place-items:center;color:var(--quiet)}#hail svg{width:16px}
 /* Krewe phones with charging on: the card, and a tick for the terms, whose own name is what it says. */
-#bank{margin:0 0 14px}html:not(.paid) #bank{display:none}#no{margin:0 0 12px;color:#c40d27;font-weight:700;font-size:18px;text-align:center}
+#bank{margin:0 0 14px}html:not(.paid) #bank{display:none}html.asking.paid #map{height:calc(100vh - 470px);height:calc(100dvh - 470px)}#no{margin:0 0 12px;color:#c40d27;font-weight:700;font-size:18px;text-align:center}
 #agree{display:flex;align-items:center;gap:14px;margin:0 0 14px;cursor:pointer}#agree h1{margin:0}#tick{flex:none;width:40px;height:40px;margin:0;accent-color:var(--ink)}html:not(.paid) #tick{display:none}#agree.no{color:#c40d27;animation:no .3s}#agree.no #tick{outline:4px solid #e8112d;border-radius:6px}
 .waiting #view{visibility:hidden}
 @media(min-width:760px){html.asking main,main{background:#fff}html.asking #map{height:calc(100vh - 140px)}.card{border-radius:20px}#to,#ride{margin-top:-60px}}
