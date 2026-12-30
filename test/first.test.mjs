@@ -7,7 +7,7 @@ const srv=await serve(PORT,'demo-gryft-first'), real=fs.readFileSync(new URL('..
 const b=await pw.launch({executablePath:await cr.executablePath(),args:cr.args.filter(a=>!/single-process|no-zygote|headless/.test(a)),headless:true});
 const errs=[], asked=[], sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function phone(change='',vp={width:390,height:760}){ const c=await b.newContext({viewport:vp,deviceScaleFactor:2,permissions:['geolocation'],geolocation:{latitude:29.96,longitude:-90.064,accuracy:8}});
-  await c.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:real+";GRYFT.database='http://127.0.0.1:9000/?ns=demo-gryft-first';"+change}));
+  await c.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:real+";GRYFT.database='http://127.0.0.1:9000/?ns=demo-gryft-first';GRYFT.pass={price:'$100',link:'',test:true};"+change}));
   const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message)); p.on('request',r=>asked.push(r.url())); return p; }
 const text=p=>p.evaluate(()=>{const o=[];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,e=n.parentElement;if(!n.data.trim()||/SCRIPT|STYLE/.test(e.tagName)||!e.checkVisibility({visibilityProperty:true}))continue;o.push(n.data.trim())}document.querySelectorAll('input').forEach(i=>i.checkVisibility()&&o.unshift(i.value||i.placeholder));return o.join(' ').replace(/\s+/g,' ').trim()});
 const is=async(p,want)=>{const t0=Date.now();let t;do{t=await text(p);if(t===want)break;await sleep(50)}while(Date.now()-t0<3000);const n=t?t.split(' ').length:0;ok(`"${want}", ${n} words`,t===want&&n<=5,t===want?'':t)};
