@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'; img-src 'self' data: https://tile.openstreetmap.org">
 <meta name="robots" content="noindex">
 <title>Gryft</title>
 <meta name="claude:search" content="The tipping screen of a joke ride app. Tip, the loot box opens, and the driver eats or wears what comes out. Pink, teal and violet cartoon look with a winged horse logo.">
@@ -25,6 +25,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #gift{display:grid;grid-template-columns:40px auto;justify-content:center;gap:10px 18px;align-items:center;font-size:22px;line-height:1.15;text-align:right}
 #gift .top{grid-column:1/-1;font-size:44px;text-align:center}#gift .top input{width:5.5em;font:inherit;text-align:center;border:0;border-bottom:4px solid var(--teal);background:none;color:inherit;padding:0;border-radius:0;user-select:text;-webkit-user-select:text}#gift .for{grid-column:1/-1;text-align:center;overflow-wrap:anywhere}#gift .top~*{font-variant-numeric:tabular-nums}
 .bar{display:inline-block;line-height:.78;border-top:.07em solid}.frac{font-size:.42em;vertical-align:1.05em;line-height:0;margin-left:.08em}
+#give{min-height:64px;border-radius:32px;background:var(--teal);color:#fff;font-size:28px}#give:disabled{opacity:.4}#shut{position:absolute;z-index:2;top:14px;right:14px;width:44px;height:44px;display:grid;place-items:center;opacity:.6}#shut svg{width:20px}.busy #shut{visibility:hidden}#gift .say{grid-column:1;text-align:left}.real #gift{grid-template-columns:auto auto;font-size:18px;font-weight:700}.real #gift .say.for{grid-column:1/-1;text-align:center}
 #no{color:#d3124a;font-size:18px;text-align:center;line-height:1.2}
 .paying #sheet{max-height:calc(100% - 60px);overflow-y:auto}.paying #stage{min-height:60px}
 .busy #sheet{transform:translateY(110%);visibility:hidden;transition:transform .35s cubic-bezier(.3,0,.2,1),visibility 0s .35s}
@@ -66,10 +67,15 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 
   <div id="stage"></div>
   <section id="sheet">
-    <div id="gift" hidden></div>
+    <div id="gift" hidden></div><div id="bill" hidden></div><div id="no" role="alert" hidden></div>
+    <button id="give" hidden></button>
   </section>
+  <button id="shut" aria-label="Close" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3L17 17M17 3L3 17" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   <button id="over" aria-label="Open the box" hidden><span id="rays"></span><span id="in"><span id="box"></span><span id="loot" hidden></span></span></button>
 </main>
+<script src="../config.js?3"></script>
+<script>const within = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };</script>
+<script src="../lib/till.js?2"></script>
 <script>
 {
 // ---------- art: every function returns an SVG string ----------
@@ -231,13 +237,38 @@ function gift() {
   const top = cell('', 'top'); price_in(top, bill.cents, bill.tail); top.onclick = () => type_in(top);
   $('gift').replaceChildren(top, picture(SCISSORS), cell('\u2212' + dollars(fee)), picture(bill.to), cell(dollars(bill.cents - fee), 'left')); $('gift').hidden = false;
 }
+/* Charging is on: the server draws the amount and who it's for, and says in words where the money goes,
+   before anyone pays. Nothing is paid without a press on the amount, and the X is the way past it. */
+const got = k => { try { return localStorage.getItem(k); } catch { return null; } }, note = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private window */ } };
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+const real = window.GRYFT.server ? got('gryft.loot') : null; let desk = null;
+const leave = () => { note('gryft.loot', null); note('gryft.box', null); location.href = '../'; };
+function gift_real() {
+  const cell = (t, cls) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; return e; }, [what, cut, to] = bill.says;
+  const top = cell('', 'top'); price_in(top, bill.cents, bill.tail); top.onclick = () => type_in(top);
+  $('gift').replaceChildren(top, cell(what, 'say for'), ...(cut ? [cell(cut, 'say'), cell('\u2212' + dollars(bill.fee))] : []), cell(to, 'say'), cell(dollars(bill.left))); $('gift').hidden = false; $('give').textContent = dollars(bill.cents);
+}
+const take = g => { bill = { cents: g.pay, tail: g.tail, fee: g.fee, left: g.left, says: g.says }; gift_real(); };
+async function open_real() {
+  app.classList.add('real', 'paying'); $('shut').hidden = false; $('shut').onclick = leave; pay_up();
+  try {
+    let id = got('gryft.box'); if (!id) note('gryft.box', id = newId());
+    const ask = more => server('tip', { id, ride: real, ...more }), g = await ask();
+    if (g.ok) { opened(g.cents); return; } if (!g.pay) { leave(); return; }      // paid before, and the answer got lost: open it now
+    take(g); $('bill').hidden = $('give').hidden = false; $('give').disabled = true;
+    desk = await till({ key: g.key, cents: g.pay, box: $('bill'), no: $('no'), button: $('give'), send: token => ask(token && { token, cents: bill.cents }) }); desk.ask = ask; $('give').disabled = false;
+    $('give').onclick = async () => { const r = await desk.press(); if (r && r.ok) { desk.close(); opened(r.cents); } else if (r && r.pay && r.pay !== bill.cents) { take(r); desk.set(r.pay); } };
+  } catch { leave(); }
+}
+function opened(cents) { note('gryft.loot', null); note('gryft.box', null); for (const k of ['bill', 'give', 'shut']) $(k).hidden = true; app.classList.remove('paying'); tip(cents); }
 function type_in(top) {
-  if (S.phase !== 'ready' || top.firstElementChild?.tagName === 'INPUT') return; clearTimeout(soon);
+  if (S.phase !== 'ready' || (real && (!desk || desk.busy)) || top.firstElementChild?.tagName === 'INPUT') return; clearTimeout(soon);
   const i = document.createElement('input'); i.inputMode = 'decimal'; i.maxLength = 7; i.setAttribute('aria-label', 'Amount'); i.value = (bill.cents / 100).toFixed(2);
   top.replaceChildren(i); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') i.blur(); };
-  i.onblur = () => { const want = Math.round(parseFloat(i.value.replace(',', '.').replace(/[^\d.]/g, '')) * 100); if (want > 0 && want !== bill.cents) { bill.cents = Math.max(LEAST, Math.min(TOP, want)); bill.tail = ''; } gift(); wait_a_bit(); };
+  i.onblur = () => { const want = Math.round(parseFloat(i.value.replace(',', '.').replace(/[^\d.]/g, '')) * 100); if (real) { type_real(want); return; } if (want > 0 && want !== bill.cents) { bill.cents = Math.max(LEAST, Math.min(TOP, want)); bill.tail = ''; } gift(); wait_a_bit(); };
 }
 /* Long enough to read three numbers. Not while the phone is locked. */
+async function type_real(want) { $('give').disabled = true; try { const g = want > 0 && want !== bill.cents ? await desk.ask({ amount: want }) : null; if (g && g.pay) { take(g); desk.set(g.pay); } else gift_real(); } catch { gift_real(); } $('give').disabled = false; }
 let soon = 0; const LOOK_AT_IT = 3500, ENJOY = 9000;
 function wait_a_bit() { clearTimeout(soon); soon = setTimeout(() => { if (document.hidden) wait_a_bit(); else if (S.phase === 'ready' && bill) tip(bill.cents); }, LOOK_AT_IT); }
 async function tip(cents) {
@@ -331,7 +362,7 @@ over.onclick = () => S.phase === 'loot' ? give() : hit();
 
 const fromHash = () => { const i = LOOK.findIndex(l => '#' + l.id === location.hash); if (i >= 0 && S.phase === 'ready') { S.who = i; draw(); } };
 addEventListener('hashchange', fromHash);
-const start = d => { if (d?.worn) Object.assign(S, { who: d.who, tier: d.tier, worn: d.worn }); draw(); draw_bill(); wait_a_bit(); if (!d?.worn) fromHash(); };
+const start = d => { if (d?.worn) Object.assign(S, { who: d.who, tier: d.tier, worn: d.worn }); draw(); if (window.GRYFT.server && !real) { leave(); return; } if (real) open_real(); else { draw_bill(); wait_a_bit(); } if (!d?.worn) fromHash(); };
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ who: S.who, tier: S.tier, worn: S.worn }));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});

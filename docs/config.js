@@ -12,6 +12,11 @@ window.GRYFT = {
   /* The first page, the prototype, charges nobody and sends nothing anywhere.
      The price that is crossed out, and the promo price, in cents: one of these, at random. */
   price: { was: 1000, now: [1, 2] },
+  /* Gryft's server, an address that starts with https://script.google.com/macros/s/. While it is
+     empty, everybody gets the pretend ride and nobody can be charged. Put it in and take it out with
+     tools/live.mjs, which also opens and shuts the two pages for it, and for Stripe. */
+  server: '',
+
   /* The two fees, in cents, once each at most: for Cancel, and for not walking. Not walking is
      standing still for `still` seconds, with the page open and the phone's location shared. */
   fees: { cancel: 500, still: 500 }, still: 120,

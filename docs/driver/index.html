@@ -26,7 +26,9 @@
 
   <section class="card" id="idle" hidden>
     <div class="sign" id="trouble" role="alert" hidden></div>
+    <input id="name" type="text" maxlength="24" placeholder="Name" aria-label="Name" autocomplete="given-name" enterkeyhint="done" hidden>
     <button class="go" id="start" type="button">Start</button>
+    <button class="go quiet" id="money" type="button" aria-pressed="false" aria-label="Charge the krewe" hidden>$</button>
   </section>
 
   <section class="card" id="riding" hidden>
@@ -38,7 +40,7 @@
 </main>
 
 <script src="../lib/leaflet.js"></script>
-<script src="../config.js?2"></script>
+<script src="../config.js?3"></script>
 <script src="../lib/gryft.js?5"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/places.js?1"></script>
@@ -101,6 +103,23 @@ $('form').onsubmit = async e => {
   if (word) sign('wrong', word); $('wrong').hidden = !word;
   draw();
 };
+
+/* ---------- the switch: whether krewe phones are charged on the first page ----------
+   Shown only when a server is set up in config.js. A press puts the time and the driver's name under
+   /switch, and an hour later it is off by itself. Another press takes it away. The name is what loot
+   boxes are given in, and it saves itself on this phone. */
+const HOUR = 3600000; let charging = 0, switching = 0;
+const driver_name = () => (store.get('name') || '').replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
+if (window.GRYFT.server) {
+  $('name').hidden = $('money').hidden = false; $('name').value = driver_name();
+  $('name').oninput = () => store.set('name', $('name').value || null); $('name').onblur = () => { $('name').value = driver_name(); }; $('name').onkeydown = e => { if (e.key === 'Enter') $('name').blur(); };
+  $('money').onclick = async () => { $('money').disabled = true; try { if (charging) await mine('DELETE', 'switch'); else await mine('PUT', 'switch', { body: { at: NOW, ...(driver_name() && { by: driver_name() }) } }); } catch { /* it shows what is true */ } await see_switch(); $('money').disabled = false; };
+}
+async function see_switch() {
+  clearTimeout(switching); switching = 0; if (!window.GRYFT.server || !refresh) return;
+  try { const s = (await mine('GET', 'switch')).value; charging = s && Date.now() - s.at < HOUR ? s.at : 0; } catch { /* as it was */ }
+  $('money').setAttribute('aria-pressed', !!charging); $('money').classList.toggle('quiet', !charging); switching = setTimeout(see_switch, 30000);
+}
 
 /* ---------- 2. the ride ---------- */
 let riding = false, here = null, hereAt = 0, watch = null, nudge = 0, sender = 0, sentAt = 0, blocked = false, startedAt = 0, rough = false;
@@ -246,7 +265,7 @@ function draw() {
   for (const id of ['login', 'idle', 'riding']) $(id).hidden = id !== page;
   $('empty').hidden = riding; $('map').hidden = !riding;
   $('trouble').hidden = !blocked; sign('trouble', 'Location off');
-  if (page === 'idle') early();
+  if (page === 'idle') { early(); if (!switching) see_switch(); }
   $('start').disabled = ending;
   if (!riding) { if (chariot) chariot.forget(); for (const p of Object.values(pins)) p.remove(); pins = {}; return; }
 

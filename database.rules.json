@@ -16,6 +16,14 @@
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       ".validate": "newData.isString() && (newData.val() === 'lux' || newData.val() === 'plus')"
     },
+    "switch": {
+      ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
+      ".validate": "newData.hasChildren(['at'])",
+      "at": { ".validate": "newData.val() === now" },
+      "by": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
+      "$other": { ".validate": false }
+    },
     "wait": {
       ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
