@@ -23,7 +23,7 @@ function nearest(p) {
   return best ? best.name : '';
 }
 /* The lists are read at the first word typed, so opening the page doesn't wait for them. */
-let finder = null, around = null, fetching = null, soon = 0, missed = 0; const waiting = new Set();
+let finder = null, far_lists = null, far_fetch = null, far_soon = 0, far_missed = 0; const far_asks = new Set();
 const numbers = ({ lat, lng }) => ({ name: lat.toFixed(5) + ', ' + lng.toFixed(5), lat, lng });
 function spot_in(text) { const m = text.match(/^\s*(-?\d{1,2}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)\s*$/); return m && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180 ? numbers({ lat: +m[1], lng: +m[2] }) : null; }
 const place_near = (p, sharp) => (finder ??= read_lists()).near(p, sharp);
@@ -43,17 +43,17 @@ function find(text, again) {
   const xy = spot_in(text); if (xy) return xy;
   const f = finder ??= read_lists(), a = f(text); if (!again) return a;
   const t = town_in(text); if (!t && (f.sure(text) || !f.exact(text))) return a;
-  if (around) { const b = around(t ? t.rest : text, t && t.town); if (t) return b && !b.line ? b : null; return b && !b.line && (!a || a.line || around.sure(text)) ? b : a; }
-  if (Date.now() - missed < 10000) return a;      // no signal for it just now
-  waiting.add(again); if (!fetching) { clearTimeout(soon); soon = setTimeout(farther, 700); } return null;
+  if (far_lists) { const b = far_lists(t ? t.rest : text, t && t.town); if (t) return b && !b.line ? b : null; return b && !b.line && (!a || a.line || far_lists.sure(text)) ? b : a; }
+  if (Date.now() - far_missed < 10000) return a;      // no signal for it just now
+  far_asks.add(again); if (!far_fetch) { clearTimeout(far_soon); far_soon = setTimeout(farther, 700); } return null;
 }
-const HOW = typeof document === 'object' && document.currentScript ? document.currentScript.src : '';
+const PLACES_AT = typeof document === 'object' && document.currentScript ? document.currentScript.src : '';
 function farther() {
-  if (fetching || !waiting.size) return fetching;
-  clearTimeout(soon);
-  return fetching = new Promise(done => {
-    const s = document.createElement('script'), end = () => { clearTimeout(slow); if (fetching === null) return; if (typeof AROUND === 'object') around = read_lists(AROUND); else missed = Date.now(); fetching = null; const l = [...waiting]; waiting.clear(); done(); for (const f of l) f(); };
-    const slow = setTimeout(end, 12000); s.onload = s.onerror = end; s.src = new URL('around.js?1', HOW).href; document.head.append(s);
+  if (far_fetch || !far_asks.size) return far_fetch;
+  clearTimeout(far_soon);
+  return far_fetch = new Promise(done => {
+    const s = document.createElement('script'), end = () => { clearTimeout(slow); if (far_fetch === null) return; if (typeof AROUND === 'object') far_lists = read_lists(AROUND); else far_missed = Date.now(); far_fetch = null; const l = [...far_asks]; far_asks.clear(); done(); for (const f of l) f(); };
+    const slow = setTimeout(end, 12000); s.onload = s.onerror = end; s.src = new URL('around.js?1', PLACES_AT).href; document.head.append(s);
   });
 }
 function read_lists(more) {

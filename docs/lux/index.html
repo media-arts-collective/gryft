@@ -122,11 +122,11 @@ function look(want) {
 try { navigator.permissions.query({ name: 'geolocation' }).then(s => { s.onchange = () => { if (s.state !== 'denied') { denied = false; draw(); } }; }).catch(() => {}); } catch { /* an older phone */ }
 /* The map follows the words as they are typed, once they name one corner, one address
    or a street. */
-const again = () => { if (!asked && !leaving) read(false); };   // places.js has fetched the towns around the city
+const reread = () => { if (!asked && !leaving) read(false); };   // places.js has fetched the towns around the city
 function read(tidy) {
   clearTimeout(late);
   const box = $('where'), t = box.value.trim();
-  typed = !t || t === auto || t === HERE_WORDS ? null : find(t, again);
+  typed = !t || t === auto || t === HERE_WORDS ? null : find(t, reread);
   if (tidy && typed && !typed.line) box.value = typed.name;
   draw();
 }

@@ -154,10 +154,10 @@ let ride = null, trip = null, aim = null, car = null, clock = 0, strideAt = 0, a
 const me = pickup($('where'), { busy: () => !!ride, changed: () => draw() });
 /* What the page can't do anything with is shown in red, without a word. */
 function mark(e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); e.focus(); }
-const here = () => me.filled(), again = () => { if (!ride) read(false); };      // again: places.js has fetched the towns around the city
+const here = () => me.filled(), reread = () => { if (!ride) read(false); };      // reread: places.js has fetched the towns around the city
 function read(tidy) {
   clearTimeout(late);
-  const w = $('where'), d = $('dest'), a = w.value.trim() && !here() ? find(w.value.trim(), again) : null, b = d.value.trim() ? find(d.value.trim(), again) : null;
+  const w = $('where'), d = $('dest'), a = w.value.trim() && !here() ? find(w.value.trim(), reread) : null, b = d.value.trim() ? find(d.value.trim(), reread) : null;
   typed = a; going = b && !b.line ? b : null;
   if (tidy && typed && !typed.line) w.value = typed.name; if (tidy && going) d.value = going.name;
   draw();

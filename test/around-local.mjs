@@ -37,4 +37,11 @@ for (const [t, want, at, m = 60] of [
 ok('nonsense is nothing', !(await P.find('99999 zzyzx rd, metairie')) && !(await P.find('500 frenchmen st, kenner')));
 ok('and the list is fetched once', P.asked === 1);
 { const Q = page(false), a = await Q.find('2405 frenchman st'); ok('no signal: the city still answers', a && a.name === '2405 Frenchmen St' && !(await Q.find('3301 veterans memorial blvd, metairie')), a && a.name); }
+/* Two scripts of one page can't give two things the same name: the second script wouldn't run at all. */
+for (const file of ['index.html', 'free/index.html', 'lux/index.html', 'driver/index.html']) {
+  const at = new URL('../docs/' + file, import.meta.url), html = fs.readFileSync(at, 'utf8'), had = new Map(), twice = [];
+  const parts = [...html.matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g)].map(m => [m[1] || 'the page', m[1] ? fs.readFileSync(new URL(m[1], at), 'utf8') : m[2]]); parts.push(['around.js', lib('around.js')]);
+  const c = vm.createContext({}); for (const [n, code] of parts) { try { new vm.Script(code); } catch (e) { twice.push(n + ': ' + e.message); } const own = [...code.replace(/^'use strict';/, '').matchAll(/^(?:const|let|class|(?:async )?function) +(\w+)/gm)].map(m => m[1]); if (/^\s*('use strict';\s*)?\{/.test(code)) continue; for (const k of new Set(own)) { if (had.has(k)) twice.push(`${k}: ${had.get(k)}, ${n}`); had.set(k, n); } }
+  ok(file + ': no name twice', parts.length > 2 && !twice.length, twice.join('; '));
+}
 console.log(bad ? bad + ' failed' : 'all passed'); process.exitCode = bad ? 1 : 0;
