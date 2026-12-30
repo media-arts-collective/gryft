@@ -65,7 +65,7 @@ export class Phone {
      sets `went`. No map pictures are loaded: they would be thousands. pay: false is a site with no payment set up. */
   async open(p = '') {
     this.shutQuietly(); this.went = null;
-    const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',drive:true,server:'${this.db.server ? 'https://server.test/' : ''}',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
+    const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',drive:true,server:'${this.db.server ? 'https://server.test/' : ''}',lux:'${this.db.lux ? 'https://lux.test/' : ''}',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
     const src = (await (await fetch(base + 'index.html')).text())
       .replace(/location\.(search|hash)/g, 'PHONE.$1').replace(/location\.href = ([^;]+)/g, 'PHONE.went = $1').replace(/location\.(?:replace|assign)\(/g, 'PHONE.go(').replace(/location\.reload\(/g, 'PHONE.go(')
       .replace('<head>', `<head><base href="${base}"><meta http-equiv="Content-Security-Policy" content="img-src 'self' data:"><script>parent.fitting(window)</script>`).replace(/(<script src="[^"]*config\.js[^"]*"><\/script>)/, `$1<script>${set}</script>`);
@@ -101,9 +101,9 @@ export class Phone {
       if (page.dead) return;                                              // taking a frame away makes the browser say goodbye for it. A dead battery doesn't
       const net = me.net, fail = () => run(() => no(new TypeError('no signal')));
       if (o.signal) o.signal.addEventListener('abort', () => run(() => no(new Error('timed out'))));
-      if (String(u).startsWith('https://server.test/') && me.db.server.away) return void st(fail, 3);
+      if (String(u).startsWith('https://server.test/') && me.db.server.away) return void st(fail, 3); const lux = String(u).startsWith('https://lux.test/');
       if (net === 'off') return void st(fail, 3); if (net === 'hang') return;
-      const last = !!o.keepalive, answer = String(u).startsWith('https://server.test/') ? me.db.server.post(String(o.body)) : me.db.answer(o.method || 'GET', String(u), o.body === undefined ? undefined : String(o.body));
+      const last = !!o.keepalive, answer = lux ? me.db.lux.post(String(o.body)) : String(u).startsWith('https://server.test/') ? me.db.server.post(String(o.body)) : me.db.answer(o.method || 'GET', String(u), o.body === undefined ? undefined : String(o.body));
       if (net !== 'lost') st(() => { if (last || !page.dead) run(() => yes({ status: answer.status, ok: answer.status < 300, json: async () => answer.value })); }, 3);
     });
     const watches = new Map(); let g = 0; page.watches = watches;

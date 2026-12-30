@@ -25,7 +25,11 @@ window.GRYFT = {
      standing still for `still` seconds, with the page open and the phone's location shared. */
   fees: { cancel: 500, still: 500 }, still: 120,
 
-  /* Gryft Lux: phones that get the real thing, in lux/. Whoever bought the season pass, and guests. Each has one
+  /* Gryft Lux for members in good standing: the server in server/lux/, an address like the one above, and
+     nothing to do with it. Empty: nobody can ask for a link of their own. tools/lux.mjs puts it in. */
+  lux: '',
+
+  /* Gryft Lux: phones that get the real thing, in lux/. The shared links, from before members had their own. tools/lux.mjs shared off. Whoever bought the season pass, and guests. Each has one
      private link, the site's address with ?pass= and a long random code. These are
      fingerprints (SHA-256) of the codes, which can't be turned back into them. Never put
      a code or a link itself in this repository: anyone who has it can call the chariot.

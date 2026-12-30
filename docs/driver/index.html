@@ -153,7 +153,7 @@ let early = () => {
   if (navigator.geolocation) navigator.geolocation.getCurrentPosition(() => {}, e => { if (e.code === 1 && !riding) { blocked = true; draw(); } }, FIX);
 };
 
-let doors = null;                                             // where Lux phones look, see lib/gryft.js
+let doors = null, doorsAt = 0;                                // where Lux phones look, see lib/gryft.js. Asked again every minute, because the members' one changes its name
 async function start() {
   riding = true; blocked = false; startedAt = Date.now(); store.set('riding', 'on');
   if (navigator.geolocation) {
@@ -198,7 +198,7 @@ async function sending() {
   try {
     if (at_home()) { await unshare(); sentAt = Date.now(); }
     else if (here && Date.now() - hereAt < 15000) {          // never send an old fix as a new one
-      if (!doors) { const d = await mine('GET', 'doors'); if (!d.denied) doors = Object.entries(d.value || {}).filter(([, w]) => w === 'lux').map(([k]) => k); }
+      if (!doors || Date.now() - doorsAt > 60000) { const d = await mine('GET', 'doors'); doorsAt = Date.now(); if (!d.denied) doors = Object.entries(d.value || {}).filter(([, w]) => w === 'lux').map(([k]) => k); }
       const body = { lat: +here.lat.toFixed(5), lng: +here.lng.toFixed(5), at: NOW }, [r] = await Promise.all(['ride', ...(doors || []).map(d => 'chariot/' + d)].map(p => mine('PUT', p, { body })));
       if (!r.denied) { sentAt = Date.now(); if (r.value && r.value.at > 0) sentClock = r.value.at; }
       if (!riding || at_home()) await unshare();               // Stop was pressed while it was on its way

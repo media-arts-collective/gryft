@@ -36,8 +36,9 @@
 </main>
 
 <script src="../lib/leaflet.js"></script>
-<script src="../config.js?3"></script>
+<script src="../config.js?6"></script>
 <script src="../lib/gryft.js?8"></script>
+<script src="../lib/lux.js?1"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/addresses.js"></script>
 <script src="../lib/city.js?1"></script>
@@ -76,7 +77,7 @@ const elsewhere = () => keeps && (kept() || {}).id !== askId;  // cancelled, or 
 const forget = () => { try { localStorage.removeItem(ASK); } catch { /* same */ } };
 if (location.hash === '#reset') {
   const k = kept(); if (k) leave(k.slot, k.id);
-  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'door', 'login', 'riding', 'home']) note('gryft.' + k, null);
+  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'door', 'login', 'riding', 'home', 'lux']) note('gryft.' + k, null);
   history.replaceState(null, '', location.pathname);          // or the same address typed once more would do nothing
 }
 addEventListener('hashchange', () => { if (location.hash === '#reset') location.reload(); });
@@ -177,7 +178,7 @@ function no_location() {
 const LINK = (() => { try { const u = new URL(window.GRYFT.pay); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } })();
 const FARE = 'gryft.fare', GOING = 'gryft.going', SEEN = 'gryft.seen';
 let resume = false, leaving = false;                          // resume: just paid, so the request goes out by itself
-const free = () => got('gryft.paid') === '1' || (window.GRYFT.passes || []).includes(got('gryft.pass'));
+const free = () => !!got('gryft.lux') || got('gryft.paid') === '1' || (window.GRYFT.passes || []).includes(got('gryft.pass'));
 const fares = () => +got(FARE) || 0, owes = () => !!LINK && !free() && fares() < 1;
 function pay() { note(GOING, JSON.stringify({ place, from, at: Date.now() })); leaving = true; draw(); location.href = LINK; setTimeout(() => { leaving = false; draw(); }, 8000); }   // no signal: the page never opens, so let them press again
 const used = new Set();                                       // requests whose pickup has been counted
@@ -212,10 +213,13 @@ function put_back(p) { place = String(p || ''); $('where').value = place || (aut
    null while no ride is on. The database itself refuses to hand out a location
    older than five minutes, so a dead phone doesn't leave the chariot on the map. */
 async function getFeed() {
-  const door = got('gryft.door'); if (!door) return null;       // a link opened before December 30, 2026: open it once more
+  const door = got('gryft.door'); if (!door) { reask(); return null; }       // a shared link opened before December 30, 2026: open it once more
   const r = await db('GET', 'chariot/' + door);
-  return r.denied ? null : r.value;
+  if (r.denied) { reask(); return null; } return r.value;
 }
+/* A member's own phone, see lib/lux.js: the door may have a new name. Off the list, the open request
+   is taken back, and the page to type an email in comes up. */
+const reask = () => lux_door({ news: () => tick(), out: async () => { if (asked) cancel(); await Promise.race([sweep(), new Promise(r => setTimeout(r, 4000))]); location.replace('in/'); } });
 /* Fresh means that the time on it changed while we watched, or that it is recent
    by this phone's clock. The first part covers phones whose clock is wrong. */
 let seenAt = 0, seenSince = null;
@@ -427,12 +431,12 @@ addEventListener('pageshow', e => { if (!e.persisted) return; leaving = false; i
 addEventListener('storage', e => { if (e.key === ASK && asked && !picked && elsewhere()) cancel(false); });
 (async () => {
   if (code) await admit();
-  if (!free()) { await Promise.race([sweep(), new Promise(r => setTimeout(r, 4000))]); location.replace('../'); return; }       // only phones marked by a Lux link see this page
+  if (!free()) { await Promise.race([sweep(), new Promise(r => setTimeout(r, 4000))]); location.replace(window.GRYFT.lux ? 'in/' : '../'); return; }       // only marked phones see this page. The others can ask for a link
   if (side === 'worker') { location.replace('../driver/'); return; }
   let k = side === 'patron' ? kept() : null; if (k && !(Math.abs(Date.now() - k.at) < (k.held ? HELD : KEPT))) { forget(); drop(k.id); leave(k.slot, k.id); k = null; }
   /* A request is still open: carry on with it, under the same name. */
   if (k) { asked = true; resume = false; askId = k.id; slot = k.slot || ''; from = k.from || null; put_back(k.place); keep(); }
-  sweep();
+  sweep(); reask();
   if (resume) ask(); else { draw(); tick(); }
 })();
 }

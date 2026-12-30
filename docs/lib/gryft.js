@@ -20,6 +20,7 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
    /riders/<door>/<id>  { lat, lng, at }  a krewe rider, from Ride until the ride ends. With place, the
                                           words they typed. { picked: true, at } once the driver has them
    /doors       { <door>: 'lux' }         the doors there are, or 'krewe'. Edited in the console only, read by drivers.
+   /lux         members' phones, see server/lux/. Nobody but that server gets in.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
 const NOW = { '.sv': 'timestamp' };

@@ -90,7 +90,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 {
 /* A phone marked by a Lux link gets the real thing, in lux/, and the driver's phone its own page. */
 const got = k => { try { return localStorage.getItem(k); } catch { return null; } };
-const lux = got('gryft.paid') === '1' || (window.GRYFT.passes || []).includes(got('gryft.pass')), code = new URLSearchParams(location.search).has('pass');
+const lux = !!got('gryft.lux') || got('gryft.paid') === '1' || (window.GRYFT.passes || []).includes(got('gryft.pass')), code = new URLSearchParams(location.search).has('pass');
 const mine = new URLSearchParams(location.search).get('krewe');
 const elsewhere = got('gryft.side') === 'worker' && got('gryft.login') && location.hash !== '#reset' ? 'driver/' : code || lux ? 'lux/' + location.search + location.hash : '';
 if (elsewhere) location.replace(elsewhere);
