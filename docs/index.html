@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#ff3d9a">
 <link rel="icon" href="lib/logo.svg">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="lib/gryft.css?5">
+<link rel="stylesheet" href="lib/gryft.css?6">
 </head>
 <body>
 <main id="view">
@@ -26,16 +26,18 @@
   </div>
   <div id="map" hidden></div>
   <!-- The box sits at the top, where a phone's keyboard can't cover it. -->
-  <form class="card" id="to" hidden><input id="where" type="text" maxlength="80" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="search"><button class="go" id="go">Ride</button></form>
+  <form class="card" id="to" hidden><input id="where" type="text" maxlength="80" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="search"><div id="price" hidden></div><p class="note" id="odds" hidden>Pickup not guaranteed</p><div class="eta" id="eta" hidden></div><div id="bill" hidden></div><div id="no" role="alert" hidden></div><button class="go" id="go">Ride</button></form>
 
   <section class="card" id="ride" hidden>
+    <div class="eta" id="eta2" hidden></div>
     <button class="go" id="hail" type="button">Cancel</button>
   </section>
 </main>
 
 <script src="lib/leaflet.js"></script>
 <script src="config.js"></script>
-<script src="lib/gryft.js?5"></script>
+<script src="lib/gryft.js?6"></script>
+<script src="lib/till.js?1"></script>
 <script src="lib/corners.js"></script>
 <script src="lib/addresses.js"></script>
 <script src="lib/city.js?1"></script>
@@ -61,20 +63,21 @@ const parse = (k, or) => { try { return JSON.parse(got(k)) ?? or; } catch { retu
    doesn't lose it: { id, place, at, held, slot, from }. It ends on Cancel and on
    pickup, and after ten minutes without the page. Held means that it waits in the
    database too, at `slot`, or that no chariot was out when the page was last open: then
-   it lasts for twelve hours. `from` is a shared location, kept only until it waits there. */
+   it lasts for twelve hours. `from` is a shared location, kept only until it waits there.
+   `via` means that the server let it in, at `since`. */
 const ASK = 'gryft.ask', KEPT = 600000, HELD = 43200000;
 let keeps = false;
-let slot = '', from = null, lookAt = 0;                       // from: the shared location when Ride was pressed. lookAt: when park() looks next, 0 for at once
-/* Requests to take out of the database, [slot, id], kept until that has worked. */
+let slot = '', via = false, since = 0, from = null, lookAt = 0;                       // from: the shared location when Ride was pressed. lookAt: when park() looks next, 0 for at once
+/* Requests to take out of the database, [slot, id, via], kept until that has worked. */
 const GONE = 'gryft.gone';
-function leave(s, id) { if (s) note(GONE, JSON.stringify([...parse(GONE, []), [s, id]].slice(-20))); }
+function leave(s, id, v) { if (s || v) note(GONE, JSON.stringify([...parse(GONE, []), [s, id, !!v]].slice(-20))); }
 const kept = () => { try { return JSON.parse(localStorage.getItem(ASK)); } catch { return null; } };
-const keep = () => { try { localStorage.setItem(ASK, JSON.stringify({ id: askId, place, at: Date.now(), held: !ride || !!slot, slot, from: slot && lookAt > 1 ? null : from })); keeps = true; } catch { /* private window: lost on a reload */ } };
+const keep = () => { try { localStorage.setItem(ASK, JSON.stringify({ id: askId, place, at: Date.now(), held: !ride || !!slot, slot, via, since, from: slot && lookAt > 1 ? null : from })); keeps = true; } catch { /* private window: lost on a reload */ } };
 const elsewhere = () => keeps && (kept() || {}).id !== askId;  // cancelled, or asked again, in another tab
 const forget = () => { try { localStorage.removeItem(ASK); } catch { /* same */ } };
 if (location.hash === '#reset') {
-  const k = kept(); if (k) leave(k.slot, k.id);
-  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'login', 'riding', 'home']) note('gryft.' + k, null);
+  const k = kept(); if (k) leave(k.slot, k.id, k.via);
+  for (const k of ['side', 'ask', 'order', 'settled', 'code', 'tip', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'login', 'riding', 'home']) note('gryft.' + k, null);
   history.replaceState(null, '', location.pathname);          // or the same address typed once more would do nothing
 }
 addEventListener('hashchange', () => { if (location.hash === '#reset') location.reload(); });
@@ -125,14 +128,15 @@ function read(tidy) {
   if (tidy && typed && !typed.line) box.value = typed.name;
   draw();
 }
-$('where').onfocus = () => { if (!asked) $('where').select(); };
+$('where').onfocus = () => { if (asked) return; unbill(); $('where').select(); };
 $('where').oninput = () => { clearTimeout(late); late = setTimeout(read, 200, false); };
 /* Enter looks the place up. Only the button asks for a ride. */
 $('where').onkeydown = e => { if (e.key !== 'Enter' || asked) return; e.preventDefault(); read(true); $('where').blur(); };
 $('where').onblur = () => { if (!asked) { fill(); read(false); } };
 $('to').onsubmit = e => {
   e.preventDefault();
-  if (asked || leaving) return;
+  if (asked || leaving || ordering) return;
+  if (bill) { pay_bill(); return; }                           // first thing, or Apple Pay won't open
   read(true);
   const words = $('where').value.replace(/\s+/g, ' ').trim();
   const here = words === auto || words === HERE_WORDS;
@@ -141,21 +145,82 @@ $('to').onsubmit = e => {
   from = here ? { lat: +spot.lat.toFixed(5), lng: +spot.lng.toFixed(5) } : null;
   pos = typed && !typed.line ? typed : null;
   $('where').blur();
-  if (owes()) pay(); else ask();
+  order();
 };
 $('go').onclick = e => { if (asked) { e.preventDefault(); cancel(); } };
 
 /* Ride always works, also with no chariot out. The request waits in the database, see
    park(), so the driver gets it also when this phone is locked or the page is closed. */
-function ask() { asked = true; picked = settled = resume = false; askId = newId(); slot = ''; lookAt = 0; sent = plain = false; refused = 0; keep(); draw(); tick(); park(); }
-function cancel(ours = true) { asked = false; picked = false; unpark(); if (ours) forget(); turn++; clearTimeout(timer); ride = null; stop(); draw(); tick(); }
+function ask(id = newId(), at = null) { asked = true; picked = settled = resume = false; askId = id; via = at !== null; since = Date.now(); slot = at || ''; lookAt = via ? Date.now() + (slot ? AGAIN : FULL) : 0; sent = plain = false; refused = 0; keep(); draw(); tick(); park(); }
+function cancel(ours = true) { asked = false; picked = false; unpark(); if (via && got(ORDER) === askId) note(ORDER, null); via = false; if (ours) forget(); turn++; clearTimeout(timer); ride = null; stop(); draw(); tick(); }
 /* The phone gave no location after all: go by where it was when Ride was pressed, or
    back to the box, empty, to type in. */
 function no_location() {
   if (from) { asking = false; if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; me = from; hailId = askId; pulse(); draw(); return; }
   cancel(); $('where').value = ''; typed = null; $('where').focus(); }
 
-/* ---------- the payment: one for each ride ----------
+/* ---------- the server: the price, and paying in this page ----------
+   Ride asks the server in config.js. It says what the ride costs, takes the payment through
+   the form in lib/till.js, checks it with Stripe, and only then puts the request in the
+   database, where strangers can't write while it is up. What the phone keeps:
+     gryft.order  the name of the ride being ordered. If the answer to a payment gets lost, the
+                  next Ride uses it again, so nobody pays twice. A pickup ends it, and so does
+                  Cancel, which has the server give the money back
+     gryft.settled  the same name, once it is paid, so the page shows no price for it
+     gryft.code   the private code of a phone that rides free, for the server to check
+   No answer from the server, and Ride goes the older way, below. */
+const ORDER = 'gryft.order', DONE = 'gryft.settled', CODE = 'gryft.code', credit = () => !!got(ORDER) && got(DONE) === got(ORDER);
+let offer = null, offerAt = 0, triedAt = -1e9, asking_price = null, ordering = false, bill = null;    // offer: the price this phone was given. bill: the payment form, when it is open
+const lasting = () => !!offer && performance.now() - offerAt < 3300000;
+function quote() {
+  if (lasting()) return Promise.resolve(offer);
+  if (!window.GRYFT.server || performance.now() - triedAt < 30000) return asking_price || Promise.resolve(offer = null);
+  triedAt = performance.now(); offer = null;
+  return asking_price = server('price', {}, 9000).then(take, () => null).finally(() => { asking_price = null; draw(); });
+}
+const take = a => { offer = a; offerAt = performance.now(); return a; };
+const spot_words = () => { const at = place ? pos : from || spot; return { ...(place && { place }), ...(at && { lat: +at.lat.toFixed(5), lng: +at.lng.toFixed(5) }) }; };
+/* What the server says about this ride, with a payment or without one. */
+function put_order(id, what, more) {
+  const o = offer || {};
+  return server('ride', { id, what, price: o.price, tail: o.tail, until: o.until, sig: o.sig, pass: got(CODE) || undefined, link: fares() > 0 || undefined, ...more });
+}
+function let_in(id, r) {                                       // the request is in, or in line for a place
+  if (r.linked) note(FARE, fares() > 1 ? fares() - 1 : null);
+  if (r.paid) note(DONE, id);
+  unbill(); offer = null; triedAt = -1e9; ask(id, r.slot || '');
+}
+async function order(again) {
+  ordering = true; draw();
+  let r = null, id = got(ORDER);
+  try {
+    if (await quote()) {
+      if (!id) note(ORDER, id = newId());
+      r = await put_order(id, spot_words());
+    }
+  } catch { /* the older way */ } finally { ordering = false; }
+  if (asked) return;
+  if (r && r.used) { note(ORDER, null); if (!again) return order(true); }
+  if (r && (r.ok || r.full)) let_in(id, r);
+  else if (r && r.pay) { try { await open_bill(id, r); } catch { bill = null; if (owes()) pay(); else ask(); } }
+  else if (r && r.price) { take(r); draw(); }                 // it had run out: the new one shows, and Ride is pressed again
+  else if (owes()) pay(); else ask();
+}
+async function open_bill(id, r) {
+  const what = spot_words(), cents = r.pay, mine = bill = { cents, id };
+  draw();
+  const t = await till({ key: r.key, cents, box: $('bill'), no: $('no'), button: $('go'), send: token => put_order(id, what, token && { token, cents }) });
+  if (bill !== mine) { t.close(); return; }
+  bill.till = t; draw();
+}
+async function pay_bill() {
+  const b = bill; if (!b.till) return;
+  const r = await b.till.press();
+  if (bill === b && r && (r.ok || r.full)) let_in(b.id, r); else draw();
+}
+function unbill() { if (!bill || (bill.till && bill.till.busy)) return; if (bill.till) bill.till.close(); bill = null; draw(); }
+
+/* ---------- the payment without the server: one for each ride ----------
    Ride goes straight to the payment company's page, set up in config.js. This page
    never sees a card. Paid, the rider comes back to ?paid and the request goes out by
    itself. What the phone keeps:
@@ -170,7 +235,7 @@ function no_location() {
                   opened here, by the payment company after the season pass, or by hand.
                   What is kept is the fingerprint, so taking that out of config.js ends it
      gryft.paid   from before December 30, 2026, a season pass: still never asked to pay
-   No server checks any of it, so it can be faked. The payment company's list says who paid. */
+   Nothing checks any of it, so it can be faked. The payment company's list says who paid. */
 const LINK = (() => { try { const u = new URL(window.GRYFT.pay); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } })();
 const FARE = 'gryft.fare', GOING = 'gryft.going', SEEN = 'gryft.seen';
 let resume = false, leaving = false;                          // resume: just paid, so the request goes out by itself
@@ -178,7 +243,7 @@ const free = () => got('gryft.paid') === '1' || (window.GRYFT.passes || []).incl
 const fares = () => +got(FARE) || 0, owes = () => !!LINK && !free() && fares() < 1;
 function pay() { note(GOING, JSON.stringify({ place, from, at: Date.now() })); leaving = true; draw(); location.href = LINK; setTimeout(() => { leaving = false; draw(); }, 8000); }   // no signal: the page never opens, so let them press again
 const used = new Set();                                       // requests whose pickup has been counted
-function spend(id) { if (used.has(id)) return; used.add(id); if (!free()) note(FARE, fares() > 1 ? fares() - 1 : null); }
+function spend(id) { if (used.has(id)) return; used.add(id); note('gryft.tip', id); if (got(ORDER) === id) note(ORDER, null); else if (!free()) note(FARE, fares() > 1 ? fares() - 1 : null); }
 /* ?pass=... in the address: a free phone, if the code is a real one. The address is cleaned
    at once, so the code isn't left on the screen. A wrong code changes nothing and says nothing. */
 const code = new URLSearchParams(location.search).get('pass');
@@ -187,7 +252,7 @@ async function admit() {
   try {
     const f = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.trim()))), b => b.toString(16).padStart(2, '0')).join('');
     if (!(window.GRYFT.passes || []).includes(f)) return;
-    note('gryft.pass', f); if (!side) { side = 'patron'; note(KEY, side); }
+    note('gryft.pass', f); note(CODE, code.trim()); if (!side) { side = 'patron'; note(KEY, side); }
   } catch { /* a browser without it: the ride is charged, as for everyone */ }
 }
 /* A place from before a reload or a payment, back in the box. */
@@ -232,8 +297,13 @@ function draw() {
   $('map').hidden = !form; $('ride').hidden = !on;
   $('view').className = on && !good ? 'lost' : '';
   $('where').readOnly = asked;
-  say('go', asked ? 'Cancel' : 'Ride'); $('go').classList.toggle('quiet', asked);
-  $('go').disabled = !asked && (leaving || !DB);              // gray only on the way to the payment page, or with no database set up
+  say('go', asked ? 'Cancel' : bill ? dollars(bill.cents) : 'Ride'); $('go').classList.toggle('quiet', asked);
+  $('to').classList.toggle('paying', !!bill); $('bill').hidden = !bill;
+  if (form && !asked && !bill && !ordering && !document.hidden) quote();
+  const shows = !asked && !!offer && !free() && !credit();
+  $('price').hidden = !shows || !!bill; $('odds').hidden = !shows && !bill; if (offer) price_in($('price'), offer.price, offer.tail);
+  for (const e of ['eta', 'eta2']) { $(e).hidden = !asked || !via || picked; if (via) say(e, 'Pickup ' + eta()); }
+  $('go').disabled = !asked && (leaving || ordering || !DB || (!!bill && (!bill.till || bill.till.busy)));              // gray only on the way to the payment page, or with no database set up
   look(form && !on && !document.hidden && !(asked && spot));
   if (!form) return;
   if (!map) {
@@ -252,6 +322,12 @@ function draw() {
 
   say('hail', picked ? 'Tip' : 'Cancel');
   $('hail').classList.toggle('quiet', !picked);
+}
+/* The pickup time, once a ride is in. Nobody promises one: it starts about ten minutes away,
+   and for every minute that passes it moves a minute and a half later. */
+function eta() {
+  const start = 9 + parseInt(askId.slice(0, 2), 16) % 8, gone = Math.max(0, Date.now() - since) / 60000;
+  return new Date(since + Math.ceil(start + gone * 1.5) * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 /* What isn't one spot is shaded instead: a street by its name alone, or a location the
    phone is only roughly sure of. One that is off by miles says nothing, so it's left out. */
@@ -307,6 +383,7 @@ async function park() {
       if (over()) return;
     }
     if (!place && !where) return;                             // the phone hasn't said yet where it is
+    if (via && await through(id, over)) return;
     const what = { ...(place && { place }), ...(where && { lat: +where.lat.toFixed(5), lng: +where.lng.toFixed(5) }) };
     for (const s of tried + SLOTS.replace(tried, '')) {
       slot = s; keep();                                       // noted first, because the answer may get lost
@@ -318,14 +395,26 @@ async function park() {
       if (!r.denied) { lookAt = Date.now() + AGAIN; keep(); return; }
     }
     slot = ''; lookAt = Date.now() + FULL; keep();
+    if (!via) await through(id, over);                        // it asked the older way, and the server is back
   } catch { /* no signal: tick() asks again */ } finally { parking = false; }
 }
-function unpark() { if (askId) leave(slot, askId); slot = ''; sweep(); }
+/* The same through the server. False when it is away: then the places above are open to phones again. */
+async function through(id, over) {
+  let r; try { r = await put_order(id, spot_words()); } catch { return false; }
+  if (over()) { if (r.slot) { leave(r.slot, id, true); sweep(); } return true; }
+  if (r.linked) note(FARE, fares() > 1 ? fares() - 1 : null);
+  if (r.ok) { via = true; slot = r.slot; lookAt = Date.now() + AGAIN; note(ORDER, id); keep(); return true; }
+  if (r.full) { slot = ''; lookAt = Date.now() + FULL; keep(); return true; }
+  if (via) cancel();                                          // paid back, or picked up already
+  return true;
+}
+function unpark() { if (askId) leave(slot, askId, via); slot = ''; sweep(); }
 let sweeper = 0;
 async function sweep() {
   clearTimeout(sweeper);
-  for (const [s, id] of parse(GONE, [])) {
-    try { await db('DELETE', spot_of(s, id)); await was_picked(id); await db('DELETE', 'hails/' + id); } catch { sweeper = setTimeout(sweep, 5000); return; }
+  for (const [s, id, v] of parse(GONE, [])) {
+    try { if (s) await db('DELETE', spot_of(s, id)); await was_picked(id); await db('DELETE', 'hails/' + id); } catch { sweeper = setTimeout(sweep, 5000); return; }
+    if (v) try { await server('cancel', { id }); } catch { sweeper = setTimeout(sweep, 20000); continue; }          // paid back, unless a driver picked them up first
     const left = parse(GONE, []).filter(g => g[1] !== id || g[0] !== s); note(GONE, left.length ? JSON.stringify(left) : null);
   }
 }
@@ -420,9 +509,9 @@ addEventListener('storage', e => { if (e.key === ASK && asked && !picked && else
 (async () => {
   if (code) await admit();
   if (side === 'worker') { location.replace('driver/'); return; }
-  let k = side === 'patron' ? kept() : null; if (k && !(Math.abs(Date.now() - k.at) < (k.held ? HELD : KEPT))) { forget(); drop(k.id); leave(k.slot, k.id); k = null; }
+  let k = side === 'patron' ? kept() : null; if (k && !(Math.abs(Date.now() - k.at) < (k.held ? HELD : KEPT))) { forget(); drop(k.id); leave(k.slot, k.id, k.via); if (got(ORDER) === k.id) note(ORDER, null); k = null; }
   /* A request is still open: carry on with it, under the same name. */
-  if (k) { asked = true; resume = false; askId = k.id; slot = k.slot || ''; from = k.from || null; put_back(k.place); keep(); }
+  if (k) { asked = true; resume = false; askId = k.id; via = !!k.via; since = k.since || Date.now(); slot = k.slot || ''; from = k.from || null; put_back(k.place); keep(); }
   sweep();
   if (resume) ask(); else { draw(); tick(); }
 })();
