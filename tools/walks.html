@@ -15,7 +15,7 @@ async function ask() {
   let why = '';
   for (let i = 0; i < 90 && !stop; i++) {
     const s = SERVERS[i % SERVERS.length]; say(`asking ${s}, try ${i + 1}. Before: ${why}`);
-    try { const r = await fetch(s + (s.includes('mail.ru') ? '/interpreter?data=' : '/api/interpreter?data=') + encodeURIComponent(ASK), { signal: AbortSignal.timeout(100000) }); if (r.ok) { const j = await r.json(); if (j.elements.length > 500) return j; why = j.elements.length + ' things ' + (j.remark || ''); } else why = r.status + ' ' + (await r.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200); } catch (e) { why = e.message; }
+    try { const r = await fetch(s + '/api/interpreter?data=' + encodeURIComponent(ASK), { signal: AbortSignal.timeout(100000) }); if (r.ok) { const j = await r.json(); if (j.elements.length > 500) return j; why = j.elements.length + ' things ' + (j.remark || ''); } else why = r.status + ' ' + (await r.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200); } catch (e) { why = e.message; }
     await sleep(6000);
   }
   throw new Error('no server answered. ' + why);
