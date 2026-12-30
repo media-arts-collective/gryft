@@ -7,7 +7,8 @@
      #look=in, out, far, no, wait or about shows one case at phone size instead, or at
      computer size with &wide. &type=2405+port types that, &gray has no chariot out, &ride
      presses Ride. So do first, login,
-     start, drive and tip, the other pages. &fill fills the window. -->
+     start, drive and tip, the other pages. &fill fills the window.
+     #look=all puts one of each side by side. -->
 <style>body{margin:12px;font:16px/1.4 sans-serif}iframe{width:390px;height:700px;border:1px solid #999}pre{white-space:pre-wrap}</style>
 <pre id="log">running</pre><div id="phones"></div>
 <script>
@@ -115,5 +116,7 @@ async function all() {
 const say = new URLSearchParams(location.hash.slice(1)), one = say.get('look');
 const NOW = Date.now(), LOOKS = { first: { at: PLACES.in }, login: { page: 'driver/' }, start: { ...DRIVER, at: PLACES.in }, tip: { page: 'tip/' },
   drive: { ...DRIVER, at: PLACES.in, hails: { a: { place: '2405 Port St', lat: 29.9665, lng: -90.0505, at: NOW }, b: { lat: 29.9645, lng: -90.0578, at: NOW }, c: { place: 'Mimi\'s', at: NOW } } } };
-if (one) { document.getElementById('log').remove(); document.body.style.margin = 0; phone({ ...(LOOKS[one] || { kept: RIDER, at: PLACES[one] || (one === 'about' ? PLACES.in : null), acc: one === 'about' ? 600 : 8, no: one === 'no', out: !say.has('gray') }), wide: say.has('wide') }).then(async P => { P.f.style.border = 0; if (say.has('fill')) P.f.style = 'position:fixed;inset:0;width:100%;height:100%;border:0'; if (one === 'drive') P.$('#start').click(); if (say.has('ride')) { await sleep(500); go(P); } if (say.has('type')) { const b = P.$('#where'); b.focus(); b.value = say.get('type'); b.dispatchEvent(new P.w.Event('input')); } }); } else all();
+if (one === 'all') { document.getElementById('log').remove(); document.body.style.margin = 0; const box = document.getElementById('phones'); box.style = 'display:grid;grid-template-columns:repeat(4,390px);gap:24px;padding:24px;zoom:.55;background:#ddd;width:max-content';
+  (async () => { const make = o => phone({ at: PLACES.in, ...o }); await make({}); await make({ kept: RIDER, out: false }); await make({ kept: RIDER }); const w = await make({ kept: RIDER }); await sleep(500); go(w); await make(LOOKS.login); await make(LOOKS.start); const d = await make(LOOKS.drive); d.$('#start').click(); await make(LOOKS.tip); await sleep(1500); d.w.document.querySelectorAll('.pin.hail')[1].click(); })(); }
+else if (one) { document.getElementById('log').remove(); document.body.style.margin = 0; phone({ ...(LOOKS[one] || { kept: RIDER, at: PLACES[one] || (one === 'about' ? PLACES.in : null), acc: one === 'about' ? 600 : 8, no: one === 'no', out: !say.has('gray') }), wide: say.has('wide') }).then(async P => { P.f.style.border = 0; if (say.has('fill')) P.f.style = 'position:fixed;inset:0;width:100%;height:100%;border:0'; if (one === 'drive') P.$('#start').click(); if (say.has('ride')) { await sleep(500); go(P); } if (say.has('type')) { const b = P.$('#where'); b.focus(); b.value = say.get('type'); b.dispatchEvent(new P.w.Event('input')); } }); } else all();
 </script>
