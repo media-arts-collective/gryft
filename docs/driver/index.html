@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Gryft">
 <link rel="stylesheet" href="../lib/leaflet.css">
-<link rel="stylesheet" href="../lib/gryft.css?6">
+<link rel="stylesheet" href="../lib/gryft.css?7">
 </head>
 <body>
 <main id="view">
@@ -48,6 +48,7 @@
 <script src="../lib/corners.js"></script>
 <script src="../lib/places.js?1"></script>
 <script>
+if (window.GRYFT.drive === false) location.replace('../');      // switched off in config.js
 {
 const SEND = 3000;           // ms between location updates
 const LOOK = 3000;           // ms between looks at the hails

@@ -9,6 +9,11 @@ window.GRYFT = {
   database: 'https://gryft-afb35-default-rtdb.firebaseio.com',   // https://something.firebaseio.com or ...firebasedatabase.app
   webKey: 'AIzaSyCg9ETL7UsXwATeHdzJqUQYeMYsLIhCkzw',     // used by the driver page only
 
+  /* false: no chariot takes requests. The first page and the driver page are switched off, Ride
+     costs nothing, and the page walks the rider to where they're going. Nothing is sent anywhere.
+     true: a driver, requests, and a payment for each ride, as described below. */
+  drive: false,
+
   /* The payment for one ride, $10: a payment company's https page. The price is on
      that page and nowhere on this site, so a new price is a new link here. It has to
      send people back to https://gryft.kreweofvaporwave.com/?paid after they pay.
@@ -19,7 +24,7 @@ window.GRYFT = {
   /* The server: a Google Apps Script on the krewe's account, whose code is server/Code.gs. While
      it answers, it sets the prices, and people pay and tip in the page. Switched off, away or
      empty, and Ride opens the page above, as before. The address is no secret, and holds none. */
-  server: 'https://script.google.com/macros/s/AKfycbxsBQrJV3qB850zoEQr_t6hSo0j1ntXD9X_C4P8biPvW9r4nZQCqCC9HKz3wcNNY2Ax/exec',
+  server: '',
 
   /* Phones that ride free: whoever bought the season pass, and guests. Each has one
      private link, the site's address with ?pass= and a long random code. These are

@@ -65,7 +65,7 @@ export class Phone {
      sets `went`. No map pictures are loaded: they would be thousands. pay: false is a site with no payment set up. */
   async open(p = '') {
     this.shutQuietly(); this.went = null;
-    const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',server:'${this.db.server ? 'https://server.test/' : ''}',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
+    const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',drive:true,server:'${this.db.server ? 'https://server.test/' : ''}',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
     const src = (await (await fetch(base + 'index.html')).text())
       .replace(/location\.(search|hash)/g, 'PHONE.$1').replace(/location\.href = ([^;]+)/g, 'PHONE.went = $1').replace(/location\.(?:replace|assign)\(/g, 'PHONE.go(').replace(/location\.reload\(/g, 'PHONE.go(')
       .replace('<head>', `<head><base href="${base}"><meta http-equiv="Content-Security-Policy" content="img-src 'self' data:"><script>parent.fitting(window)</script>`).replace(/(<script src="[^"]*config\.js"><\/script>)/, `$1<script>${set}</script>`);

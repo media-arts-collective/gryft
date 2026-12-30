@@ -1,0 +1,57 @@
+/* Walk to pickup: a street corner a little way along, and once the rider gets there, the next.
+   They lead to the chariot, or, with no chariot out, all the way to where the rider is going.
+   Only along real streets, and never across the interstate, rail tracks or water: see walks.js.
+   Everything is worked out on the phone. */
+'use strict';
+const WALLS = BARRIERS.split('\n').flatMap(l => l.split('|').slice(1)).flatMap(l => { const p = l.split(',').map(x => { const [a, b] = x.split(' '); return { lat: 29.9 + a / 1e4, lng: -90 - b / 1e4 }; }); return p.slice(1).map((q, i) => [p[i], q]); });
+const NEXT = CORNERS.map(() => []);
+for (const l of LINKS.split(';')) { const [a, ...on] = l.split(' ').map(Number); for (const b of on) { const d = metres(CORNERS[a], CORNERS[a + b]); NEXT[a].push([a + b, d]); NEXT[a + b].push([a, d]); } }
+const turn = (a, b, c) => Math.sign((b.lng - a.lng) * (c.lat - a.lat) - (b.lat - a.lat) * (c.lng - a.lng));
+const walled = (a, b) => WALLS.some(([c, d]) => Math.max(a.lat, b.lat) >= Math.min(c.lat, d.lat) && Math.max(c.lat, d.lat) >= Math.min(a.lat, b.lat) && Math.max(a.lng, b.lng) >= Math.min(c.lng, d.lng) && Math.max(c.lng, d.lng) >= Math.min(a.lng, b.lng) && turn(a, b, c) * turn(a, b, d) <= 0 && turn(c, d, a) * turn(c, d, b) <= 0);
+const BLOCK = 230;                                            // metres to the first corner, at most: about a long block
+const nearby = p => CORNERS.map((c, i) => [i, metres(p, c)]).filter(([i, d]) => d < BLOCK && NEXT[i].length).sort((a, b) => a[1] - b[1]).slice(0, 8).filter(([i]) => !walled(p, CORNERS[i]));
+/* The shortest safe walk: { dist, path }, the corners in order, or null when there is none. */
+function route(a, b) {
+  if (metres(a, b) < 120 && !walled(a, b)) return { dist: metres(a, b), path: [] };
+  const last = new Map(nearby(b)), best = new Map(), from = new Map(), open = nearby(a).map(([i, d]) => (best.set(i, d), i));
+  let end = null, dist = Infinity;
+  while (open.length) {
+    let k = 0; for (let i = 1; i < open.length; i++) if (best.get(open[i]) < best.get(open[k])) k = i;
+    const i = open.splice(k, 1)[0], d = best.get(i); if (d >= dist) break;
+    if (last.has(i) && d + last.get(i) < dist) { dist = d + last.get(i); end = i; }
+    for (const [j, l] of NEXT[i]) if (!(best.get(j) <= d + l)) { if (!best.has(j) || !open.includes(j)) open.push(j); best.set(j, d + l); from.set(j, i); }
+  }
+  if (end === null) return null;
+  const path = []; for (let i = end; i !== undefined; i = from.get(i)) path.unshift(CORNERS[i]);
+  return { dist, path };
+}
+/* One rider's walk. W holds the numbers. goal: where it leads, and it may move. W.total: how far
+   in all, or none. W.pace: with it there is a clock for each spot, which runs only while the goal
+   is a chariot that moves. step() is called as often as the page likes, and answers the spot, its
+   way there as a line, and how long is left. null: there is no safe way. */
+function walking(W, kept) {
+  const s = { left: W.total || Infinity, spot: null, ms: 0, ...kept }; if (s.left === null) s.left = Infinity;
+  let at = 0, seen = [], way = null;
+  const plan = (me, goal) => {
+    const r = route(me, goal); s.spot = way = null; if (!r || r.dist > s.left) return;
+    const on = r.path.filter((c, i) => i || metres(me, c) > W.near * 1.5), k = on.length > 2 && r.dist > 200 ? on[1] : null;    // two corners along, or the end
+    s.spot = k ? { lat: k.lat, lng: k.lng, name: k.name } : { lat: goal.lat, lng: goal.lng, end: true };
+    way = [...(k ? on.slice(0, 1) : on), s.spot]; s.left -= way.reduce((d, p, i) => d + metres(i ? way[i - 1] : me, p), 0);
+    s.ms = W.pace ? (W.grace + metres(me, s.spot) * 1.4 / W.pace) * 1000 : 0;
+  };
+  return {
+    get state() { return { left: s.left === Infinity ? null : Math.round(s.left), spot: s.spot, ms: Math.round(s.ms) }; },
+    step(me, goal, now) {
+      const gone = at ? Math.min(10000, now - at) : 0; at = now; let there = false;
+      if (W.pace) { seen.push([now, goal]); while (seen.length > 1 && now - seen[1][0] > 120000) seen.shift(); }
+      if (s.spot && s.spot.end) { const d = metres(s.spot, goal); s.spot.lat = goal.lat; s.spot.lng = goal.lng; if (way) way[way.length - 1] = s.spot; if (d && metres(me, goal) > 300) s.spot = null; }
+      if (metres(me, goal) <= W.near && !walled(me, goal)) there = true;
+      else if (!s.spot || (!s.spot.end && metres(me, s.spot) <= W.near)) plan(me, goal);
+      else if (!way) { const keep = { ...s }; plan(me, goal); if (s.spot && !(s.spot.name === keep.spot.name)) way = [keep.spot]; Object.assign(s, keep); way = way || [s.spot]; }      // after a reload
+      else if (W.pace && !s.spot.end && metres(me, goal) + W.near < metres(s.spot, goal) - 60) plan(me, goal);    // the chariot went another way
+      else if (W.pace && !s.spot.end && seen.some(([, p]) => metres(p, goal) >= W.moving)) s.ms -= gone;
+      if (there) return { ...goal, there, way: [], ms: s.ms };
+      return s.spot && { ...s.spot, way, ms: s.ms, late: !!W.pace && !s.spot.end && s.ms <= 0 };
+    },
+  };
+}

@@ -30,6 +30,16 @@ const SET = {
     { to: 'Autism Society of Greater New Orleans', odds: 5, on: true, wish: 'sensory friendly art' },
   ],
   fee: { part: 1 / 12, shown: '8.33', bar: true },            // NOMAC's part of it, and how that is written. null, and there is none
+  /* Walk to pickup, to a chariot that is out. Metres and seconds. total: how far in all, about
+     fifteen minutes. near: this close counts as there. The time for a spot is grace, and its distance
+     at pace metres a second, less than half of an ordinary walk. It runs only while the chariot has
+     moved by `moving` in the last two minutes, and not on the last stretch, to the chariot itself.
+     Out of time, and the ride is forfeited. */
+  walk: { total: 900, near: 35, pace: .5, grace: 240, moving: 15 },
+  /* Terms and conditions before Ride. Off: no such page, and a forfeited ride is refunded. On: they
+     have to be ticked first, and a forfeit keeps the money. real: shown in bold, since it counts.
+     Raise v with every change of the words. The words are the krewe's to write. */
+  terms: { on: false, v: 1, tick: 'PLACEHOLDER', list: [{ say: 'PLACEHOLDER' }, { say: 'PLACEHOLDER', real: true }] },
   least: 50,                   // Stripe charges nothing smaller, so below this a ride is free
   free: 10,                    // places, of the twenty, that rides below that price may fill
   tries: 30,                   // refused cards in ten minutes, all phones together, against people testing stolen ones
@@ -128,7 +138,7 @@ function drawPrice(waiting) {
 const drawTail = () => SET.tails[Math.floor(dice() * SET.tails.length)] || '';
 function price(q, at) {
   const cents = drawPrice(at.base && q.waiting >= 0 ? q.waiting : open(db('get', at.base + 'wait')).length), tail = drawTail(), until = Date.now() + SET.held * 1000;
-  return { price: cents, tail, until, sig: sign(at, cents, tail, until), key: at.pub, push: at.base ? undefined : pushKey() };
+  return { price: cents, tail, until, sig: sign(at, cents, tail, until), key: at.pub, push: at.base ? undefined : pushKey(), walk: SET.walk, terms: SET.terms.on ? SET.terms : null };
 }
 
 /* ---------- a request ---------- */
@@ -144,6 +154,9 @@ function ride(q, at) {
   if (!how && typeof q.pass === 'string' && PASSES.includes(sha(q.pass.trim()))) how = 'pass';
   let linked;
   if (!how && q.link && (linked = claim(at, q.id, path))) how = 'paid';
+  const told = SET.terms.on && q.agreed === SET.terms.v;
+  if (SET.terms.on && !told && !rec.terms && how !== 'pass' && how !== 'paid') return price(q, at);       // the terms come first
+  if (told && !rec.terms) db('patch', path, { terms: SET.terms.v, ticked: NOW });
   if (!how) {
     const good = q.until > Date.now() && q.sig === sign(at, q.price, q.tail, q.until), cents = good ? q.price : 0;
     if (!good && !rec.pi) return price(q, at);                // too old, so here's a new one, for the rider to see first
@@ -191,12 +204,16 @@ function claim(at, id, path) {
 /* Cancel before the pickup: the money goes back. Over is noted first, and then a driver can't
    pick that rider up any more, so it's always one or the other. */
 function cancel(q, at) {
+  /* late: the page says they didn't walk to the pickup in time. The money stays only if they
+     ticked the terms for this very ride. */
   if (!ID.test(q.id)) return { error: 'id' };
   const path = at.base + 'fares/' + q.id, rec = db('get', path);
   if (!rec) return { ok: true };
   db('patch', path, { over: true, ok: null });
   if (db('get', path + '/used')) { db('patch', path, { over: null }); return { used: true }; }
   for (const [s, w] of Object.entries(db('get', at.base + 'wait') || {})) if (w.r && w.r[q.id]) db('delete', at.base + 'wait/' + s);
+  if (q.late === true && rec.terms) { db('patch', path, { kept: NOW }); db('delete', at.base + 'due/' + q.id); return { ok: true, kept: true }; }
+  if (rec.kept) return { ok: true, kept: true };
   return { ok: true, back: give_back(at, q.id, rec) || undefined };
 }
 /* Stripe keeps its own fee for the payment: the collective bears that. Once for each payment. */
