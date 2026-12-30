@@ -71,9 +71,15 @@ With an empty `pay`, nobody is asked to pay. To test without paying: press Ride,
 
 ### Requests
 
-The database takes requests only during a ride: its rules refuse one when the chariot's last location is over 5 minutes old. With no chariot out, or when the driver stops while a rider waits, the rider's own page holds the request. The page shows the place and Cancel, and sends the request by itself within a few seconds of the next Start, as long as it's on the screen. With the phone locked or the page closed, the driver sees nothing until the rider looks at the page again.
+Every request waits in the database, driver or no driver, so the driver gets it within a few seconds of Start, also when the rider's phone is locked or the page is closed. It holds the typed words, or the spot where the phone was when Ride was pressed. While the rider has the page on the screen during a ride, the page also sends where they are now.
 
-The phone keeps the open request for 10 minutes, or 12 hours if no chariot was out when the page was last open, with no position in it. A reload, or closing the page and opening it again, carries on with it. Closing the page takes the rider off the driver's map until then.
+- It ends at Cancel or at the pickup. Stop leaves it for the next Start, because the rider may have paid.
+- After 12 hours the driver page doesn't show it. The driver page deletes it during the next ride, and until then the next new request may take its place. Rules can't delete anything by themselves, so with no new request and no ride, an old one stays in the database, where only the driver login can read it. A rider who still has the page open is put in again.
+- The database has 20 places for waiting requests, `/wait/a` to `/wait/t`, because rules can't count. With all of them taken, the rider's page holds the request, tries again every minute, and sends it during a ride while the page is on the screen.
+- Only the driver login can list requests. A rider's page reads and deletes its own by a long random name that nobody else knows. Nobody can change a request or take its place until it ends or is 12 hours old.
+- Nobody logs in to ask for a ride, so a stranger with some skill can fill all 20 places with made-up requests. Real riders then fall back to the paragraph above, and the driver has to clear the made-up ones, two presses each. The database can't check that anybody paid, either.
+
+The phone keeps the open request for 12 hours, or 10 minutes if it could only be sent during a ride. A shared location is kept with it only until the database has it. A reload, or closing the page and opening it again, carries on with it. A Cancel with no signal is finished the next time the page has one.
 
 A pickup leaves a mark in the database, with no place in it, so a phone that was in a pocket still learns about it after the ride. The rider's page clears it, or the driver's page after a day.
 
@@ -91,9 +97,9 @@ If the rider edits the box, the driver gets the words, up to 40 characters, with
 
 ## Check that it works
 
-- Open the ride page with no ride running. Press Ride, pay, or go to `/?paid` instead. The button says Cancel. Keep the page open.
+- Open the ride page with no ride running. Press Ride, pay, or go to `/?paid` instead. The button says Cancel. Lock the phone.
 - Log in on the driver page on another phone, allow location, press Start. The page asks for the location right after the login.
-- The chariot appears on the rider's phone within a few seconds, and the rider's dot on the driver phone. Press the dot to see the corner, then press it again to mark them picked up.
+- The chariot appears on the rider's phone within a few seconds, and the rider's dot on the driver phone, that one with the rider's phone still locked. Press the dot to see the corner, then press it again to mark them picked up.
 - Do it again with a typed location. The words show up on the driver phone. Press them twice, a second apart.
 - Press Stop. The chariot goes off the rider's map.
 - Try an iPhone and an Android phone, outdoors, each as driver and rider. Leave the driver phone untouched for 30 minutes and see that it stays awake.
@@ -101,7 +107,7 @@ If the rider edits the box, the driver gets the words, up to 40 characters, with
 ## Good to know
 
 - The chariot shows only during a ride. A location older than 5 minutes is withheld.
-- Only a listed driver can see riders, and only while they hail. A phone in a pocket sends nothing, so after a minute its dot is faded, and after 10 minutes it's gone.
+- Only a listed driver can see riders, and only while their request is open. A phone in a pocket sends nothing, so after a minute its dot is faded, and after 10 minutes it's back at the spot where Ride was pressed.
 - Locations worse than 200 metres are ignored, because they put people in the wrong place. The driver page then shows the crossed pin, and the ride page shades the area and waits for words. On a phone, that's usually precise location switched off.
 - Nothing hides the place where the chariot is stored. Press Start away from it, and Stop before getting back.
 - The `pass` setting in `database.rules.json` isn't used any more.
