@@ -13,7 +13,7 @@ window.GRYFT = {
      empty, everybody gets the pretend ride and nobody can be charged. The pretend ride's price is in
      lib/surge.js, and a real one comes from the server. Put the address in and take it out with
      tools/live.mjs, which also opens and shuts the two pages for it, and for Stripe. */
-  server: '',
+  server: 'https://script.google.com/macros/s/AKfycbx4D5voJQ5DNa5-rBA2tqto3-0y-WDgALvHm2L-DjvjaVOxZ4ea3_4HG2xfrBAhXDRh/exec',
 
   /* Real rides, for phones that opened the krewe link: after Ride the driver sees where they are, and
      can pick them up. false: nothing leaves the phone. tools/live.mjs rides on. */
