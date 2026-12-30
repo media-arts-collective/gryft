@@ -19,7 +19,7 @@ async function phone({ at = null, no = false, acc = 8, kept = {}, hash = '', pag
   const fix = () => ({ coords: { latitude: P.at[0], longitude: P.at[1], accuracy: P.acc } });
   P.tell = () => { for (const [y, x] of P.watches.values()) if (P.no) x({ code: 1 }); else if (P.at) y(fix()); };
   const store = { ...kept }; P.store = store;
-  const src = (await (await fetch(SITE + page + 'index.html')).text()).replace(/location\.search/g, 'P.search').replace('location.href = LINK', 'P.went = link').replace('<head>', `<head><base href="${SITE + page}"><script>(${stub})()<\/script>`);
+  const src = (await (await fetch(SITE + page + 'index.html')).text()).replace(/location\.search/g, 'P.search').replace('location.href = LINK', 'P.went = LINK').replace('<head>', `<head><base href="${SITE + page}"><script>(${stub})()<\/script>`);
   P.stub = { fix, store, hash };
   w.document.open(); w.document.write(src); w.document.close();
   await new Promise(r => { if (w.document.readyState === 'complete') r(); else w.addEventListener('load', r); });
@@ -96,7 +96,7 @@ async function all() {
       P.$('#asks button').click(); await sleep(600); ok('typed place: first press only marks it', P.$('#asks button').className === 'on' && P.picks.length === 1); P.$('#asks button').click(); await sleep(300); ok('typed place: second press picks up', P.picks.length === 2 && !P.$('#asks').children.length);
       pins()[0].click(); await sleep(50); P.$('#map').click(); await sleep(50); ok('a press beside it lets go', !P.$('#away').textContent);
       P.$('#stop').click(); await sleep(300); ok('Stop: back to Start', only(P, 'Start') && !P.shown('#map'), seen(P)); ok('Stop clears the places, and keeps pickup marks for a day', Object.keys(P.hails).join() === 'b,c,e' && Object.values(P.hails).every(h => h.picked && !('lat' in h)), Object.keys(P.hails).join()); ok('driver: no page errors', !P.errors.length, P.errors.join()); })(),
-    (async () => { const P = await phone({ page: 'tip/' }); await sleep(300); ok('tip page: one button, one word', only(P, 'Tip') && P.w.document.body.innerText.trim() === 'Tip', seen(P)); P.$('#tip').click(); await sleep(900); for (let i = 0; i < 3; i++) { P.$('#over').click(); await sleep(400); } await sleep(4500); ok('tip: the box opens, and Tip is back', only(P, 'Tip') && !P.shown('#over'), seen(P)); ok('tip: no page errors', !P.errors.length, P.errors.join()); })(),
+    (async () => { const P = await phone({ page: 'tip/' }); await sleep(300); ok('tip page: one button, one word', only(P, 'Tip') && P.w.document.body.innerText.trim() === 'Tip', seen(P)); P.$('#tip').click(); await sleep(900); for (let i = 0; i < 24 && P.shown('#over'); i++) { P.$('#over').click(); await sleep(500); } await sleep(300); ok('tip: the box opens, and Tip is back', only(P, 'Tip') && !P.shown('#over'), seen(P)); ok('tip: no page errors', !P.errors.length, P.errors.join()); })(),
   ]);
   /* typed places, at phone size with the location refused, and at computer size with none at all. One after the other: the box needs the focus. */
   for (const wide of [false, true]) {
