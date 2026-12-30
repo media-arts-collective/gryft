@@ -21,7 +21,7 @@ else {
   let t = live(await (await fetch(base + 'index.html', { cache: 'no-store' })).text(), true);
   if (!t.includes(OPEN)) throw new Error('the page does not open up');
   t = t.replace(/(<script src="[./]*config\.js[^>]*><\/script>)/, `$1<script>Object.assign(window.GRYFT,{server:${JSON.stringify(at)},trial:{trial:true}})<\/script>`)
-    .replaceAll("location.href = 'tip/'", `location.href = '${me}?tip'`).replaceAll("location.href = '../'", `location.href = '${me + location.hash}'`)
+    .replaceAll("location.href = 'tip/'", `location.href = '${me}?tip'`).replaceAll("location.href = '../' + (location.hash === '#fast' ? '#fast' : '')", "location.href = '../'").replaceAll("location.href = '../'", `location.href = '${me + location.hash}'`)
     .replace('<head>', `<head><base href="${base}">`);
   document.open(); document.write(t); document.close();
 }
