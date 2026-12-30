@@ -17,5 +17,17 @@ window.GRYFT = {
   pass: {
     price: '$100',
     link: 'https://buy.stripe.com/6oUaEZ0wl2Z6gvDbwK9IQ03'
+  },
+
+  /* Gryft Plus, by the month. The switch on the driver page decides which of the
+     two Ride asks for. While link is empty, the switch can't go to Plus and
+     everyone gets Lux.
+     link: the same kind of page as above, with the same way back.
+     manage: the payment company's page to cancel or to change a card. */
+  plus: {
+    price: '$10',
+    each: '/month',
+    link: '',
+    manage: 'https://billing.stripe.com/p/login/dRm00l4MB9nu7Z7dES9IQ00'
   }
 };

@@ -54,7 +54,7 @@ export function database(rulesFile, port = 0) {
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 export const site = (docs, dbUrl) => new Promise(ok => { const s = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(docs, p); if (!f.startsWith(docs) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
-  let b = fs.readFileSync(f); if (p === '/config.js') b += `;Object.assign(window.GRYFT,{database:'${dbUrl}',webKey:'test',authTest:'${dbUrl}'})`;
+  let b = fs.readFileSync(f); if (p === '/config.js') b += `;Object.assign(window.GRYFT,{database:'${dbUrl}',webKey:'test',authTest:'${dbUrl}',pass:{price:'$100',link:'',test:true}})`;
   r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); r.end(b); }).listen(0, '127.0.0.1', () => ok({ s, url: 'http://127.0.0.1:' + s.address().port + '/' })); });
 
 /* ---- a phone: storage that outlives the page, a signal, a location, a screen that locks ----
