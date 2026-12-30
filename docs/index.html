@@ -290,7 +290,7 @@ function draw() {
   mePin = pin_at(mePin, s, ''); endPin = pin_at(endPin, ride ? aim && aim.end ? null : ride.goal : going, 'end'); aimPin = pin_at(aimPin, aim, 'goal');
   const way = aim ? [ride.me, ...aim.way] : []; trail ||= L.polyline(way, { interactive: false, className: 'trail' }).addTo(map); trail.setLatLngs(way);
   /* The map moves when there is something new to see, so one the rider dragged stays put. */
-  const all = ride ? (ride.over ? [ride.me] : [...way, car].filter(Boolean)) : s && going && metres(s, going) < 2 * FAR ? [s, going] : s ? (s === spot && MARIGNY.contains(spot) ? null : [s]) : typed && typed.line ? typed.line : null;
+  const all = ride ? (ride.over || !(way.length || car) ? [ride.me] : [...way, car].filter(Boolean)) : s && going && metres(s, going) < 2 * FAR ? [s, going] : s ? (s === spot && MARIGNY.contains(spot) ? null : [s]) : typed && typed.line ? typed.line : null;
   const away = ride && !ride.over && car && !map.getBounds().pad(-.12).contains(car), key = ride ? ride.over || (aim ? aim.lat + ' ' + aim.lng : 'none') : JSON.stringify(all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3)));
   if (key === framed && !away || (ride && !follow)) return; framed = key;
   map.fitBounds(all ? L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 176], paddingBottomRight: ride ? [50, 60] : [30, 40] });
