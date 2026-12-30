@@ -27,11 +27,12 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 #promo{display:flex;align-items:center;justify-content:center;gap:14px;height:98px;margin-bottom:4px}
 #old{position:relative;color:#5b4a2a;font-weight:700;font-size:30px;text-decoration:none}
 #old::after{content:"";position:absolute;left:-8px;right:-8px;top:46%;height:6px;border-radius:3px;background:#e8112d;transform:rotate(-14deg)}
-#burst{position:relative;display:grid;place-items:center;width:200px;height:158px;margin:-40px -14px -14px 0;transform:rotate(-7deg)}
+#burst{position:relative;display:grid;place-items:center;width:200px;height:158px;margin:-46px -14px -6px 0;transform:rotate(-7deg)}
+#now:has(sup){font-size:36px}
 #burst svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:beat .7s ease-in-out infinite alternate}
 #now{position:relative;color:#ffe04a;font-weight:800;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
 @keyframes beat{from{transform:scale(.94) rotate(-3deg)}to{transform:scale(1.04) rotate(4deg)}}
-#saved{display:flex;align-items:center;justify-content:center;gap:12px;height:38px;margin-bottom:12px;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+#saved{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;height:38px;margin-bottom:12px;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
 #saved svg{height:34px}
 .go{position:relative;margin:0;border:4px solid #fff;background:linear-gradient(#25c93f,#0a8f22);box-shadow:0 6px 0 #06601a,0 10px 22px #0006;min-height:74px;font-size:34px;text-shadow:0 2px 0 #06601a;overflow:hidden}
 .go::after{content:"";position:absolute;top:-40%;bottom:-40%;width:50px;left:-90px;background:#ffffff8c;transform:rotate(20deg);animation:shine 1.8s ease-in infinite}@keyframes shine{60%,100%{left:120%}}
