@@ -39,13 +39,14 @@
 
 <script src="../lib/leaflet.js"></script>
 <script src="../config.js"></script>
-<script src="../lib/gryft.js?4"></script>
+<script src="../lib/gryft.js?5"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/places.js?1"></script>
 <script>
 {
 const SEND = 3000;           // ms between location updates
 const LOOK = 3000;           // ms between looks at the hails
+const WAIT = 43200000;       // a waiting request is shown for this long, then cleared away
 const QUIET = 600000;        // a hail with no update for this long is dropped. A phone in a pocket sends nothing
 const FADE = 60000;          // and after this long it's drawn faded
 const AGAIN = 1800000;       // a page opened again carries on with a ride this recent, not with yesterday's
@@ -137,11 +138,12 @@ async function start() {
 function quiet() {
   if (watch !== null) navigator.geolocation.clearWatch(watch);
   clearInterval(nudge); clearTimeout(sender); clearTimeout(looker);
-  watch = null; here = null; hereAt = sentAt = 0; hails = {}; chosen = null;
+  watch = null; here = null; hereAt = sentAt = 0; hails = {}; places = {}; chosen = null;
   if (lock) lock.release().catch(() => {}); lock = null;
 }
 let ending = false, going = null;
-/* Takes the location and the open requests away. Pickup marks stay a day, with no
+/* Takes the chariot's location away, and what riders' pages sent during the ride. Waiting
+   requests stay for the next Start: those riders may have paid. Pickup marks stay a day, with no
    place in them, for riders whose phone was in a pocket. */
 async function clear() {
   await mine('DELETE', 'ride');
@@ -177,15 +179,23 @@ async function sending() {
 }
 
 /* ---------- 3. hails ---------- */
-let hails = {}, chosen = null, looker = 0;
+/* Requests come from two lists. /wait has every one, also from a locked phone or a closed
+   page. /hails has news from the pages that are open now, under the same names, so it wins. */
+let hails = {}, places = {}, chosen = null, looker = 0;       // places: where each one waits, to take it away at pickup
 async function look() {
   clearTimeout(looker);
   if (!riding) return;
   try {
-    const r = await mine('GET', 'hails');
+    const [r, w] = await Promise.all([mine('GET', 'hails'), mine('GET', 'wait')]);
     if (!riding) return;
-    const all = r.value || {}, newest = clock = Math.max(sentClock, ...Object.values(all).map(h => h.at || 0));
-    hails = {};
+    const all = r.value || {}, waits = Object.entries(w.value || {}).filter(([, q]) => q && q.r), newest = clock = Math.max(sentClock, ...Object.values(all).map(h => h.at || 0), ...waits.map(([, q]) => q.at || 0));
+    const today = Math.max(newest, sentClock ? 0 : Date.now());   // this phone's clock only until the database has told its own
+    hails = {}; places = {};
+    for (const [s, q] of waits) for (const [id, h] of Object.entries(q.r)) {
+      const path = 'wait/' + s + '/r/' + id;
+      if (today - q.at > WAIT || (all[id] && all[id].picked)) { if (sentClock || (all[id] && all[id].picked)) mine('DELETE', path).catch(() => {}); continue; }
+      (places[id] = places[id] || []).push(path); if (!hails[id] || hails[id].at < q.at) hails[id] = { ...h, at: q.at };
+    }
     for (const [id, h] of Object.entries(all)) {
       if (h.picked) continue;
       if (newest - h.at > QUIET) mine('DELETE', 'hails/' + id).catch(() => {});
@@ -207,7 +217,7 @@ async function tap(id) {
   if (id !== chosen) { chosen = id; tapped = now; draw(); return; }
   if (now - tapped < 500) return;                              // one press that the phone counted twice
   tapped = now;
-  try { if (!(await mine('PUT', 'hails/' + id, { body: { picked: true, at: NOW } })).denied) { delete hails[id]; if (chosen === id) chosen = null; } } catch { /* press again */ }
+  try { if (!(await mine('PUT', 'hails/' + id, { body: { picked: true, at: NOW } })).denied) { for (const p of places[id] || []) mine('DELETE', p).catch(() => {}); delete hails[id]; if (chosen === id) chosen = null; } } catch { /* press again */ }
   draw();
 }
 
