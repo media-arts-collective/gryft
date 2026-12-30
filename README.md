@@ -11,6 +11,7 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 | Page | Address |
 |---|---|
 | The prototype | `gryft.kreweofvaporwave.com` |
+| The free walk, for anyone. No price, no words, and no way to the other pages. The address stays put: it's in the code projected on the wall | `gryft.kreweofvaporwave.com/free` |
 | Lux, for marked phones. Every other phone is sent to the prototype | `gryft.kreweofvaporwave.com/lux/` |
 | Driver, with a login | `gryft.kreweofvaporwave.com/driver/` |
 | The loot box, no real money | `gryft.kreweofvaporwave.com/tip/` |
@@ -20,7 +21,9 @@ To show it without walking: type both places, and open the address with `#fast` 
 - The numbers are in `docs/config.js`: the prices, the two fees, how long standing still takes.
 - The terms are in `docs/lib/terms.js`, made by `tools/terms.mjs`.
 - `docs/lib/walks.js` has the streets between the corners, and the interstate, rail tracks and water that no walk crosses, except over the tracks at Press Street on the sidewalks of St Claude and Chartres. `docs/lib/walk.js` finds the way. Walks go from the French Quarter to the Industrial Canal and back to about North Broad, two miles at most.
-- Tests: `test/scam.html` in a browser for the whole prototype, and `node test/walk-local.mjs` for thousands of walks.
+- Tests: `test/scam.html` in a browser for the whole prototype and the free walk, `test/charge.html` for charging with a pretend Stripe, `node test/server-local.mjs` for the server, and `node test/walk-local.mjs` for thousands of walks.
+
+**Real charging is built and switched off.** `server` in `docs/config.js` is empty, so every page is the prototype. `server/Code.gs`, `docs/refund/` and `tools/live.mjs` belong to it.
 
 Everything below is about the real thing, Lux and the driver, as it stood when it was the first page. Its page tests in `test/` go with that version, commit 306f95b.
 
