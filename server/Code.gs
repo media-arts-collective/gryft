@@ -29,7 +29,7 @@ const SET = {
   day: 86400,                  // seconds that the one long window lasts, see day()
   /* The terms that count, by the name tools/terms.mjs gives them, which has a fingerprint of
      every word in it. No tick for exactly these, and no ride. */
-  terms: 'gryft 48f5b03b1264bfd0',
+  terms: 'gryft d8e5c21cb05946a0',
   /* The loot box: drawn from least to most. lean: 1 is even odds, and higher leans to the most.
      A rider may type another amount instead, from least to top. */
   loot: { least: 500, most: 2000, lean: 4, top: 10000 },

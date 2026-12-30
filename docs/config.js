@@ -17,8 +17,8 @@ window.GRYFT = {
      tools/live.mjs, which also opens and shuts the two pages for it, and for Stripe. */
   server: '',
 
-  /* Real rides, for phones that opened the krewe link: they see the real chariot whenever the driver
-     shares it, and after Ride the driver sees where they are. false: neither. tools/live.mjs rides on. */
+  /* Real rides, for phones that opened the krewe link: after Ride the driver sees where they are, and
+     can pick them up. false: nothing leaves the phone. tools/live.mjs rides on. */
   rides: false,
 
   /* The two fees, in cents, once each at most: for Cancel, and for not walking. Not walking is

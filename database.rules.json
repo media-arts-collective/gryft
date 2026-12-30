@@ -14,11 +14,11 @@
     "doors": {
       ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true"
     },
-    "krewe": {
+    "chariot": {
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true && !newData.exists()",
       "$k": {
-        ".read": "root.child('doors').child($k).val() === true && (!data.exists() || data.child('at').val() > now - 300000)",
-        ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true && (!newData.exists() || root.child('doors').child($k).val() === true)",
+        ".read": "root.child('doors').child($k).val() === 'lux' && (!data.exists() || data.child('at').val() > now - 300000)",
+        ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true && (!newData.exists() || root.child('doors').child($k).val() === 'lux')",
         ".validate": "newData.hasChildren(['lat', 'lng', 'at'])",
         "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2" },
         "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8" },
@@ -31,8 +31,8 @@
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       "$k": {
         "$id": {
-          ".read": "root.child('doors').child($k).val() === true && $id.matches(/^[0-9a-f]{32}$/)",
-          ".write": "root.child('doors').child($k).val() === true && $id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || data.child('picked').val() !== true)",
+          ".read": "root.child('doors').child($k).val() === 'krewe' && $id.matches(/^[0-9a-f]{32}$/)",
+          ".write": "root.child('doors').child($k).val() === 'krewe' && $id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || data.child('picked').val() !== true)",
           ".validate": "$id.matches(/^[0-9a-f]{32}$/) && (newData.hasChildren(['lat', 'lng', 'at']) || newData.hasChildren(['picked', 'at']))",
           "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2 && !newData.parent().child('picked').exists()" },
           "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8 && !newData.parent().child('picked').exists()" },

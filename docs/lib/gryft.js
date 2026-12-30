@@ -15,11 +15,11 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
    /wait/<a-t>  { id, at, r: { <id>: { place, lat, lng } } }
                                           the same request, waiting with no page open. Twenty
                                           places. Only the driver can list these.
-   /krewe/<door>        { lat, lng, at }  the chariot, for krewe and Lux phones. The door is a name that only
+   /chariot/<door>      { lat, lng, at }  the chariot, for Lux phones. The door is a name that only
                                           somebody who opened such a link can work out, see door_of()
    /riders/<door>/<id>  { lat, lng, at }  a krewe rider, from Ride until the ride ends. With place, the
                                           words they typed. { picked: true, at } once the driver has them
-   /doors       { <door>: true }          the doors there are. Edited in the console only, read by drivers.
+   /doors       { <door>: 'lux' }         the doors there are, or 'krewe'. Edited in the console only, read by drivers.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
 const NOW = { '.sv': 'timestamp' };
