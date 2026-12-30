@@ -68,7 +68,7 @@ export class Phone {
     const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',drive:true,server:'${this.db.server ? 'https://server.test/' : ''}',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
     const src = (await (await fetch(base + 'index.html')).text())
       .replace(/location\.(search|hash)/g, 'PHONE.$1').replace(/location\.href = ([^;]+)/g, 'PHONE.went = $1').replace(/location\.(?:replace|assign)\(/g, 'PHONE.go(').replace(/location\.reload\(/g, 'PHONE.go(')
-      .replace('<head>', `<head><base href="${base}"><meta http-equiv="Content-Security-Policy" content="img-src 'self' data:"><script>parent.fitting(window)</script>`).replace(/(<script src="[^"]*config\.js"><\/script>)/, `$1<script>${set}</script>`);
+      .replace('<head>', `<head><base href="${base}"><meta http-equiv="Content-Security-Policy" content="img-src 'self' data:"><script>parent.fitting(window)</script>`).replace(/(<script src="[^"]*config\.js[^"]*"><\/script>)/, `$1<script>${set}</script>`);
     const f = this.frame = document.createElement('iframe'); document.getElementById('phones').append(f); this.w = f.contentWindow;
     window.fitting = w => w.frameElement.phone.fit(w); f.phone = this;
     this.w.document.open(); this.w.document.write(src); this.w.document.close();
