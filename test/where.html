@@ -6,7 +6,7 @@
      the database inside the page, so nothing reaches the real ones.
      #look=in, out, far, no, wait or about shows one case at phone size instead, or at
      computer size with &wide. &type=2405+port types that. So do lux and plus, the pay
-     screens, and switch, the page after the driver's login. -->
+     screens, and switch, the page after the driver's login. &fill fills the window. -->
 <style>body{margin:12px;font:16px/1.4 sans-serif}iframe{width:390px;height:700px;border:1px solid #999}pre{white-space:pre-wrap}</style>
 <pre id="log">running</pre><div id="phones"></div>
 <script>
@@ -101,5 +101,5 @@ async function all() {
   lines.push('done: ' + (bad ? bad + ' FAILED' : 'all ' + lines.length + ' passed')); document.getElementById('log').textContent = lines.join('\n');
 }
 const say = new URLSearchParams(location.hash.slice(1)), one = say.get('look');
-if (one) { document.getElementById('log').remove(); document.body.style.margin = 0; const pay = /^(lux|plus)$/.test(one); phone({ ...(one === 'switch' ? { ...DRIVER, pass: 'lux' } : { kept: pay ? { 'gryft.side': 'patron' } : RIDER, at: PLACES[one] || (pay || one === 'about' ? PLACES.in : null), acc: one === 'about' ? 600 : 8, no: one === 'no', pass: one }), wide: say.has('wide') }).then(async P => { P.f.style.border = 0; if (pay) { await sleep(500); go(P); } if (say.has('type')) { const b = P.$('#where'); b.focus(); b.value = say.get('type'); b.dispatchEvent(new P.w.Event('input')); } }); } else all();
+if (one) { document.getElementById('log').remove(); document.body.style.margin = 0; const pay = /^(lux|plus)$/.test(one); phone({ ...(one === 'switch' ? { ...DRIVER, pass: 'lux' } : { kept: pay ? { 'gryft.side': 'patron' } : RIDER, at: PLACES[one] || (pay || one === 'about' ? PLACES.in : null), acc: one === 'about' ? 600 : 8, no: one === 'no', pass: one }), wide: say.has('wide') }).then(async P => { P.f.style.border = 0; if (say.has('fill')) P.f.style = 'position:fixed;inset:0;width:100%;height:100%;border:0'; if (pay) { await sleep(500); go(P); } if (say.has('type')) { const b = P.$('#where'); b.focus(); b.value = say.get('type'); b.dispatchEvent(new P.w.Event('input')); } }); } else all();
 </script>
