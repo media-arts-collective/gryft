@@ -46,8 +46,10 @@ const BEAT = 6000;           // ms between location updates while hailing
 const STALE = 60000;         // a chariot this quiet turns the map gray
 
 /* ---------- 0. who's here ----------
-   The choice is kept on this phone only. No button changes it:
-   #reset on the end of the address clears it, and the driver's login with it. */
+   The choice is kept on this phone only. The horse counts once a driver's login has
+   worked, so somebody who presses it by mistake goes Back, or opens the address again,
+   to both pictures. No button changes a kept choice: #reset on the end of the address
+   clears it, and the driver's login with it, also in a tab that has the page open. */
 const KEY = 'gryft.side';
 /* This phone's own notes. Without storage, as in some private windows, they last until the page closes. */
 const bag = {};
@@ -63,12 +65,16 @@ const kept = () => { try { return JSON.parse(localStorage.getItem(ASK)); } catch
 const keep = () => { try { localStorage.setItem(ASK, JSON.stringify({ id: askId, place, at: Date.now() })); keeps = true; } catch { /* private window: lost on a reload */ } };
 const elsewhere = () => keeps && (kept() || {}).id !== askId;  // cancelled, or asked again, in another tab
 const forget = () => { try { localStorage.removeItem(ASK); } catch { /* same */ } };
-if (location.hash === '#reset') for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'plus', 'login', 'riding', 'home']) note('gryft.' + k, null);
-let side = got(KEY), asked = false;                           // asked: a request is open
+if (location.hash === '#reset') {
+  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'plus', 'login', 'riding', 'home']) note('gryft.' + k, null);
+  history.replaceState(null, '', location.pathname);          // or the same address typed once more would do nothing
+}
+addEventListener('hashchange', () => { if (location.hash === '#reset') location.reload(); });
+const who = () => { const s = got(KEY); return s === 'patron' || (s === 'worker' && got('gryft.login')) ? s : null; };
+let side = who(), asked = false;                           // asked: a request is open
 function choose(s) {
-  side = s; note(KEY, s);
-  if (location.hash) history.replaceState(null, '', location.pathname);
-  if (s === 'worker') location.replace('driver/'); else { draw(); tick(); }
+  if (s === 'worker') { location.href = 'driver/'; return; }   // the driver page keeps the choice, once the login works
+  side = s; note(KEY, s); draw(); tick();
 }
 $('patron').onclick = () => choose('patron');
 $('worker').onclick = () => choose('worker');
@@ -159,16 +165,16 @@ function spend(id) { if (used.has(id)) return; used.add(id); if (got('gryft.paid
 /* A place from before a reload or a payment, back in the box. */
 function put_back(p) { place = String(p || ''); $('where').value = place || (auto = HERE_WORDS); typed = place ? find(place) : null; pos = typed && !typed.line ? typed : null; }
 {
-  const back = location.search.match(/^\?paid(?:=(\w*))?$/), going = parse(GOING, null), seen = parse(SEEN, []);
+  const back = location.search.match(/^\?paid(?:=(\w*))?$/), going = parse(GOING, null), recent = !!going && Math.abs(Date.now() - going.at) < 3600000, seen = parse(SEEN, []);
   if (back && LINK) {
     const number = /^cs_/.test(back[1] || '') ? back[1] : '';
     if (number ? !seen.includes(number) : going || !seen.length) {
-      note(FARE, fares() + 1); note(SEEN, JSON.stringify([...seen, number || 'paid'].slice(-50))); resume = !!going;
+      note(FARE, fares() + 1); note(SEEN, JSON.stringify([...seen, number || 'paid'].slice(-50))); resume = recent;
     }
     note(GOING, null); side = 'patron'; note(KEY, side);
     history.replaceState(null, '', location.pathname);
   }
-  if (going && (going.place || resume) && Math.abs(Date.now() - going.at) < 3600000) put_back(going.place);
+  if (recent && (going.place || resume)) put_back(going.place);
 }
 
 /* ---------- 1. the feed: the only place the chariot's location comes from ----------
@@ -345,7 +351,7 @@ async function tick() {
   timer = setTimeout(tick, POLL + Math.random() * 500);
 }
 document.addEventListener('visibilitychange', () => { out = false; draw(); tick(); if (!document.hidden) pulse(); });
-addEventListener('pageshow', e => { if (e.persisted) { out = leaving = false; draw(); tick(); } });
+addEventListener('pageshow', e => { if (!e.persisted) return; out = leaving = false; if (!side && who() === 'worker') { location.replace('driver/'); return; } draw(); tick(); });
 addEventListener('storage', e => { if (e.key === ASK && asked && !picked && elsewhere()) cancel(false); });
 if (side === 'worker') location.replace('driver/');
 else {

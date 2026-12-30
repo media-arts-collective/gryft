@@ -2,7 +2,7 @@
 
 A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-This version passes a rehearsal in a page simulator: lost signal, dead phones, closed pages, locked screens, refused and rough locations. It hasn't been run in a real browser, on real phones or on the real street map.
+This version passes a rehearsal with stand-in phones in a real browser: lost signal, dead phones, closed pages, locked screens, refused and rough locations. It hasn't been tried on real phones.
 
 | Page | Address once it's live |
 |---|---|
@@ -16,7 +16,7 @@ This version passes a rehearsal in a page simulator: lost signal, dead phones, c
 - `docs/config.js` is the only file to fill in.
 - `docs/lib/corners.js` lists 1,265 street corners and `docs/lib/addresses.js` the house numbers on 148 streets, both from OpenStreetMap. `docs/lib/places.js` finds a typed place in them. `tools/places.html` makes the lists again.
 - `database.rules.json` decides who can read and write locations.
-- `test/` has the tests. They need Node, the Firebase command line tools and a headless Chromium. See the comment in `test/run.sh`. `test/where.html` tests every page in any browser, with a pretend phone and database: serve the repository and open it. The others were changed for one button a page and $10 a ride on December 29, 2026 and haven't been run since. The rehearsal needs only Node and the `jsdom` package: `MODS=<folder where jsdom is installed> node test/rehearse.mjs`, about 40 seconds.
+- `test/` has the tests. Two run in any browser with nothing to install: serve the repository and open `test/where.html`, every page with a pretend phone and database, or `test/rehearse.html`, a driver and riders with bad signal, dead phones and closed pages. `node test/rules-local.mjs` tests the rules against a stand-in for the database. `test/run.sh` runs the rest against Google's own emulator and needs the Firebase command line tools and a headless Chromium: it was changed for one button a page and $10 a ride on December 29, 2026 and hasn't been run since.
 
 ## Set it up
 
@@ -46,7 +46,7 @@ Put the database address and the Web API key in `docs/config.js`, as `database` 
 
 ### The first page
 
-Two pictures and no words. The person opens the ride page, the horse opens the driver page. The choice is kept on that phone only, and the next visit skips the pictures. To choose again, open the address with `#reset` on the end. That also clears the paid mark and logs the driver out.
+Two pictures and no words. The person opens the ride page, the horse opens the driver page. The person is kept on that phone at once, and the next visit skips the pictures. The horse is kept only after a driver's login works, so somebody who pressed it by mistake goes Back, or opens the address again, to both pictures. To choose again, open the address with `#reset` on the end. That also clears the paid rides and logs the driver out.
 
 The driver page still has one kind of login, for whoever carries the chariot's phone. Other workers stop at the login.
 

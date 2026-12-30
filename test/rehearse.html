@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>The rehearsal</title>
+<!-- A driver and riders with bad signal, dead phones, closed pages and locked screens, ten times
+     as fast as real life. Not part of the site. Serve the whole repository, open this file and
+     keep it on the screen: about a minute. #name runs only the scenes with that in their name.
+     It needs no packages. The database, the login and the phones are stand-ins, in fake.mjs. -->
+<style>body{margin:12px;font:16px/1.4 sans-serif}pre{white-space:pre-wrap}iframe{width:390px;height:700px;border:1px solid #999}#phones{zoom:.3}</style>
+<pre id="log">running</pre><div id="phones"></div>
+<script type="module">
+import { rehearse } from './rehearse.mjs';
+rehearse(t => { document.getElementById('log').textContent = t; }, decodeURIComponent(location.hash.slice(1)));
+</script>

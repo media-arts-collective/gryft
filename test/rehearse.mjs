@@ -1,11 +1,26 @@
 // The rehearsal: a driver and riders with bad signal, dead phones, closed pages and locked screens.
-// Usage: MODS=<folder with jsdom in node_modules> node rehearse.mjs [docs folder] [name of one scene]
-import path from 'node:path'; import {fileURLToPath} from 'node:url'; import {database, site, Phone, sleep, when, now} from './fake.mjs';
-const here = path.dirname(fileURLToPath(import.meta.url)), docs = path.resolve(process.argv[2] || path.join(here, '../docs')), only = process.argv[3];
+// Runs in a browser, from rehearse.html.
+import {database, Phone, sleep, when, now} from './fake.mjs';
 let bad = 0, count = 0; const A = [29.9640, -90.0600], B = [29.9600, -90.0640], C = [29.9615, -90.0610], FAR = [29.9800, -90.0600];
 const scenes = {};
 const scene = (n, f) => { scenes[n] = f; };
 const LIVE = 'Live', MAP = 'Cancel map', GRAY = 'Cancel gray', WAIT = 'Cancel form', FORM = 'Ride form', TIP = 'Tip map';
+
+scene('horse pressed by mistake', async ({ ok, D, R }) => {
+  await R.open(); R.tap('#worker'); ok('goes to the driver page', R.went === 'driver/', R.went); await R.open('driver/'); ok('which asks for a login', R.driver === 'login', R.driver); R.shut(); await R.open(); ok('opened again: both pictures', R.rider === 'choose' && !R.went, R.rider);
+  await R.open('driver/'); R.type('#email', 'driver@example.com'); R.type('#password', 'no'); R.$('#form').dispatchEvent(new R.w.Event('submit', { cancelable: true })); await when(() => R.shown('#wrong')); await R.open(); ok('after a refused login: both pictures', R.rider === 'choose' && !R.went); R.tap('#patron'); ok('and the person opens the map', R.rider === FORM, R.rider);
+  await D.drive(); await when(() => D.driver === LIVE); D.shutQuietly(); await D.open(); ok('a real driver goes straight to the driver page', D.went === 'driver/', D.went); });
+scene('horse kept by the page before this one', async ({ ok, R }) => { R.store.set('gryft.side', 'worker'); await R.open(); ok('no login: both pictures', R.rider === 'choose' && !R.went, R.went || R.rider); });
+scene('#reset in a tab that has the page open', async ({ ok, D, R, db }) => { await D.drive(); await R.ride(); await when(() => D.pins === 1); R.hash = '#reset'; R.w.dispatchEvent(new R.w.Event('hashchange')); ok('loads again', R.went === 'reload', R.went); R.shut(); await R.open(); ok('both pictures, nothing kept', R.rider === 'choose' && !R.store.size, [...R.store.keys()].join()); ok('the address is clean, so it works twice', R.hash === ''); ok('and the request is gone', await when(() => !D.pins && !db.hails().length)); });
+const paying = (name, search) => scene('paid ride, ' + name, async ({ ok, D, R, db }) => {
+  R.pay = true; await D.drive(); await when(() => D.driver === LIVE);
+  for (const [where, lat] of [["Mimi's", null], ['2405 port st', 29.9824]]) {
+    await R.ride(where); const kept = R.$('#where').value; ok(where + ': Ride opens the $10 page', /^https:\/\/buy\.stripe\.com\/\w+$/.test(R.went), R.went); ok('with no request yet', !db.hails().length); R.shut(); await sleep(60);
+    await R.open(); ok('gone back unpaid: the place is there', R.rider === FORM && R.$('#where').value === kept, R.$('#where').value); await when(() => !R.$('#go').disabled); R.tap('#go'); R.shut(); await sleep(60);
+    R.search = search(lat); await R.open(); ok('paid: the place is there', R.$('#where').value === kept, R.$('#where').value); ok('and the driver gets it by itself', await when(() => D.pins === 1, 15) && db.hails()[0].place === kept && (lat ? Math.abs(db.hails()[0].lat - lat) < .001 : !db.hails()[0].lat), JSON.stringify(db.hails()[0]));
+    await D.pickup(D.$('.pin.hail') ? '.pin.hail' : '#asks button'); ok('picked up: Tip', await when(() => R.rider === TIP, 15), R.rider); ok('and the payment is used up', !R.store.get('gryft.fare'), R.store.get('gryft.fare')); R.shut(); await R.open(); }
+  await R.ride('Royal & Frenchmen'); ok('the next ride is charged', !!R.went, R.went); });
+paying('?paid', () => '?paid'); paying('with a number', lat => '?paid=cs_test_' + (lat ? 'b' : 'a'));
 
 scene('usual ride', async ({ ok, D, R, db }) => { await D.drive(); ok('driver live', await when(() => D.driver === LIVE)); await R.ride(); ok('rider sees the chariot', await when(() => R.rider === MAP)); ok('driver sees the rider', await when(() => D.pins === 1)); await D.pickup(); ok('rider gets Tip', await when(() => R.rider === TIP, 15)); D.tap('#stop'); ok('all cleared', await when(() => !db.get('ride') && !db.hails().length)); });
 
@@ -60,14 +75,19 @@ scene('rider: phone in a pocket 3 minutes', async ({ ok, D, R }) => { await D.dr
 scene('rider: picked up with the phone in a pocket', async ({ ok, D, R }) => { await D.drive(); await R.ride(); await when(() => D.pins === 1); R.lock(); await sleep(10); await D.pickup(); await sleep(120); R.unlock(); ok('gets Tip, not a second request', await when(() => R.rider === TIP, 12), R.rider + ', ' + D.pins + ' requests'); });
 scene('rider: phone dies', async ({ ok, D, R }) => { await D.drive(); await R.ride(); await when(() => D.pins === 1); R.shutQuietly(); ok('the request clears by itself', await when(() => D.pins === 0, 660)); });
 
-const run = async ([n, f]) => {
-  const db = await database(path.join(docs, '../database.rules.json')), s = await site(docs, db.url); db.user('driver@example.com', 'pw', true); const all = [], lines = [];
-  const phone = (geo, o) => { const p = new Phone(s.url, geo, o); all.push(p); return p; }; const D = phone(A), R = phone(B);
-  const walk = setInterval(() => all.forEach(p => p.dom && !p.locked && p.page.tick()), 200);
+const site = new URL('../docs/', import.meta.url).href;
+const run = async ([n, f], rules) => {
+  const db = database(rules); db.user('driver@example.com', 'pw', true); const all = [], lines = [];
+  const phone = (geo, o) => { const p = new Phone(site, db, geo, o); all.push(p); return p; }; const D = phone(A), R = phone(B);
+  const walk = setInterval(() => all.forEach(p => p.frame && !p.locked && p.page.tick()), 200);
   const ok = (t, c, x = '') => { count++; if (!c) bad++; lines.push(`  ${c ? 'ok  ' : 'FAIL'} ${t}${typeof c === 'number' && c > 1 ? ` (${c} s)` : ''}${!c && x !== '' ? '  [' + x + ']' : ''}`); };
   try { await f({ ok, D, R, db, phone }); } catch (e) { ok('ran to the end', false, e.message); }
-  clearInterval(walk); const er = all.flatMap(p => p.errors); if (er.length) ok('no page errors', false, er[0]); all.forEach(p => p.shutQuietly()); db.server.close(); s.s.close(); return n + '\n' + lines.join('\n');
+  clearInterval(walk); const er = all.flatMap(p => p.errors); if (er.length) ok('no page errors', false, er[0]); all.forEach(p => p.shutQuietly()); return n + '\n' + lines.join('\n');
 };
-const list = Object.entries(scenes).filter(([n]) => !only || n.includes(only)), out = Array(list.length); let i = 0;
-await Promise.all(Array.from({ length: 6 }, async () => { while (i < list.length) { const k = i++; out[k] = await run(list[k]); } }));
-console.log(out.join('\n')); console.log(bad ? `${bad} of ${count} FAILED` : `all ${count} passed`); process.exit(bad ? 1 : 0);
+/* tell(text) is called as each scene ends. only: part of a scene's name. */
+export async function rehearse(tell, only = '') {
+  const rules = await (await fetch(new URL('../database.rules.json', import.meta.url))).text();
+  const list = Object.entries(scenes).filter(([n]) => n.includes(only)), out = Array(list.length); let i = 0, ended = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => { while (i < list.length) { const k = i++; out[k] = await run(list[k], rules); tell(`${++ended} of ${list.length} scenes, ${bad} failed`); } }));
+  tell((bad ? `done: ${bad} of ${count} FAILED` : `done: all ${count} passed`) + '\n' + out.join('\n'));
+}
