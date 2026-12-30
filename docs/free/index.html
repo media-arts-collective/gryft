@@ -22,6 +22,7 @@
 #boxes input{display:block;width:100%;height:68px;margin:0 0 10px;padding:0 20px 0 62px;border:4px solid #ffd21f;border-radius:24px;background:#fff no-repeat 18px 50%/30px;font-weight:700;font-size:24px;text-overflow:ellipsis;box-shadow:0 4px 18px #2a0a4840}
 #where{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='14' fill='%2312b5b8' fill-opacity='.3'/%3E%3Ccircle cx='15' cy='15' r='7.5' fill='%2312b5b8'/%3E%3C/svg%3E")!important}
 #dest{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M7 2V29' stroke='%232a0a48' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M8 3H27L21 10L27 17H8Z' fill='%23ff3d9a'/%3E%3C/svg%3E")!important}
+#where.seeking{animation:seek .8s ease-in-out infinite alternate}@keyframes seek{to{background-size:22px}}#where.off{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='7.500' fill='%23fff' stroke='%23a29bb0' stroke-width='3'/%3E%3Cpath d='M5 5L25 25' stroke='%23a29bb0' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")!important}
 #boxes input.no{box-shadow:0 0 0 4px #e8264f,0 4px 18px #2a0a4840;animation:no .3s}
 /* The first page: the map, Ride, and the terms running on below it, the top of them in sight. */
 html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.asking main{height:auto;min-height:100dvh;background:#fff}html.asking #map{flex:none;height:calc(100vh - 384px);height:calc(100dvh - 384px);min-height:226px}html:not(.asking) :is(#terms,#boxes){display:none}
@@ -100,7 +101,8 @@ window.GRYFT = { price: { was: 1000, now: [1, 2] }, fees: { cancel: 500, still: 
 <script src="../lib/walk.js?3"></script>
 <script src="../lib/addresses.js"></script>
 <script src="../lib/city.js?1"></script>
-<script src="../lib/places.js?1"></script>
+<script src="../lib/places.js?2"></script>
+<script src="../lib/here.js"></script>
 <script src="../lib/terms.js?2"></script>
 <script>
 'use strict';
@@ -121,23 +123,13 @@ function price_in(el, cents, tail) { const t = dollars(cents), bar = tail === 'b
 let offer = null; const draw_offer = () => { offer = { cents: any(G.price.now), tail: any(['9/100', 'bar']) }; say('old', dollars(G.price.was)); price_in($('now'), offer.cents, offer.tail); };
 
 /* ---------- where they are, and where they're going ---------- */
-const HERE_WORDS = '\u25cf';                        // for a rider who isn't near a listed corner
-let seek = null, denied = false, spot = null, auto = '', typed = null, going = null, late = 0;
-let map = null, chariot = null, mePin = null, aimPin = null, endPin = null, trail = null, area = null, shaded = '', framed = '', follow = true;
-let ride = null, trip = null, aim = null, clock = 0, strideAt = 0;
-function look(want) {
-  if (!want || denied) { if (seek !== null) navigator.geolocation.clearWatch(seek); seek = null; return; }
-  if (seek !== null || !navigator.geolocation) return;
-  const mine = seek = navigator.geolocation.watchPosition(p => {
-    if (seek !== mine || p.coords.accuracy > ROUGH) return;
-    spot = { lat: p.coords.latitude, lng: p.coords.longitude }; fill(); draw();
-  }, e => { if (e.code === 1 && seek === mine) { denied = true; spot = null; draw(); } }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
-}
-try { navigator.permissions.query({ name: 'geolocation' }).then(s => { s.onchange = () => { if (s.state !== 'denied') { denied = false; draw(); } }; }).catch(() => {}); } catch { /* an older phone */ }
-function fill() { const b = $('where'); if (!spot || ride || (b.value && b.value !== auto) || document.activeElement === b) return; auto = nearest(spot) || HERE_WORDS; b.value = auto; }
+let typed = null, going = null, late = 0;
+let map = null, chariot = null, mePin = null, aimPin = null, endPin = null, round = null, trail = null, area = null, shaded = '', framed = '', follow = true;
+let ride = null, trip = null, aim = null, clock = 0, strideAt = 0, asked = false;
+const me = pickup($('where'), { busy: () => !!ride, changed: () => draw() });
 /* What the page can't do anything with is shown in red, without a word. */
 function mark(e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); e.focus(); }
-const here = () => { const t = $('where').value.trim(); return !!t && (t === auto || t === HERE_WORDS); };
+const here = () => me.filled();
 function read(tidy) {
   clearTimeout(late);
   const w = $('where'), d = $('dest'), a = w.value.trim() && !here() ? find(w.value.trim()) : null, b = d.value.trim() ? find(d.value.trim()) : null;
@@ -147,16 +139,17 @@ function read(tidy) {
 }
 for (const e of [$('where'), $('dest')]) {
   e.onfocus = () => e.select(); e.oninput = () => { e.classList.remove('no'); clearTimeout(late); late = setTimeout(read, 200, false); };
-  e.onkeydown = k => { if (k.key !== 'Enter') return; k.preventDefault(); read(true); e.blur(); }; e.onblur = () => { fill(); read(false); };
+  e.onkeydown = k => { if (k.key !== 'Enter') return; k.preventDefault(); read(true); e.blur(); }; e.addEventListener('blur', () => { me.fill(); read(false); });
 }
-const start = () => here() ? spot : typed && !typed.line ? typed : null;
-$('to').onsubmit = e => {
+const start = () => here() ? me.place.sharp ? me.spot : me.place : typed && !typed.line ? typed : null;
+$('to').onsubmit = async e => {
   e.preventDefault(); if (ride) return; read(true);
+  if (asked) return; if (!$('where').value.trim()) { asked = true; await me.ask(); asked = false; if (ride) return; read(false); }      // on this press, for a phone that wants one
   const s = start();
-  if (!s) { mark($('where')); return; }
+  if (!s || !nearby(s).length) { mark($('where')); return; }                                               // nowhere, or no streets here that it knows to be safe to walk
   if (!going || metres(s, going) > FAR || !route(s, going)) { mark($('dest')); return; }                   // no such place, too far, or no safe way on foot
   $('where').blur(); $('dest').blur();
-  ride = { id: newId(), since: Date.now(), goal: { name: going.name, lat: going.lat, lng: going.lng }, typed: s !== spot, me: { lat: s.lat, lng: s.lng }, price: offer.cents, tail: offer.tail, fees: [], still: 0, over: '' };
+  ride = { id: newId(), since: Date.now(), goal: { name: going.name, lat: going.lat, lng: going.lng }, typed: FAST > 1 || !here() || !me.place.sharp, me: { lat: s.lat, lng: s.lng }, price: offer.cents, tail: offer.tail, fees: [], still: 0, over: '' };
   coins(24); go_on();
 };
 /* ---------- the terms ---------- */
@@ -172,7 +165,7 @@ function el(tag, text, bold = []) {
 /* ---------- the ride ---------- */
 /* At the end the bill stays up for a moment. Then the loot box, or, after Cancel, the first page. */
 const REST = 3500; let ending = 0;
-function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over === 'there'; ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; if (there) { location.href = 'tip/' + (FAST > 1 ? '#fast' : ''); return; } draw_offer(); fill(); draw(); }, REST); }
+function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over === 'there'; ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; if (there) { location.href = 'tip/' + (FAST > 1 ? '#fast' : ''); return; } draw_offer(); me.fill(); draw(); }, REST); }
 function finish(how) { ride.over = how; aim = null; }
 function go_on() { trip = ride.over ? null : walking({ near: 35 }, ride.walk); strideAt = Date.now(); framed = ''; follow = true; step(); }
 /* Nobody promises a time: it starts about ten minutes away, and for every minute that passes it moves a minute and a half later. */
@@ -201,6 +194,7 @@ function step() {
   const now = Date.now(), sec = Math.max(0, now - strideAt) / 1000; strideAt = now;
   if (!ride.over) {
     let on = ride.typed ? sec * STRIDE : 0;
+    const spot = me.spot;
     if (!ride.typed && spot) {
       ride.me = { ...spot };
       if (!stood || metres(stood, spot) > 25) { stood = { ...spot }; ride.still = 0; } else ride.still += Math.min(10, sec);
@@ -236,21 +230,22 @@ let asks = null;
 const MARIGNY = L.latLngBounds([29.9590, -90.0605], [29.9715, -90.0470]);
 function draw() {
   $('to').hidden = !!ride; $('ride').hidden = !ride; if (document.documentElement.classList.toggle('asking', !ride) !== asks) { asks = !ride; scrollTo(0, 0); }
-  look(!document.hidden && !(ride && (ride.typed || ride.over)));
+  me.want(!document.hidden && !(ride && (ride.typed || ride.over)));
   if (!map) { map = makeMap(); chariot = makeChariot(map, 2000); lookAround(map, to => { follow = to; if (to) { framed = ''; draw(); } }); }
   if (ride) {
     const on = !ride.over; $('driver').hidden = $('hail').hidden = !on; if (on) say('eta', eta()); $('walk').hidden = !aim; draw_bill();
     if (on && car) chariot.move(car); else chariot.forget();
   } else billed = '';
   map.invalidateSize();
-  const s = ride ? ride.me : start() || (typed ? null : spot); shade(ride ? null : typed && typed.line);
+  const spot = me.spot, s = ride ? ride.me : start() || (typed ? null : spot), wide = !ride && here() && me.round; shade(ride ? null : typed && typed.line);
   mePin = pin_at(mePin, s, ''); endPin = pin_at(endPin, ride ? aim && aim.end ? null : ride.goal : going, 'end'); aimPin = pin_at(aimPin, aim, 'goal');
+  if (wide) { round ||= L.circle(wide, { interactive: false, className: 'area', radius: 1 }).addTo(map); round.setLatLng(wide).setRadius(wide.acc); } else if (round) { round.remove(); round = null; }      // how rough it is
   const way = aim ? [ride.me, ...aim.way] : []; trail ||= L.polyline(way, { interactive: false, className: 'trail' }).addTo(map); trail.setLatLngs(way);
   /* The map moves when there is something new to see, so one the rider dragged stays put. */
-  const all = ride ? (ride.over || !(way.length || car) ? [ride.me] : [...way, car].filter(Boolean)) : s && going && metres(s, going) < 2 * FAR ? [s, going] : s ? (s === spot && MARIGNY.contains(spot) ? null : [s]) : typed && typed.line ? typed.line : null;
-  const away = ride && !ride.over && car && !map.getBounds().pad(-.12).contains(car), key = ride ? ride.over || (aim ? aim.lat + ' ' + aim.lng : 'none') : JSON.stringify(all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3)));
+  const all = ride ? (ride.over || !(way.length || car) ? [ride.me] : [...way, car].filter(Boolean)) : s && going && metres(s, going) < 2 * FAR ? [s, going] : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null;
+  const away = ride && !ride.over && car && !map.getBounds().pad(-.12).contains(car), key = ride ? ride.over || (aim ? aim.lat + ' ' + aim.lng : 'none') : JSON.stringify(wide ? wide : all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3)));
   if (key === framed && !away || (ride && !follow)) return; framed = key;
-  map.fitBounds(all ? L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 176], paddingBottomRight: ride ? [50, 60] : [30, 40] });
+  map.fitBounds(all ? all.getCenter ? all : L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 176], paddingBottomRight: ride ? [50, 60] : [30, 40] });
 }
 /* ---------- the pictures ---------- */
 { let p = ''; for (let i = 0; i < 36; i++) { const a = i / 36 * 6.2832, k = i % 2 ? .78 : 1; p += (i ? 'L' : 'M') + (100 * k * Math.cos(a)).toFixed(1) + ' ' + (80 * k * Math.sin(a)).toFixed(1); }

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gryft, from a pretend place</title>
+<!-- One page of the site, filling the window, on a phone that says it's somewhere else. For looking, and for pictures.
+     look.html?at=29.9637,-90.0580&acc=12&page=free/&hash=surge     acc: how rough, in metres. No at: location turned down. -->
+<style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block;overflow:hidden}</style><iframe></iframe>
+<script>
+const q = new URLSearchParams(location.search), page = q.get('page') || '', at = q.get('at') && q.get('at').split(',').map(Number), acc = +q.get('acc') || 12, w = document.querySelector('iframe').contentWindow, base = new URL('../docs/' + page, location.href).href;
+w.WHERE = { at, acc };
+const stub = () => { let n = 0; Object.defineProperty(navigator, 'geolocation', { value: { watchPosition(y, x) { setTimeout(() => WHERE.at ? y({ coords: { latitude: WHERE.at[0], longitude: WHERE.at[1], accuracy: WHERE.acc } }) : x({ code: 1 }), 300); return ++n; }, clearWatch() {} } }); };
+fetch(base + 'index.html').then(r => r.text()).then(h => { w.document.open(); w.document.write(h.replace(/location\.hash/g, JSON.stringify(q.get('hash') ? '#' + q.get('hash') : '')).replace(/location\.href = /g, 'window.WENT = ').replace(/location\.replace\(/g, 'console.log(').replace('<head>', `<head><base href="${base}"><script>(${stub})()<\/script>`)); w.document.close(); });
+</script>

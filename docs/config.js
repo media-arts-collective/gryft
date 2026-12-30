@@ -9,9 +9,9 @@ window.GRYFT = {
   database: 'https://gryft-afb35-default-rtdb.firebaseio.com',   // https://something.firebaseio.com or ...firebasedatabase.app
   webKey: 'AIzaSyCg9ETL7UsXwATeHdzJqUQYeMYsLIhCkzw',     // used by the driver page only
 
-  /* The first page, the prototype, charges nobody and sends nothing anywhere.
-     The price that is crossed out, and the promo price, in cents: one of these, at random. */
-  price: { was: 1000, now: [1, 2] },
+  /* The first page charges nobody and sends nothing anywhere. Its price, in cents, by how many are
+     waiting: from this many on, about this price, give or take. Who is waiting: lib/surge.js. */
+  surge: [{ from: 0, price: 1, noise: 1 }, { from: 3, price: 500, noise: 10 }, { from: 6, price: 1000, noise: 20 }],
   /* Gryft's server, an address that starts with https://script.google.com/macros/s/. While it is
      empty, everybody gets the pretend ride and nobody can be charged. Put it in and take it out with
      tools/live.mjs, which also opens and shuts the two pages for it, and for Stripe. */
@@ -20,8 +20,6 @@ window.GRYFT = {
   /* The two fees, in cents, once each at most: for Cancel, and for not walking. Not walking is
      standing still for `still` seconds, with the page open and the phone's location shared. */
   fees: { cancel: 500, still: 500 }, still: 120,
-  /* The end of the card number that looks saved already. It's made up. */
-  card: '4242',
 
   /* Gryft Lux: phones that get the real thing, in lux/. Whoever bought the season pass, and guests. Each has one
      private link, the site's address with ?pass= and a long random code. These are
