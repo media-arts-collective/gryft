@@ -7,7 +7,10 @@
      find('cafe du monde')         ->  { name, lat, lng }
      find('royal st')              ->  { name, line: [spots along it] }
      find('the blue house')        ->  null
-   nearest(spot) is the name of the corner within 150 metres of it, or nothing. */
+   nearest(spot) is the name of the corner within 150 metres of it, or nothing.
+   place_near(spot, sharp) is what the pickup box says there: { name, lat, lng, sharp }, or null
+   when it isn't in New Orleans. sharp: the position is good enough for a house number. If not,
+   it's a corner or a block, and lat and lng are that place's own. */
 'use strict';
 function nearest(p) {
   let best = null, gap = 150;
@@ -16,7 +19,7 @@ function nearest(p) {
 }
 /* The lists are read at the first word typed, so opening the page doesn't wait for them. */
 let finder = null;
-const find = text => (finder ??= read_lists())(text);
+const find = text => (finder ??= read_lists())(text), place_near = (p, sharp) => (finder ??= read_lists()).near(p, sharp);
 function read_lists() {
   /* A line of houses: a street's name and the spots of some of its house numbers. */
   const LINES = [];
@@ -178,5 +181,18 @@ function read_lists() {
     const p = s.corners.map(c => c.c), tall = Math.max(...p.map(c => c.lat)) - Math.min(...p.map(c => c.lat)) > Math.max(...p.map(c => c.lng)) - Math.min(...p.map(c => c.lng));
     return { name: s.name, line: p.map(({ lat, lng }) => ({ lat, lng })).sort((a, b) => tall ? a.lat - b.lat : a.lng - b.lng) };
   }
+  /* The other way round: the house number at a spot, between the two known ones it's nearest to. */
+  find.near = (p, sharp) => {
+    const P = flat(p); let best = null, gap = 800;
+    for (const l of LINES) for (let i = 0; i < l.at.length; i++) {
+      const b = l.at[i], a = l.at[i - 1] || b, A = flat(a), B = flat(b), x = B[0] - A[0], y = B[1] - A[1], d2 = x * x + y * y, joined = d2 < 90000 && b.n - a.n <= 400;
+      const k = joined && d2 ? Math.max(0, Math.min(1, ((P[0] - A[0]) * x + (P[1] - A[1]) * y) / d2)) : 1, d = Math.hypot(P[0] - A[0] - k * x, P[1] - A[1] - k * y);
+      if (d < gap) { const n = a.n + (b.n - a.n) * k, end = k < .5 ? a.n : b.n; gap = d; best = { street: l.street, n: end + 2 * Math.round((n - end) / 2), lat: a.lat + (b.lat - a.lat) * k, lng: a.lng + (b.lng - a.lng) * k }; }      // the same side of the street as the known one
+    }
+    let corner = null, off = 500; for (const c of CORNERS) { const m = metres(p, c); if (m < off) { off = m; corner = c; } }
+    if (sharp && best && gap < 120) return { name: best.n + ' ' + best.street, lat: p.lat, lng: p.lng, sharp };
+    if (corner && (!sharp || off < 250)) return { name: corner.name, ...(sharp ? { lat: p.lat, lng: p.lng } : { lat: corner.lat, lng: corner.lng }), sharp };
+    return best && { name: (Math.floor(best.n / 100) * 100 || best.n) + ' ' + best.street, ...(sharp ? { lat: p.lat, lng: p.lng } : { lat: best.lat, lng: best.lng }), sharp };
+  };
   return find;
 }
