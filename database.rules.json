@@ -20,7 +20,7 @@
       ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       "$slot": {
-        ".write": "$slot.matches(/^[a-t]$/) && (!root.child('server').child('at').exists() || root.child('server').child('at').val() < now - 900000) && (!data.child('r').exists() || (data.child('at').val() < now - 43200000 && !newData.child('r').child(data.child('id').val()).exists()))",
+        ".write": "$slot.matches(/^[a-t]$/) && (!data.child('r').exists() || (data.child('at').val() < now - 43200000 && !newData.child('r').child(data.child('id').val()).exists()))",
         ".validate": "$slot.matches(/^[a-t]$/) && newData.hasChildren(['id', 'at']) && (newData.child('r').exists() || data.child('r').exists())",
         "id": { ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{32}$/)" },
         "at": { ".validate": "newData.val() === now" },
@@ -38,35 +38,12 @@
         "$other": { ".validate": false }
       }
     },
-    "fares": {
-      "$id": {
-        "used": {
-          ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true && !root.child('fares').child($id).child('over').exists()",
-          ".validate": "$id.matches(/^[0-9a-f]{32}$/) && newData.val() === auth.uid"
-        },
-        "by": {
-          ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
-          ".validate": "$id.matches(/^[0-9a-f]{32}$/) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
-        }
-      }
-    },
-    "alerts": {
-      "$uid": {
-        ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true && auth.uid === $uid",
-        "$phone": {
-          ".validate": "$phone.matches(/^[0-9a-f]{16}$/) && newData.hasChildren(['to', 'at'])",
-          "to": { ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\//) && newData.val().length <= 1000" },
-          "at": { ".validate": "newData.val() === now" },
-          "$other": { ".validate": false }
-        }
-      }
-    },
     "hails": {
       ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       "$id": {
         ".read": "$id.matches(/^[0-9a-f]{32}$/)",
-        ".write": "$id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || (data.child('picked').val() !== true && root.child('ride').child('at').val() > now - 300000 && (!root.child('server').child('at').exists() || root.child('server').child('at').val() < now - 900000 || (root.child('fares').child($id).child('ok').val() === true && !root.child('fares').child($id).child('used').exists()))))",
+        ".write": "$id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || (data.child('picked').val() !== true && root.child('ride').child('at').val() > now - 300000))",
         ".validate": "$id.matches(/^[0-9a-f]{32}$/) && (newData.hasChildren(['lat', 'lng', 'at']) || (newData.hasChildren(['place', 'at']) && newData.child('lat').exists() === newData.child('lng').exists()) || newData.hasChildren(['picked', 'at']))",
         "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2 && !newData.parent().child('picked').exists()" },
         "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8 && !newData.parent().child('picked').exists()" },

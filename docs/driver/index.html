@@ -7,11 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ff3d9a">
 <link rel="icon" href="../lib/logo.svg">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-title" content="Gryft">
 <link rel="stylesheet" href="../lib/leaflet.css">
-<link rel="stylesheet" href="../lib/gryft.css?7">
+<link rel="stylesheet" href="../lib/gryft.css?8">
 </head>
 <body>
 <main id="view">
@@ -29,7 +26,6 @@
 
   <section class="card" id="idle" hidden>
     <div class="sign" id="trouble" role="alert" hidden></div>
-    <input id="name" type="text" maxlength="24" placeholder="Name" aria-label="Name" autocomplete="given-name" enterkeyhint="done">
     <button class="go" id="start" type="button">Start</button>
   </section>
 
@@ -42,13 +38,11 @@
 </main>
 
 <script src="../lib/leaflet.js"></script>
-<script src="../config.js"></script>
-<script src="../lib/gryft.js?6"></script>
-<script src="../lib/till.js?1"></script>
+<script src="../config.js?2"></script>
+<script src="../lib/gryft.js?5"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/places.js?1"></script>
 <script>
-if (window.GRYFT.drive === false) location.replace('../');      // switched off in config.js
 {
 const SEND = 3000;           // ms between location updates
 const LOOK = 3000;           // ms between looks at the hails
@@ -71,7 +65,7 @@ function sign(id, what) { const e = $(id); if (e.dataset.what === what) return; 
    Google hands back, on this phone only, so a reload mid-ride picks up again. */
 const AUTH = window.GRYFT.authTest || 'https://';             // authTest is for the local test only
 const store = { get: k => { try { return localStorage.getItem('gryft.' + k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem('gryft.' + k) : localStorage.setItem('gryft.' + k, v); } catch { /* private window */ } } };
-let refresh = store.get('login'), token = null, tokenUntil = 0, uid = null;
+let refresh = store.get('login'), token = null, tokenUntil = 0;
 
 async function google(url, body) {
   const r = await fetch(AUTH + url + '?key=' + encodeURIComponent(window.GRYFT.webKey), { method: 'POST', headers: typeof body === 'string' ? { 'content-type': 'application/json' } : {}, body, signal: within(10000) });
@@ -79,12 +73,12 @@ async function google(url, body) {
   if (!r.ok) throw new Error('login ' + r.status);
   return r.json();
 }
-function keep(id, again, secs, who) { uid = who || uid; token = id; refresh = again; tokenUntil = Date.now() + (secs - 300) * 1000; store.set('login', again); }
+function keep(id, again, secs) { token = id; refresh = again; tokenUntil = Date.now() + (secs - 300) * 1000; store.set('login', again); }
 async function pass() {
   if (token && Date.now() < tokenUntil) return token;
   const r = await google('securetoken.googleapis.com/v1/token', new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }));
   if (!r) { logout(); throw new Error('login ended'); }
-  keep(r.id_token, r.refresh_token, +r.expires_in, r.user_id);
+  keep(r.id_token, r.refresh_token, +r.expires_in);
   return token;
 }
 function logout() { token = refresh = null; tokenUntil = 0; store.set('login', null); store.set('riding', null); riding = false; quiet(); draw(); }
@@ -97,7 +91,7 @@ $('form').onsubmit = async e => {
   try {
     const r = await google('identitytoolkit.googleapis.com/v1/accounts:signInWithPassword', JSON.stringify({ email: $('email').value.trim(), password: $('password').value, returnSecureToken: true }));
     if (r) {
-      keep(r.idToken, r.refreshToken, +r.expiresIn, r.localId);
+      keep(r.idToken, r.refreshToken, +r.expiresIn);
       if ((await db('GET', 'hails', { token })).denied) logout();   // a real login, but not on the driver list
       else { word = ''; store.set('side', 'worker'); }           // from now on the first page leads here
     }
@@ -107,15 +101,6 @@ $('form').onsubmit = async e => {
   if (word) sign('wrong', word); $('wrong').hidden = !word;
   draw();
 };
-
-/* ---------- the driver's name ----------
-   One field, kept on this phone as it is typed. Loot box donations from this driver's rides
-   carry it. Empty is fine. */
-const driver_name = () => (store.get('name') || '').replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
-$('name').value = driver_name();
-$('name').oninput = () => store.set('name', $('name').value || null);
-$('name').onblur = () => { $('name').value = driver_name(); };
-$('name').onkeydown = e => { if (e.key === 'Enter') $('name').blur(); };
 
 /* ---------- 2. the ride ---------- */
 let riding = false, here = null, hereAt = 0, watch = null, nudge = 0, sender = 0, sentAt = 0, blocked = false, startedAt = 0, rough = false;
@@ -161,7 +146,6 @@ let ending = false, going = null;
    requests stay for the next Start: those riders may have paid. Pickup marks stay a day, with no
    place in them, for riders whose phone was in a pocket. */
 async function clear() {
-  await unalert();
   await mine('DELETE', 'ride');
   const all = (await mine('GET', 'hails')).value || {};
   for (const [id, h] of Object.entries(all)) if (!h.picked || Math.abs(Date.now() - h.at) > 86400000) await mine('DELETE', 'hails/' + id);
@@ -193,28 +177,6 @@ async function sending() {
   draw();
   sender = setTimeout(send, SEND);
 }
-
-/* ---------- alerts: a request reaches this phone while it is locked ----------
-   Start asks the phone for its yes, once. The server sends them, see server/Code.gs, and the
-   phone shows them through sw.js. The phone's address for alerts is in the database only from
-   Start to Stop. An iPhone allows this only once Gryft is on its home screen. */
-let bell = null;                                              // the server's public key for alerts, there before Start is pressed
-const ring = () => { if (bell || !('serviceWorker' in navigator) || !window.PushManager || !window.GRYFT.server) return; bell = ''; server('price', {}, 9000).then(a => { bell = a.push || null; if (riding) alert_me(); }, () => { bell = null; }); };
-const short = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), b => b.toString(16).padStart(2, '0')).join('');
-const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-async function alert_me() {
-  try {
-    if (!bell || Notification.permission === 'denied' || (Notification.permission === 'default' && await Notification.requestPermission() !== 'granted')) return;
-    const w = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
-    let s = await w.pushManager.getSubscription();
-    if (s && s.options.applicationServerKey && String(new Uint8Array(s.options.applicationServerKey)) !== String(bytes(bell))) { await s.unsubscribe(); s = null; }      // the server has a new key
-    s ||= await w.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(bell) });
-    const name = await short(s.endpoint); await pass(); if (!riding) return;
-    store.set('alerts', name); await mine('PUT', 'alerts/' + uid + '/' + name, { body: { to: s.endpoint, at: NOW } });
-    if (!riding) await unalert();
-  } catch { /* a phone that can't, or no signal: the page shows the requests all the same */ }
-}
-async function unalert() { const n = store.get('alerts'); if (!n) return; await pass(); await mine('DELETE', 'alerts/' + uid + '/' + n); store.set('alerts', null); }
 
 /* ---------- 3. hails ---------- */
 /* Requests come from two lists. /wait has every one, also from a locked phone or a closed
@@ -250,19 +212,12 @@ let sentClock = 0, clock = 0;
 /* The first press on a rider's dot or words shows where they are. The second marks them
    picked up. Two, because a bump on a bike shouldn't end somebody's request. */
 let tapped = 0;
-/* A pickup uses the payment up, first of all: the server goes by this. The driver's name goes
-   with it, for the loot box. */
-async function is_used(id) {
-  await pass();
-  const by = driver_name(); if (by) await mine('PUT', 'fares/' + id + '/by', { body: by });
-  return !(await mine('PUT', 'fares/' + id + '/used', { body: uid })).denied;
-}
 async function tap(id) {
   const now = Date.now();
   if (id !== chosen) { chosen = id; tapped = now; draw(); return; }
   if (now - tapped < 500) return;                              // one press that the phone counted twice
   tapped = now;
-  try { if (await is_used(id) && !(await mine('PUT', 'hails/' + id, { body: { picked: true, at: NOW } })).denied) { for (const p of places[id] || []) mine('DELETE', p).catch(() => {}); delete hails[id]; if (chosen === id) chosen = null; } } catch { /* press again */ }
+  try { if (!(await mine('PUT', 'hails/' + id, { body: { picked: true, at: NOW } })).denied) { for (const p of places[id] || []) mine('DELETE', p).catch(() => {}); delete hails[id]; if (chosen === id) chosen = null; } } catch { /* press again */ }
   draw();
 }
 
@@ -291,7 +246,7 @@ function draw() {
   for (const id of ['login', 'idle', 'riding']) $(id).hidden = id !== page;
   $('empty').hidden = riding; $('map').hidden = !riding;
   $('trouble').hidden = !blocked; sign('trouble', 'Location off');
-  if (page === 'idle') { early(); ring(); }
+  if (page === 'idle') early();
   $('start').disabled = ending;
   if (!riding) { if (chariot) chariot.forget(); for (const p of Object.values(pins)) p.remove(); pins = {}; return; }
 
@@ -320,7 +275,7 @@ function draw() {
 }
 setInterval(() => { if (riding) { awake(); draw(); } }, 5000);     // awake: some phones let go of the screen by themselves
 
-$('start').onclick = () => { follow = true; start(); alert_me(); };
+$('start').onclick = () => { follow = true; start(); };
 $('stop').onclick = stop;
 draw();
 /* The page was reloaded, or the phone died and is back. A ride from the last half

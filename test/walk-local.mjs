@@ -1,8 +1,8 @@
 // Walk to pickup, with thousands of pretend walks. Nothing to install: node test/walk-local.mjs
 import fs from 'node:fs'; import vm from 'node:vm';
-const lib = f => fs.readFileSync(new URL('../docs/lib/' + f, import.meta.url), 'utf8'), code = fs.readFileSync(new URL('../server/Code.gs', import.meta.url), 'utf8');
+const lib = f => fs.readFileSync(new URL('../docs/lib/' + f, import.meta.url), 'utf8'), W = { total: 900, near: 35, pace: .5, grace: 240, moving: 15 };      // W: the walk to a real chariot, which is for later
 const metres = 'function metres(a, b) { const k = Math.PI / 180, y = (b.lat - a.lat) * k, x = (b.lng - a.lng) * k * Math.cos((a.lat + b.lat) / 2 * k); return Math.hypot(x, y) * 6371000; }';
-const X = vm.runInNewContext(metres + lib('corners.js') + lib('walks.js') + lib('walk.js') + ';({ metres, CORNERS, WALLS, NEXT, walled, route, walking })', { console }), W = vm.runInNewContext('(' + code.match(/\n  walk: (\{.*\}),\n/)[1] + ')'), SOLO = { near: 35 };
+const X = vm.runInNewContext(metres + lib('corners.js') + lib('walks.js') + lib('walk.js') + ';({ metres, CORNERS, WALLS, NEXT, walled, route, walking })', { console }), SOLO = { near: 35 };
 let bad = 0, n = 0; const ok = (t, c, x = '') => { n++; if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + t + (c ? '' : '  [' + JSON.stringify(x) + ']')); };
 const near = (p, d) => { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * d; return { lat: p.lat + r * Math.cos(a) / 111320, lng: p.lng + r * Math.sin(a) / 96400 }; }, toward = (a, b, d) => { const k = Math.min(1, d / (X.metres(a, b) || 1)); return { lat: a.lat + (b.lat - a.lat) * k, lng: a.lng + (b.lng - a.lng) * k }; };
 const pick = () => X.CORNERS[Math.floor(Math.random() * X.CORNERS.length)], on = i => X.CORNERS[i], at = name => X.CORNERS.find(c => c.name === name || c.name === name.split(' & ').reverse().join(' & ')), real = p => X.CORNERS.some(c => c.lat === p.lat && c.lng === p.lng);
