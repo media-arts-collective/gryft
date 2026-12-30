@@ -6,7 +6,8 @@ export const HEAD = ['Name', 'Email', 'Good standing', 'Why', 'Good until'];
 /* list: { rows, zone, name }, rows as Google gives them: text, true or false, dates, '' for empty. */
 export function makeLux(code, db, list, settings = {}) {
   const store = new Map(Object.entries({ MAIL: 'yes', ...settings })), cache = new Map(), me = { mails: [], log: [], triggers: [], store, list, quota: 1500, slept: 0, asked: 0 }; let held = false;
-  const sheet = () => ({ getLastRow: () => me.list.rows.length, setName: n => { me.list.name = n; }, getRange: (r, c, h, w) => ({ setValues: v => { me.list.rows[r - 1] = v[0]; } }), setFrozenRows() {}, getDataRange: () => ({ getValues: () => me.list.rows.length ? me.list.rows : [['']] }) });
+  /* Reading is all there is: anything that would write in the list stops the test. */
+  const sheet = () => ({ getDataRange: () => ({ getValues: () => me.list.rows.length ? me.list.rows : [['']] }) });
   const world = {
     UrlFetchApp: { fetch: (url, o = {}) => { me.asked++; if (me.net === 'off') throw new Error('Address unavailable'); if (!url.startsWith('https://gryft-afb35') || o.headers.Authorization !== 'Bearer owner-token') throw new Error('nowhere else'); const a = db.answer(o.method.toUpperCase(), new URL(url).pathname, o.payload, true); return { getResponseCode: () => a.status, getContentText: () => JSON.stringify(a.value ?? null) }; } },
     ScriptApp: { getOAuthToken: () => 'owner-token', getProjectTriggers: () => me.triggers.map(n => ({ getHandlerFunction: () => n })), newTrigger: n => ({ timeBased: () => ({ everyMinutes: m => { if (![1, 5, 10, 15, 30].includes(m)) throw new Error('minutes'); return { create: () => { me.triggers.push(n); } }; } }) }) },
@@ -17,7 +18,7 @@ export function makeLux(code, db, list, settings = {}) {
     Utilities: { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 }, getUuid: uuid, sleep: ms => { me.slept = ms; }, computeDigest: (a, t) => sha256(new TextEncoder().encode(t)), formatDate: (d, zone, f) => { if (f !== 'yyyy-MM-dd') throw new Error(f); return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); } },
     MailApp: { getRemainingDailyQuota: () => me.quota, sendEmail: m => { if (me.mailBroken) throw new Error('mail'); me.quota--; me.mails.push(m); } },
     /* As in Google: a script inside a sheet has that sheet when it runs by hand or by a trigger, and not as a web app. */
-    SpreadsheetApp: { getActiveSpreadsheet: () => me.web ? null : { getSpreadsheetTimeZone: () => me.list.zone || 'America/Chicago', getSheets: () => [sheet()], getSheetByName: n => n === me.list.name ? sheet() : null } },
+    SpreadsheetApp: { getActiveSpreadsheet: () => me.web ? null : { getSpreadsheetTimeZone: () => me.list.zone || 'America/Chicago', getSheetByName: n => n === me.list.name ? sheet() : null } },
     Date: class extends Date { static now() { return Math.round(now()); } }, console: { log: (...a) => me.log.push(a.join(' ')), error: (...a) => me.log.push('ERROR ' + a.join(' ')) },
   };
   Object.assign(me, new Function(...Object.keys(world), code + '\nreturn { doPost, doGet, beat, start, read, mail_on, mail_off, shared_off, SET };')(...Object.values(world)));

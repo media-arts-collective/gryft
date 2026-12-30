@@ -18,10 +18,11 @@
 
 const SET = {
   tab: 'Good standing',        // the sheet's page with the list
-  columns: ['Name', 'Email', 'Good standing', 'Why', 'Good until'],
+  /* What its headings may be called, whatever the capitals. */
+  heads: { email: ['email', 'e-mail', 'email address'], good: ['good standing', 'good standing?', 'in good standing', 'in good standing?'], until: ['good until', 'until', 'valid until'] },
   link: 86400,                 // seconds that a mailed link works, on any number of phones
-  links: 5,                    // links per member that work at one time. With so many out, no more are mailed
-  phones: 5,                   // phones per member. One more, and the one marked first is out
+  links: 5,                    // links per email that work at one time. With so many out, no more are mailed
+  phones: 5,                   // phones per email, so a member with two on the list has ten. One more, and the one marked first is out
   door: 86400,                 // the door gets a new name after this long too, while no chariot is out
   asks: 200,                   // emails typed in ten minutes, everybody together. More, and everyone is told to try later
   spare: 200,                  // mails a day that stay free for the account's other mail
@@ -119,20 +120,22 @@ function turn(first) {
 }
 
 /* ---------- the list ----------
-   Found by its headings, so columns can be moved and added. Good standing is yes, or a ticked box.
+   Somebody else keeps it, and nothing here ever writes in it. Found by its headings, in the first ten
+   lines, so columns can be moved and added. A line with no email is skipped. Good standing is yes, or a ticked box.
    Good until is the last day, and empty means no end. Anything that can't be read is a no. Somebody
    on two lines is in if one of them is good today, unless another line says no. */
 function read() {
   const file = SpreadsheetApp.getActiveSpreadsheet(), sheet = file.getSheetByName(SET.tab); if (!sheet) throw new Error('no page named ' + SET.tab);
-  const [top, ...rows] = sheet.getDataRange().getValues(), col = t => top.map(x => String(x).trim().toLowerCase()).indexOf(t);
-  const E = col('email'), G = col('good standing'), U = col('good until'); if (E < 0 || G < 0 || U < 0) throw new Error('a heading is missing: Email, Good standing or Good until');
+  const all = sheet.getDataRange().getValues(), col = (r, k) => r.findIndex(x => SET.heads[k].includes(String(x).trim().toLowerCase()));
+  const at = all.slice(0, 10).findIndex(r => ['email', 'good', 'until'].every(k => col(r, k) >= 0)); if (at < 0) throw new Error('no line with the headings Email, Good standing and Good until');
+  const [E, G, U] = ['email', 'good', 'until'].map(k => col(all[at], k)), rows = all.slice(at + 1);
   const day = (d, zone) => Utilities.formatDate(d, zone, 'yyyy-MM-dd'), today = day(new Date(Date.now()), 'America/Chicago'), yes = {}, no = {}, odd = [];
   rows.forEach((r, i) => {
-    if (r.every(x => x === '')) return;
+    if (!String(r[E]).trim()) return;
     const e = clean(r[E]), g = String(r[G]).trim().toLowerCase(), u = r[U]; let last = '';
     if (Object.prototype.toString.call(u) === '[object Date]') last = day(u, file.getSpreadsheetTimeZone());
     else if (String(u).trim()) { const t = String(u).trim(), a = t.match(/^(\d{4})-(\d\d?)-(\d\d?)$/), b = t.match(/^(\d\d?)\/(\d\d?)\/(\d{4})$/), p = a ? [a[1], a[2], a[3]] : b ? [b[3], b[1], b[2]] : null; last = p ? p.map(x => x.padStart(2, '0')).join('-') : '?'; }
-    if (!e || last === '?' || !/^(yes|y|true|no|n|false|)$/.test(g)) odd.push(i + 2);
+    if (!e || last === '?' || !/^(yes|y|true|no|n|false|)$/.test(g)) odd.push(at + i + 2);
     if (!e) return;
     if (/^(no|n|false)$/.test(g)) no[e] = true; else if (/^(yes|y|true)$/.test(g) && last !== '?' && (!last || last >= today)) yes[e] = true;
   });
@@ -159,8 +162,6 @@ function start() {
   const say = (n, f) => { let r; try { r = f() || 'works'; } catch (x) { r = 'NO: ' + x.message; } console.log(n + ': ' + r); };
   say('code', mark);
   say('list', () => {
-    const file = SpreadsheetApp.getActiveSpreadsheet(), first = file.getSheets()[0];
-    if (!file.getSheetByName(SET.tab) && first.getLastRow() === 0) { first.setName(SET.tab); first.getRange(1, 1, 1, SET.columns.length).setValues([SET.columns]); first.setFrozenRows(1); }
     const l = read(); return 'works, ' + l.good.length + ' in good standing' + (l.odd.length ? '. Lines that can\'t be read: ' + l.odd.join(', ') : '');
   });
   say('database', () => { beat(); if (!db('get', 'lux/door/name')) throw new Error('nothing came back'); });
