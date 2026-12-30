@@ -56,8 +56,6 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 .paid #saved{display:none}.paid #promo{margin-bottom:0}#bank{margin:0 0 14px;padding:14px;border-radius:18px;background:#fff}html:not(.paid) #bank{display:none}#no{margin:0 0 12px;color:#c40d27;font-weight:700;font-size:18px;text-align:center}
 /* The tick, on krewe phones only: the terms' own name is what it says. */
 #agree{display:flex;align-items:center;gap:14px;margin:0 0 14px;cursor:pointer}#agree h1{margin:0}#tick{flex:none;width:40px;height:40px;margin:0;accent-color:#0a8f22}html:not(.paid) #tick{display:none}#agree.no{color:#c40d27;animation:no .3s}#agree.no #tick{outline:4px solid #e8112d;border-radius:6px}
-/* The free walk: no price, no driver, no fees, no terms. */
-.free :is(#promo,#saved,#hand,#sign,#terms,.fuse,#driver,#bill){display:none!important}.free .press{animation:none}.free .card{background:#fff}.free #to{padding-top:20px}.free .go::after{display:none}.free.asking #map{height:calc(100vh - 110px);height:calc(100dvh - 110px)}.free #walk{margin:0 56px 0 0}#go svg{display:block;height:44px;margin:0 auto}
 .waiting #view{visibility:hidden}
 @media(min-width:760px){html.asking main{background:#fff}#to,#ride{margin-top:-60px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
@@ -106,7 +104,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 /* A phone marked by a Lux link gets the real thing, in lux/, and the driver's phone its own page. */
 const got = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const lux = got('gryft.paid') === '1' || (window.GRYFT.passes || []).includes(got('gryft.pass')), code = new URLSearchParams(location.search).has('pass');
-const ask_free = new URLSearchParams(location.search).has('free'), mine = new URLSearchParams(location.search).get('krewe');
+const mine = new URLSearchParams(location.search).get('krewe');
 const elsewhere = got('gryft.side') === 'worker' && got('gryft.login') && location.hash !== '#reset' ? 'driver/' : code || lux ? 'lux/' + location.search + location.hash : '';
 if (elsewhere) location.replace(elsewhere);
 /* The whole ride, on one press. No driver comes: the chariot wanders, the time gets later, and the
@@ -117,8 +115,9 @@ if (elsewhere) location.replace(elsewhere);
      krewe   the server says that charging is on, and knows this phone's krewe link. A tick for the
              terms and the card come first. Then the server holds the most that a ride can cost, and
              at the end takes only what is owed
-     lure    charging is on, and this phone isn't krewe: it looks the same, and Ride is a free walk
-     free    charging is off, or the server doesn't answer: the free walk, with none of the rest
+     lure    charging is on, and this phone isn't krewe: it looks the same, and Ride leads to free/,
+             the free walk, with the two places filled in
+   With charging off, or no answer from the server, everybody is sent to free/.
    What the phone keeps, for twelve hours:
      gryft.scam   { mode, goal, me, typed, id, since, walk, car, price, tail, fees, still, over }
    and for longer: gryft.krewe, the code of the krewe link; gryft.owed, rides that ended and the server
@@ -131,7 +130,7 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => 
 const dollars = c => '$' + (c / 100).toFixed(2), any = l => l[Math.floor(Math.random() * l.length)];
 /* After the cents, a small raised fraction, or a bar over the last digit. */
 function price_in(el, cents, tail) { const t = dollars(cents), bar = tail === 'bar', e = document.createElement(bar ? 'span' : 'sup'); e.className = bar ? 'bar' : 'frac'; e.textContent = bar ? t.slice(-1) : tail.replace('/', '\u2044'); el.replaceChildren(bar ? t.slice(0, -1) : t, e); }
-let mode = ask_free ? 'free' : G.server ? 'waiting' : 'play', deal = null;      // deal: what the server offers a krewe phone
+let mode = G.server ? 'waiting' : 'play', deal = null;      // deal: what the server offers a krewe phone
 let offer = null; const draw_offer = () => { offer = deal ? { cents: deal.price, tail: deal.tail } : { cents: any(G.price.now), tail: any(['9/100', 'bar']) }; say('old', dollars(G.price.was)); price_in($('now'), offer.cents, offer.tail); };
 
 /* ---------- where they are, and where they're going ---------- */
@@ -169,33 +168,33 @@ $('to').onsubmit = async e => {
   const s = start();
   if (!s) { mark($('where')); return; }
   if (!going || metres(s, going) > FAR || !route(s, going)) { mark($('dest')); return; }                   // no such place, too far, or no safe way on foot
-  const to = going, id = order.id;
+  const to = going, id = order.id; if (mode === 'lure') { walk_free(s === spot ? '' : s.name, to.name); return; }
   if (mode === 'krewe') {
     if (!$('tick').checked) { mark($('agree')); $('agree').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); return; }
     if (!bank) return; agreed = TERMS.v;                       // press() first of all, or Apple Pay won't open
     const r = await bank.press();
-    if (!r) return; if (r.shut) { be('free'); return; } if (r.used) { order.id = newId(); return; } if (r.price && !r.ok) { deal = r; bank.set(r.hold); draw_offer(); return; }      // the price had run out: here's the new one, and Ride is pressed again
+    if (!r) return; if (r.shut) { walk_free(); return; } if (r.used) { order.id = newId(); return; } if (r.price && !r.ok) { deal = r; bank.set(r.hold); draw_offer(); return; }      // the price had run out: here's the new one, and Ride is pressed again
     if (!r.ok) return;
     note('gryft.rides', JSON.stringify([...parse('gryft.rides', []), id].slice(-50))); offer = { cents: r.price, tail: r.tail }; shut_bank();
   }
-  if (mode === 'lure') be('free');
   $('where').blur(); $('dest').blur();
   ride = { mode, id, since: Date.now(), goal: { name: to.name, lat: to.lat, lng: to.lng }, typed: s !== spot, me: { lat: s.lat, lng: s.lng }, price: offer.cents, tail: offer.tail, terms: TERMS.v, fees: [], still: 0, over: '' };
-  order.id = newId(); if (mode !== 'free') coins(24); go_on();
+  order.id = newId(); coins(24); go_on();
 };
 $('tick').onchange = () => $('agree').classList.remove('no');
 
 /* ---------- the server ---------- */
 const parse = (k, or) => { try { return JSON.parse(got(k)) ?? or; } catch { return or; } };
 const order = { id: newId() }; let bank = null, agreed = '';      // order: the name of the next ride. An answer that got lost, and the same name is asked again, so nobody pays twice
-function be(m) { mode = m; const c = document.documentElement.classList; c.toggle('free', m === 'free'); c.toggle('paid', m === 'krewe'); c.toggle('waiting', m === 'waiting'); if (m !== 'krewe') { deal = null; shut_bank(); } if (m === 'free') { $('go').innerHTML = PICTURES.still; $('go').setAttribute('aria-label', 'Walk'); } draw(); }
+function be(m) { mode = m; const c = document.documentElement.classList; c.toggle('paid', m === 'krewe'); c.toggle('waiting', m === 'waiting'); if (m !== 'krewe') { deal = null; shut_bank(); } draw(); }
 function shut_bank() { if (bank && bank.close) bank.close(); bank = null; }
+const walk_free = (from = '', to = '') => { location.replace('free/' + (to ? '#' + encodeURIComponent(from) + '&' + encodeURIComponent(to) : '')); };
 /* Asked once, when the page opens. Whatever goes wrong, it's the free walk. */
 async function knock() {
   try {
     const d = await server('door', { krewe: got('gryft.krewe') || undefined }, 9000);
-    if (d.krewe) { if (d.terms !== TERMS.v) throw new Error('terms'); deal = d; draw_offer(); be('krewe'); await open_bank(); } else be(d.on ? 'lure' : 'free');
-  } catch { be('free'); }
+    if (d.krewe) { if (d.terms !== TERMS.v) throw new Error('terms'); deal = d; draw_offer(); be('krewe'); await open_bank(); } else if (d.on) be('lure'); else walk_free();
+  } catch { walk_free(); }
 }
 async function open_bank() {
   $('tick').checked = false;
@@ -215,7 +214,7 @@ function el(tag, text, bold = []) {
 /* ---------- the ride ---------- */
 /* At the end the bill stays up for a moment. Then the loot box, or, after Cancel, the first page. */
 const REST = 3500; let ending = 0;
-function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over === 'there' && ride.mode !== 'free'; if (there && ride.mode === 'krewe') note('gryft.loot', ride.id); ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; if (there) { location.href = 'tip/'; return; } if (mode === 'krewe') { location.reload(); return; } draw_offer(); fill(); draw(); }, ride.mode === 'free' && ride.over === 'cancel' ? 0 : REST); }
+function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over === 'there'; if (there && ride.mode === 'krewe') note('gryft.loot', ride.id); ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; if (there) { location.href = 'tip/'; return; } if (mode === 'krewe') { location.reload(); return; } draw_offer(); fill(); draw(); }, REST); }
 /* It's over: what is owed is noted on the phone first, and then told to the server. */
 function finish(how) { ride.over = how; aim = null; if (ride.mode === 'krewe') { note('gryft.owed', JSON.stringify([...parse('gryft.owed', []).filter(o => o.id !== ride.id), { id: ride.id, fees: ride.fees.map(f => f[0]) }])); pay_up(); } }
 function go_on() { trip = ride.over ? null : walking({ near: 35 }, ride.walk); strideAt = Date.now(); framed = ''; follow = true; step(); }
@@ -248,22 +247,22 @@ function step() {
     if (!ride.typed && spot) {
       ride.me = { ...spot };
       if (!stood || metres(stood, spot) > 25) { stood = { ...spot }; ride.still = 0; } else ride.still += Math.min(10, sec);
-      if (ride.still * FAST >= G.still && ride.mode !== 'free') fee('still', G.fees.still);
+      if (ride.still * FAST >= G.still) fee('still', G.fees.still);
     }
     for (let n = 0; n < 400 && !ride.over; n++) {
       const g = trip.step(ride.me, ride.goal, now); aim = null;
       if (!g) break;
-      if (g.there) { finish('there'); if (ride.mode !== 'free') coins(30); break; }
+      if (g.there) { finish('there'); coins(30); break; }
       aim = g; if (on <= 0) break;
       while (on > 0 && g.way.length) { const p = g.way[0], d = metres(ride.me, p); if (d > on) { const k = on / d; ride.me = { lat: ride.me.lat + (p.lat - ride.me.lat) * k, lng: ride.me.lng + (p.lng - ride.me.lng) * k }; on = 0; } else { ride.me = { lat: p.lat, lng: p.lng }; on -= d; if (g.way.length === 1) break; g.way.shift(); } }
     }
     ride.walk = trip.state;
   }
-  if (!ride.over && ride.mode !== 'free') wander(Math.min(20, sec));
+  if (!ride.over) wander(Math.min(20, sec));
   note(KEY, JSON.stringify(ride)); draw();
   if (!ride.over) clock = setTimeout(step, 2000); else rest();
 }
-$('hail').onclick = () => { if (!ride || ride.over) return; clearTimeout(clock); if (ride.mode !== 'free') fee('cancel', G.fees.cancel); finish('cancel'); note(KEY, JSON.stringify(ride)); draw(); rest(); };
+$('hail').onclick = () => { if (!ride || ride.over) return; clearTimeout(clock); fee('cancel', G.fees.cancel); finish('cancel'); note(KEY, JSON.stringify(ride)); draw(); rest(); };
 
 /* ---------- the screen ---------- */
 function pin_at(p, at, cls) { if (!at) { if (p) p.remove(); return null; } p ||= L.marker(at, { icon: pin(cls), interactive: false, keyboard: false }).addTo(map); p.setLatLng(at); return p; }
