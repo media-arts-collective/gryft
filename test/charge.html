@@ -4,7 +4,7 @@
      a pretend database. Nobody is charged and nothing leaves the page. Serve the whole repository and
      open this file. With Stripe's own test cards: test/pay.html. -->
 <style>body{margin:12px;font:16px/1.4 sans-serif}iframe{width:390px;height:760px;border:1px solid #999}pre{white-space:pre-wrap}</style>
-<pre id="log">running</pre><div id="phones"></div>
+<pre id="log">running</pre><div id="phones" aria-hidden="true"></div>
 <script type="module">
 globalThis.process = { env: { FAST: '1' } };
 const { database, Phone } = await import('./fake.mjs'), { makeServer, sha256 } = await import('./server.mjs'), { page: live, OPEN } = await import('../tools/modes.mjs');
