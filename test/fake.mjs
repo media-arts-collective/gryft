@@ -53,13 +53,14 @@ export function database(rulesText) {
 
 /* ---- a phone: storage that outlives the page, a signal, a location, a screen that locks ----
    net: 'ok' | 'off' (fails at once) | 'hang' (never answers) | 'lost' (arrives, but the answer doesn't) */
+export const PASS = { code: 'for-tests-only-0123456789', print: '994e72db0ef214b22e6a7e05c2fcf9c9e7b50560a02d5028910d00e9f33052db' };     // works in the tests only
 export class Phone {
-  constructor(site, db, geo, o = {}) { Object.assign(this, { site, db, geo, net: 'ok', locked: false, perm: true, store: new Map(), errors: [], went: null, lateBy: 0, wakeOk: true, locks: [], search: '', hash: '', pay: false, ...o }); }
+  constructor(site, db, geo, o = {}) { Object.assign(this, { site, db, geo, net: 'ok', locked: false, perm: true, store: new Map(), errors: [], went: null, lateBy: 0, wakeOk: true, locks: [], search: '', hash: '', pay: false, passes: [PASS.print], ...o }); }
   /* The page is written into a frame, so the stand-ins are there before its own code. Going to another page only
      sets `went`. No map pictures are loaded: they would be thousands. pay: false is a site with no payment set up. */
   async open(p = '') {
     this.shutQuietly(); this.went = null;
-    const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{database:'https://db.test/',webKey:'test',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
+    const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
     const src = (await (await fetch(base + 'index.html')).text())
       .replace(/location\.(search|hash)/g, 'PHONE.$1').replace(/location\.href = ([^;]+)/g, 'PHONE.went = $1').replace(/location\.(?:replace|assign)\(/g, 'PHONE.go(').replace(/location\.reload\(/g, 'PHONE.go(')
       .replace('<head>', `<head><base href="${base}"><meta http-equiv="Content-Security-Policy" content="img-src 'self' data:"><script>parent.fitting(window)</script>`).replace(/(<script src="[^"]*config\.js"><\/script>)/, `$1<script>${set}</script>`);

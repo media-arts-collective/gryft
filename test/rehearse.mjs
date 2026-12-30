@@ -1,6 +1,6 @@
 // The rehearsal: a driver and riders with bad signal, dead phones, closed pages and locked screens.
 // Runs in a browser, from rehearse.html.
-import {database, Phone, sleep, when, now} from './fake.mjs';
+import {database, Phone, PASS, sleep, when, now} from './fake.mjs';
 let bad = 0, count = 0; const A = [29.9640, -90.0600], B = [29.9600, -90.0640], C = [29.9615, -90.0610], FAR = [29.9800, -90.0600];
 const scenes = {};
 const scene = (n, f) => { scenes[n] = f; };
@@ -21,6 +21,21 @@ const paying = (name, search) => scene('paid ride, ' + name, async ({ ok, D, R, 
     await D.pickup(D.$('.pin.hail') ? '.pin.hail' : '#asks button'); ok('picked up: Tip', await when(() => R.rider === TIP, 15), R.rider); ok('and the payment is used up', !R.store.get('gryft.fare'), R.store.get('gryft.fare')); R.shut(); await R.open(); }
   await R.ride('Royal & Frenchmen'); ok('the next ride is charged', !!R.went, R.went); });
 paying('?paid', () => '?paid'); paying('with a number', lat => '?paid=cs_test_' + (lat ? 'b' : 'a'));
+
+scene('season pass', async ({ ok, D, R, db }) => {
+  const ride = async (where, n) => { await R.ride(where); ok(n + ': no payment', !R.went, R.went); ok('the driver gets it', await when(() => D.pins === 1, 15)); await D.pickup(D.$('.pin.hail') ? '.pin.hail' : '#asks button'); ok('picked up: Tip', await when(() => R.rider === TIP, 15), R.rider); R.shut(); await R.open(); await when(() => !R.$('#go').disabled); };
+  R.pay = true; await D.drive(); await when(() => D.driver === LIVE); R.search = '?pass=' + PASS.code; await R.open(); ok('back from buying it: the map, and a clean address', await when(() => R.rider === FORM) && R.search === '', R.rider); ok('nothing is asked for yet', !db.hails().length && !R.went);
+  await ride("Mimi's", 'first ride'); await ride(null, 'second ride'); await R.ride('Royal'); ok('third: no payment', !R.went); await when(() => D.pins === 1, 15); R.tap('#hail'); await when(() => !D.pins); await ride('Royal', 'after a cancel');
+  R.store.set('gryft.fare', '2'); R.shut(); await R.open(); await when(() => !R.$('#go').disabled); await ride('Royal', 'with paid rides too'); ok('which stay on the phone', R.store.get('gryft.fare') === '2'); R.store.delete('gryft.fare');
+  R.passes = []; R.shut(); await R.open(); await R.ride('Royal'); ok('link switched off in config.js: charged', !!R.went); R.passes = [PASS.print]; R.shut(); await R.open(); await R.ride('Royal'); ok('switched on again: free', !R.went); R.tap(R.shown('#hail') ? '#hail' : '#go');
+  R.shut(); R.hash = '#reset'; await R.open(); R.tap('#patron'); await R.ride('Royal'); ok('after #reset: charged', !!R.went); });
+scene('season pass, wrong or odd links', async ({ ok, D, R, phone }) => {
+  await D.drive(); await when(() => D.driver === LIVE); R.pay = true;
+  for (const s of ['?pass=nonsense', '?pass=' + PASS.print, '?pass=', '?pass=1']) { R.store.clear(); R.search = s; await R.open(); await sleep(1); ok(s.slice(0, 14) + ': both pictures, nothing kept', R.rider === 'choose' && !R.store.size, R.rider); R.tap('#patron'); await R.ride('Royal'); ok('and charged', !!R.went); }
+  R.store.clear(); R.search = '?pass=' + PASS.code + '&fbclid=abc'; await R.open(); await when(() => R.rider === FORM); await R.ride('Royal'); ok('sent through another app, with words added: free', !R.went); R.shut();
+  R.search = '?pass=nonsense'; await R.open(); await R.ride('Royal'); ok('a wrong one after a right one: still free', !R.went); R.shut();
+  const N = phone(C, { pay: true }); await N.open(); N.tap('#patron'); await N.ride('Royal'); ok('the buyer on a new phone: charged', !!N.went); N.search = '?pass=' + PASS.code; await N.open(); await when(() => N.rider === FORM); await N.ride('Royal'); ok('until the link is opened there: free', !N.went);
+  D.shutQuietly(); D.search = '?pass=' + PASS.code; await D.open(); ok("a driver's phone still goes to the driver page", await when(() => D.went === 'driver/')); ok('and has the pass', D.store.get('gryft.pass') === PASS.print); });
 
 scene('usual ride', async ({ ok, D, R, db }) => { await D.drive(); ok('driver live', await when(() => D.driver === LIVE)); await R.ride(); ok('rider sees the chariot', await when(() => R.rider === MAP)); ok('driver sees the rider', await when(() => D.pins === 1)); await D.pickup(); ok('rider gets Tip', await when(() => R.rider === TIP, 15)); D.tap('#stop'); ok('all cleared', await when(() => !db.get('ride') && !db.hails().length)); });
 
