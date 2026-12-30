@@ -37,8 +37,9 @@ function walking(W, kept) {
   const s = { left: W.total || Infinity, spot: null, ms: 0, ...kept }; if (s.left === null) s.left = Infinity;
   let at = 0, seen = [], way = null;
   const plan = (me, goal) => {
+    if (s.spot && !s.spot.end) s.left += metres(me, s.spot);      // the bit of the last leg that wasn't walked
     const r = route(me, goal); s.spot = way = null; if (!r || r.dist > s.left + W.near * 2) return;      // getting near a spot isn't getting to it, so a little is always left over
-    const on = r.path.filter((c, i, l) => i || metres(me, c) > W.near * 1.5 || (l[1] && walled(me, l[1]))), i = on.length > 2 && r.dist > 200 ? on.findIndex((c, i) => i && !by_rail(c)) : -1, k = on[i];    // two corners along, or the end
+    const on = r.path.filter((c, i, l) => i || metres(me, c) > W.near * 1.5 || walled(me, l[1] || goal)), i = on.length > 2 && r.dist > 200 ? on.findIndex((c, i) => i && !by_rail(c)) : -1, k = on[i];    // two corners along, or the end
     s.spot = k ? { lat: k.lat, lng: k.lng, name: k.name } : { lat: goal.lat, lng: goal.lng, end: true };
     way = [...(k ? on.slice(0, i) : on), s.spot]; s.left -= way.reduce((d, p, i) => d + metres(i ? way[i - 1] : me, p), 0);
     s.ms = W.pace ? (W.grace + metres(me, s.spot) * 1.4 / W.pace) * 1000 : 0;
@@ -50,7 +51,7 @@ function walking(W, kept) {
       if (W.pace) { seen.push([now, goal]); while (seen.length > 1 && now - seen[1][0] > 120000) seen.shift(); }
       if (s.spot && s.spot.end) { const d = metres(s.spot, goal); s.spot.lat = goal.lat; s.spot.lng = goal.lng; if (way) way[way.length - 1] = s.spot; if (d && metres(me, goal) > 300) s.spot = null; }
       if (metres(me, goal) <= W.near && !walled(me, goal)) there = true;
-      else if (!s.spot || (!s.spot.end && metres(me, s.spot) <= W.near)) plan(me, goal);
+      else if (!s.spot || (!s.spot.end && metres(me, s.spot) <= W.near && !walled(me, s.spot))) plan(me, goal);      // close to a spot over the tracks, but still on them: walk on
       else if (!way) { const keep = { ...s }; plan(me, goal); if (s.spot && !(s.spot.name === keep.spot.name)) way = [keep.spot]; Object.assign(s, keep); way = way || [s.spot]; }      // after a reload
       else if (W.pace && !s.spot.end && metres(me, goal) + W.near < metres(s.spot, goal) - 60) plan(me, goal);    // the chariot went another way
       else if (W.pace && !s.spot.end && seen.some(([, p]) => metres(p, goal) >= W.moving)) s.ms -= gone;
