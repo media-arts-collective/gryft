@@ -54,7 +54,7 @@ for (const f of files) {
     see(s.replace(/\u0000/g, ' '), f + ' script', JSON.stringify(s.replace(/\u0000/g, '..')).slice(0, 60));
   } }
 }
-const credit = words((fs.readFileSync(path.join(root, 'lib/gryft.js'), 'utf8').match(/attribution: '([^']*)'/) || ['', ''])[1].replace(/<[^>]*>/g, ' ')); for (let i = 0; i < maps; i++) for (const w of credit) seen.push([w, 'the map', 'credit']);
+const credit = words((fs.readFileSync([root, path.join(here, 'docs')].map(d => path.join(d, 'lib/gryft.js')).find(f => fs.existsSync(f)), 'utf8').match(/attribution: '([^']*)'/) || ['', ''])[1].replace(/<[^>]*>/g, ' ')); for (let i = 0; i < maps; i++) for (const w of credit) seen.push([w, 'the map', 'credit']);
 const by = {}; for (const [w, f, how] of seen) (by[f + ', ' + how] ||= []).push(w);
 for (const [k, v] of Object.entries(by)) console.log(`  ${v.join(' ')}   (${k})`);
 console.log(`${seen.length} words, ${pages} pages, ${buttons.length} button${buttons.length === 1 ? '' : 's'} with words: ${buttons.join(', ')}`); console.log(`apart: ${said.length} for screen readers only (${said.join(' ')}), and the tab's name, ${tab.join(' ')}`);
@@ -64,7 +64,7 @@ if (!has('--count')) {
   const s = JSON.parse(fs.readFileSync(START, 'utf8')), bad = [];
   if (seen.length > s.words / 10) bad.push(`${seen.length} words, and ${s.most} is the most, a tenth of ${s.words}`);
   if (pages > 3) bad.push(`${pages} pages, and 3 is the most`); if (buttons.length !== 1) bad.push(`${buttons.length} buttons with words, and it has to be 1`);
-  /* The free walk, for strangers: no word on it, no way from it to the other pages, and nothing it could send to. */
-  const free = path.join(root, 'free/index.html'); if (fs.existsSync(free)) { const h = fs.readFileSync(free, 'utf8').replace(/<!--[\s\S]*?-->/g, ''), b = cut(h.slice(h.indexOf('<body')), 'script'), w = words(b.replace(/<[^>]*>/g, ' ')); if (w.length) bad.push('words on the free walk: ' + w.join(' ')); if (/\.\.\/(?!lib\/)|href="(?!\.\.\/lib\/)|location\.(replace|href|assign)|till\.js|config\.js/.test(h)) bad.push('the free walk leads to another page'); if (!/connect-src 'none'; form-action 'none'; frame-src 'none'/.test(h)) bad.push('the free walk could send something'); }
+  /* The joke at free/, for strangers: no way from it to the other pages, and nothing it could send to. It has the same words to count: --root docs/free. */
+  for (const f of ['free/index.html', 'free/tip/index.html']) { const p = path.join(root, f); if (!fs.existsSync(p)) continue; const h = fs.readFileSync(p, 'utf8').replace(/<!--[\s\S]*?-->/g, ''), up = f.includes('tip') ? '../../' : '../'; if (h.split(up).slice(1).some(x => !x.startsWith('lib/')) || /till\.js|config\.js|(driver|lux|refund)\//.test(h)) bad.push(f + ' leads to another page'); if (!/connect-src 'none'; form-action 'none'; frame-src 'none'/.test(h)) bad.push(f + ' could send something'); }
   console.log(bad.length ? 'FAILED: ' + bad.join('; ') : `passed: ${seen.length} of ${s.words} words, ${(seen.length / s.words * 100).toFixed(1)}%`); process.exitCode = bad.length ? 1 : 0;
 }
