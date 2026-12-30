@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; frame-src 'none'; img-src 'self' data:">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Gryft</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff3d9a">
+<link rel="icon" href="../../lib/logo.svg">
+<link rel="stylesheet" href="../../lib/gryft.css?11">
+<!-- The way in to Lux. A member types their email, and gets a link by mail. The link opens this same page,
+     which marks the phone and goes on to the map. After Send there is an envelope, whoever typed whatever:
+     nothing here says who is on the list. See server/lux/. -->
+<style>
+.full>div{display:contents}.full>[hidden]{display:none}
+.full.wait svg{animation:wait 1.2s ease-in-out infinite alternate}@keyframes wait{to{opacity:.35}}
+#in input{border:2px solid #cbbfd6}#in input.no{border-color:#d3124a;animation:no .3s}@keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(min-width:760px){.card{margin:0 0 20px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="view">
+  <div class="full" id="top"><div id="logo" data-mark></div><div id="sent" role="img" aria-label="Check your email" hidden><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="5" y="5" width="110" height="80" rx="12" fill="none" stroke="currentColor" stroke-width="8"/><path d="M10 14L60 54L110 14" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+  <form class="card" id="in" novalidate hidden><input id="email" type="email" maxlength="254" placeholder="Email" aria-label="Email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="go" id="send">Send</button></form>
+</main>
+<script src="../../config.js?7"></script>
+<script src="../../lib/gryft.js?8"></script>
+<script src="../../lib/lux.js?1"></script>
+<script>
+'use strict';
+{
+const link = (location.hash.match(/^#me=([0-9a-f]{52})$/) || [])[1] || '';
+addEventListener('hashchange', () => location.reload());       // a link opened in a tab that has this page open
+const wait = on => $('top').classList.toggle('wait', on), form = () => { wait(false); $('in').hidden = false; };
+/* The link: this phone's own code, and the door. With no signal it tries again until there is an answer. */
+async function open() {
+  wait(true);
+  try {
+    const a = await lux_ask('open', { link, was: lux_got('lux') || undefined });
+    if (a.no) { history.replaceState(null, '', location.pathname); if (lux_got('lux')) location.replace('../'); else form(); return; }
+    lux_note('lux', a.phone); lux_note('door', a.door); if (!lux_got('side')) lux_note('side', 'patron');
+    location.replace('../');
+  } catch { setTimeout(open, 5000); }
+}
+const wrong = () => { const e = $('email'); e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); e.focus(); };
+$('email').oninput = () => { $('email').classList.remove('no'); $('sent').hidden = true; $('logo').hidden = false; };
+$('in').onsubmit = async e => {
+  e.preventDefault(); const email = $('email').value.trim(); if ($('send').disabled) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { wrong(); return; }
+  $('send').disabled = true; $('email').readOnly = true; $('sent').hidden = true; $('logo').hidden = false; wait(true);
+  try { const a = await lux_ask('mail', { email }); if (a.busy) wrong(); else { $('sent').hidden = false; $('logo').hidden = true; $('email').blur(); } } catch { wrong(); }
+  wait(false); $('send').disabled = false; $('email').readOnly = false;
+};
+if (!window.GRYFT.lux) location.replace('../../'); else if (link) open(); else if (lux_got('lux')) location.replace('../'); else form();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Lux for members</title>
+<!-- The real pages, a member's phone, a stranger's and the driver's, with a pretend list, pretend mail and
+     a pretend database, ten times as fast as real life. Serve the whole repository, open this file and
+     keep it on the screen. No mail goes out and nothing leaves the page. The server alone: lux-local.mjs. -->
+<style>body{margin:12px;font:16px/1.4 sans-serif}pre{white-space:pre-wrap}iframe{width:390px;height:700px;border:1px solid #999}#phones{zoom:.4}</style>
+<pre id="log">running</pre><div id="phones"></div>
+<script type="module">
+import { database, Phone, PASS, sleep, when, now } from './fake.mjs'; import { makeLux, HEAD } from './lux-server.mjs';
+const text = async f => (await fetch(new URL(f, import.meta.url))).text(), SITE = new URL('../docs/', location.href).href, lines = []; let bad = 0;
+const ok = (n, c, x = '') => { if (!c) bad++; lines.push((c ? 'ok   ' : 'FAIL ') + n + (!c && x !== '' ? '  [' + x + ']' : '')); document.getElementById('log').textContent = lines.join('\n'); };
+const rules = await text('../database.rules.json'), code = await text('../server/lux/Lux.gs'), A = [29.9640, -90.0600], B = [29.9600, -90.0640], ALL = [];
+const world = ({ passes = [], ...o } = {}) => { const db = database(rules), S = db.lux = makeLux(code, db, { name: 'Good standing', rows: [HEAD, ['Ann', 'ann@example.com', 'yes', 'dues', ''], ['Bo', 'bo@example.com', 'yes', 'bike shifts', '']] }, o); S.SET.same = 0; db.user('driver@example.com', 'pw', true); S.beat(); const phone = geo => { const p = new Phone(SITE, db, geo, { passes }); ALL.push(p); return p; }; return { db, S, phone, D: phone(A), R: phone(B) }; };
+const ask = async (R, email) => { await R.open('lux/in/'); R.type('#email', email); R.$('#in').dispatchEvent(new R.w.Event('submit', { cancelable: true })); await when(() => R.shown('#sent') || R.$('#email').classList.contains('no'), 60); };
+const enter = async (R, link) => { R.hash = '#me=' + link; await R.open('lux/in/'); const y = await when(() => R.went, 60); const w = R.went; R.shut(); R.hash = ''; if (y) await R.open(new URL(w, 'http://x/lux/in/').pathname.slice(1)); return w; };
+const seen = R => !!R.$('.chariot'), RIDE = 'Ride form', TIP = 'Tip map', LIVE = 'Live';
+const scenes = {
+  async 'a member, from the email to the ride'() {
+    const { db, S, D, R } = world(); await R.open('lux/'); ok('not marked: goes to the way in', await when(() => R.went === 'in/'), R.went); R.shut();
+    await R.open('lux/in/'); ok('one box, one button', R.shown('#email') && R.w.document.querySelectorAll('button').length === 1 && R.$('main').innerText.trim() === 'Send', R.$('main').innerText); ok('it fits the screen, and the box is high enough to press', R.$('#send').getBoundingClientRect().bottom <= 700 && R.$('#email').getBoundingClientRect().height >= 44); R.type('#email', 'ann'); R.$('#in').dispatchEvent(new R.w.Event('submit', { cancelable: true })); ok('half an email: red, and nothing is asked', R.$('#email').classList.contains('no') && !S.mails.length && !R.shown('#sent'));
+    await ask(R, 'Ann@example.com'); ok('an envelope, and one mail', R.shown('#sent') && !R.shown('#logo') && S.mails.length === 1); ok('the phone has nothing yet', !R.store.get('gryft.lux')); const link = S.link(), w = await enter(R, link); ok('the link leads to the map', w === '../' && R.rider === RIDE, w + ' ' + R.rider); ok('and the code is not in the address, or in what the phone keeps', !R.hash && ![...R.store.values()].includes(link));
+    ok('no chariot out: none on the map', !seen(R)); await D.drive(); await when(() => D.driver === LIVE); ok('it comes out: there it is, before any ride', await when(() => seen(R), 30));
+    await R.ride('Royal & Frenchmen'); ok('Ride: no payment', !R.went, R.went); ok('the driver gets it', await when(() => D.pins === 1, 20)); await D.pickup(D.$('.pin.hail') ? '.pin.hail' : '#asks button'); ok('picked up: Tip', await when(() => R.rider === TIP, 20), R.rider); R.shut(); await R.open('lux/'); ok('the next day, no link needed', R.rider === RIDE && !R.went, R.rider); R.shut(); await R.open(''); ok('the first page sends this phone to Lux', R.went === 'lux/', R.went); R.shut(); await R.open('lux/in/'); ok('and so does the way in', R.went === '../', R.went);
+  },
+  async 'somebody who is not on the list'() {
+    const { S, D, R } = world(); await ask(R, 'zed@example.com'); const what = R.$('main').innerHTML; ok('the same envelope, and no mail', R.shown('#sent') && !S.mails.length); await ask(R, 'ann@example.com'); ok('to the letter the same page', R.$('main').innerHTML === what);
+    for (const l of ['0'.repeat(52), 'x']) { R.hash = '#me=' + l; await R.open('lux/in/'); ok('a made up link: the box', await when(() => R.shown('#email')) && !R.went && !R.store.get('gryft.lux') && !R.store.get('gryft.door'), R.went); R.shut(); R.hash = ''; }
+    await D.drive(); await when(() => D.driver === LIVE); R.store.set('gryft.lux', 'f'.repeat(52)); R.store.set('gryft.side', 'patron'); await R.open('lux/'); ok('a made up mark: back to the box, and no chariot', await when(() => R.went === 'in/', 40) && !seen(R) && !R.store.get('gryft.lux'), R.went);
+  },
+  async 'taken off the list with the page open and a ride asked for'() {
+    const { db, S, D, R, phone } = world(), B2 = phone(B); await ask(R, 'ann@example.com'); await enter(R, S.link()); await ask(B2, 'bo@example.com'); await enter(B2, S.link()); await D.drive(); await when(() => D.driver === LIVE); ok('both see it', await when(() => seen(R) && seen(B2), 40)); await R.ride('Royal & Frenchmen'); await when(() => D.pins === 1, 20); ok('Ann waits for it', D.pins === 1);
+    S.list.rows = S.list.rows.filter(r => r[0] !== 'Ann'); S.beat(); const t = await when(() => R.went === 'in/', 700); ok('Ann is out, and nothing of hers is left on the phone', t && !R.store.get('gryft.lux') && !R.store.get('gryft.door'), R.went); ok('her request is taken back', await when(() => D.pins === 0, 30), D.pins); const door = db.get('lux/door/name'); ok('the driver shares to the new door by himself', await when(() => db.get('chariot/' + door), 90)); ok('and Bo sees it again, with nothing to press', await when(() => seen(B2) && !B2.went && B2.store.get('gryft.door') === door, 400)); ok('nobody shares to the old one', Object.keys(db.get('chariot')).join() === door); lines.push('     out after ' + t + ' seconds');
+  },
+  async 'an iPhone that has forgotten everything'() {
+    const { db, S, R, phone } = world(); await ask(R, 'ann@example.com'); const old = S.link(); await enter(R, old); R.shut(); R.store.clear(); await R.open('lux/'); ok('Lux leads to the box for an email', await when(() => R.went === 'in/', 40) && !R.store.get('gryft.lux'), R.went); R.shut();
+    ok('the same mail, the same day: in again', await enter(R, old) === '../' && R.rider === RIDE, R.rider); R.shut(); R.store.clear(); const p = Object.keys(db.get('lux/people'))[0]; for (const k of Object.keys(db.get('lux/people/' + p + '/links'))) db.admin('lux/people/' + p + '/links/' + k, now() - 8 * 864e5);
+    R.hash = '#me=' + old; await R.open('lux/in/'); ok('a week later that link leads to the box, with a clean address', await when(() => R.shown('#email')) && !R.went && !R.hash, R.went); R.type('#email', 'ann@example.com'); R.$('#in').dispatchEvent(new R.w.Event('submit', { cancelable: true })); ok('and a new one comes', await when(() => S.mails.length === 2, 60)); R.shut(); ok('which works', await enter(R, S.link()) === '../'); R.shut(); R.hash = '#me=' + old; await R.open('lux/in/'); ok('an old link on a marked phone: straight to the map', await when(() => R.went === '../', 40) && !!R.store.get('gryft.lux'), R.went);
+    const C = phone(B); ok('a computer opens the link: marked just the same', await enter(C, S.link()) === '../' && C.rider === RIDE, C.rider);
+  },
+  async 'bad signal'() {
+    const { S, D, R } = world(); await R.open('lux/in/'); R.net = 'off'; R.type('#email', 'ann@example.com'); R.$('#in').dispatchEvent(new R.w.Event('submit', { cancelable: true })); ok('no signal: red, and no envelope', await when(() => R.$('#email').classList.contains('no')) && !R.shown('#sent') && !R.$('#send').disabled); R.shut(); R.net = 'ok'; await ask(R, 'ann@example.com');
+    R.hash = '#me=' + S.link(); R.net = 'off'; await R.open('lux/in/'); await sleep(8); ok('the link with no signal: waits, no box', !R.went && !R.shown('#in')); R.net = 'ok'; ok('and goes on by itself', await when(() => R.went === '../', 30), R.went); R.shut(); R.hash = ''; S.away = true; await D.drive(); await when(() => D.driver === LIVE); await R.open('lux/'); ok('the server is away: the chariot is there all the same', await when(() => seen(R), 30) && !R.went); R.shut();
+    const N = world().R; await ask(N, 'ann@example.com'); N.net = 'lost'; N.hash = '#me=' + N.db.lux.link(); await N.open('lux/in/'); await sleep(8); N.net = 'ok'; ok('an answer that got lost: opened once more, and in', await when(() => N.went === '../', 60) && !!N.store.get('gryft.lux'), N.went);
+  },
+  async 'the shared links, until they are off'() {
+    const { db, R, D } = world({ passes: [PASS.print] }); R.search = '?pass=' + PASS.code; await R.open('lux/'); ok('one still marks a phone', await when(() => R.rider === RIDE) && !R.went, R.rider); R.shut(); await R.open('lux/'); ok('and it stays marked', R.rider === RIDE && !R.went); R.shut(); R.passes = []; await R.open('lux/'); ok('switched off: the box for an email', await when(() => R.went === 'in/', 40), R.went); R.search = '?pass=' + PASS.code; await R.open('lux/'); ok('and the link itself does no more', await when(() => R.went === 'in/', 40), R.went);
+  },
+  async 'not switched on yet'() { const { db, R } = world(); db.lux = null; await R.open('lux/in/'); ok('the way in goes to the first page', R.went === '../../', R.went); await R.open('lux/'); ok('and so does Lux, as before', await when(() => R.went === '../', 40), R.went); },
+  async '#reset'() { const { S, R } = world(); await ask(R, 'ann@example.com'); await enter(R, S.link()); R.shut(); R.hash = '#reset'; await R.open('lux/'); ok('a phone forgets all of it', await when(() => !R.store.get('gryft.lux') && !R.store.get('gryft.door') && R.went === 'in/', 40), R.went); },
+};
+const only = decodeURIComponent(location.hash.slice(1));
+for (const [n, f] of Object.entries(scenes)) { if (only && !n.includes(only)) continue; lines.push('--- ' + n); const had = ALL.length; try { await f(); } catch (e) { ok(n + ' stopped: ' + e.message, false); } const wrong = ALL.slice(had).flatMap(p => p.errors); ok('no errors in the pages', !wrong.length, wrong.join(' ')); ALL.slice(had).forEach(p => p.shutQuietly()); }
+lines.push(bad ? bad + ' FAILED' : 'all passed'); document.getElementById('log').textContent = lines.join('\n'); document.title = bad ? 'FAILED' : 'passed';
+</script>

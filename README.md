@@ -10,7 +10,7 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 
 **The linter.** `node tools/lint.mjs` counts the words people see, the pages, and the buttons with words. More than a tenth of the 36 words there were on December 30, 2026, a fourth page or a second button, and it fails. `node tools/publish.mjs <pull request>` runs it on what would go live, and merges only if it passes. Publish no other way.
 
-**Gryft Lux is the real thing.** A phone that opened a Lux link calls the real chariot, any time, and sees where it is once it's out.
+**Gryft Lux is the real thing.** A phone that opened a Lux link calls the real chariot, any time, and sees where it is once it's out. Members in good standing get a link of their own by email: `server/lux/README.md`. Switched off until `lux` in `docs/config.js` has an address.
 
 | Page | Address |
 |---|---|

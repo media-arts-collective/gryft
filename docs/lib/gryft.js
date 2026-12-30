@@ -23,6 +23,7 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
    /market      { cents, at, stop: true } the paying ride's price. Only the server writes it. stop: it reached
                                           $100 and no more rides are sold, until a driver clears it away.
    /doors       { <door>: 'lux' }         the doors there are, or 'krewe'. Edited in the console only, read by drivers.
+   /lux         members' phones, see server/lux/. Nobody but that server gets in.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
 const NOW = { '.sv': 'timestamp' };

@@ -1,0 +1,188 @@
+/* Gryft Lux for members in good standing: a Google Apps Script of its own, inside the private sheet
+   that holds the list. It has nothing to do with Gryft's other server, ../Code.gs, or with Stripe.
+   How to put it in place is in README.md, beside this file.
+
+   The list says who is in good standing. A member types their email on the site, and if they are on
+   the list, this mails them a link of their own. The link marks the phone that opens it, and a marked
+   phone is told the door: the name of the place in the database where the real chariot is shown.
+   Everyone marked shares one door. When somebody comes off the list, the door gets a new name, only
+   the others are told it, and so the one who left sees nothing any more.
+
+   No email is ever written here, in the database, in the log or in an answer: people stand in the
+   database under a scrambled name, which can't be turned back without SECRET. This file is public.
+   The script's own settings (Project Settings, Script properties):
+     MAIL       yes, and links are really mailed. Anything else, and no mail goes out. mail_on and
+                mail_off set it, so nobody has to open that page
+     SECRET     made by the script itself. Take it out, and everybody has to ask for a new link */
+'use strict';
+
+const SET = {
+  tab: 'Good standing',        // the sheet's page with the list
+  /* What its headings may be called, whatever the capitals. */
+  heads: { email: ['email', 'e-mail', 'email address'], good: ['good standing', 'good standing?', 'in good standing', 'in good standing?'], until: ['good until', 'until', 'valid until'] },
+  link: 86400,                 // seconds that a mailed link works, on any number of phones
+  links: 5,                    // links per email that work at one time. With so many out, no more are mailed
+  phones: 5,                   // phones per email, so a member with two on the list has ten. One more, and the one that was last used longest ago is out
+  door: 86400,                 // the door gets a new name after this long too, while no chariot is out
+  asks: 200,                   // emails typed in ten minutes, everybody together. More, and everyone is told to try later
+  spare: 200,                  // mails a day that stay free for the account's other mail
+  same: 5000,                  // milliseconds that every answer to a typed email takes, so that its time says nothing either
+  gone: 30,                    // days until the phones of somebody off the list are forgotten. Back on the list sooner, they work again
+};
+const DB = 'https://gryft-afb35-default-rtdb.firebaseio.com/', PAGE = 'https://gryft.kreweofvaporwave.com/lux/in/';
+const NOW = { '.sv': 'timestamp' }, DAY = 86400000, CODE = /^[0-9a-f]{52}$/;
+
+const props = () => PropertiesService.getScriptProperties();
+const prop = k => props().getProperty(k) || '';
+const hex = b => b.map(x => ((x + 256) % 256).toString(16).padStart(2, '0')).join('');
+const sha = t => hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8));
+const random = () => sha(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid());
+const locked = f => { const l = LockService.getScriptLock(); l.waitLock(10000); try { return f(); } finally { l.releaseLock(); } };
+const secret = () => prop('SECRET') || locked(() => { if (!prop('SECRET')) props().setProperty('SECRET', random()); return prop('SECRET'); });
+/* The scrambled name that somebody stands under. A code, in a link or on a phone, is that name and
+   32 random digits, and the database only has the code's fingerprint. */
+const name = email => { const s = secret(); return sha([s, email, s].join('|')).slice(0, 20); };
+const who = code => code.slice(0, 20);
+const clean = t => { const e = String(t === undefined || t === null ? '' : t).trim().toLowerCase(); return e.length < 255 && /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>".]+$/.test(e) ? e : ''; };
+
+/* ---------- the web app ---------- */
+function doGet() { return answer({ ok: true }); }
+function doPost(e) {
+  try {
+    const q = JSON.parse(e.postData.contents), f = q.do === 'mail' ? mail : q.do === 'open' ? open : q.do === 'here' ? here : null;
+    return answer(f ? f(q) : { error: 'what' });
+  } catch (x) { console.error(x && x.stack || x); return answer({ error: 'try again' }); }
+}
+const answer = v => ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON);
+
+/* ---------- the database, as its owner ----------
+   /lux/good/<name>    true                       on the list, as it was read last
+   /lux/people/<name>  { links: { <fingerprint>: when }, phones: { <fingerprint>: last used } }
+   /lux/door           { name, at }
+   /lux/has/<name>     true                       has been told the door's name of now
+   The rules let nobody else near /lux. The door itself stands under /doors, see database.rules.json. */
+function db(method, path, body) {
+  const r = UrlFetchApp.fetch(DB + path + '.json', { method, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, contentType: 'application/json', payload: body === undefined ? undefined : JSON.stringify(body), muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('database ' + r.getResponseCode() + ' ' + method + ' ' + path.split('/')[0]);
+  return JSON.parse(r.getContentText());
+}
+const good = n => db('get', 'lux/good/' + n) === true;
+const person = n => db('get', 'lux/people/' + n) || {};
+
+/* ---------- a typed email ----------
+   The answer is the same, and takes as long, for somebody on the list and for anybody else. */
+function mail(q) {
+  const at = Date.now();
+  if (!allow('asks', SET.asks)) return { busy: true };
+  try { send(clean(q.email)); } catch (x) { console.error(x && x.stack || x); }
+  Utilities.sleep(Math.max(0, SET.same - (Date.now() - at))); return { ok: true };
+}
+function send(email) {
+  if (!email) return;
+  const n = name(email); if (!good(n)) return;
+  const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return;
+  if (prop('MAIL') !== 'yes') { console.log('MAIL is off, so a link was not mailed.'); return; }
+  if (MailApp.getRemainingDailyQuota() <= SET.spare) throw new Error('no mails left for today');
+  const code = n + random().slice(0, 32);
+  db('patch', 'lux/people/' + n + '/links', { [sha(code)]: NOW });
+  MailApp.sendEmail({ to: email, name: 'Gryft', subject: 'Gryft Lux', body: PAGE + '#me=' + code });
+}
+const live = when => Date.now() - when < SET.link * 1000;
+const allow = (what, n) => locked(() => { const c = CacheService.getScriptCache(), k = what + Math.floor(Date.now() / 600000), had = +c.get(k) || 0; if (had >= n) return false; c.put(k, String(had + 1), 900); return true; });
+
+/* ---------- a link is opened ----------
+   The phone gets a code of its own, so the link can run out. was: the code it had before. */
+function open(q) {
+  if (typeof q.link !== 'string' || !CODE.test(q.link)) return { no: true };
+  const n = who(q.link), p = person(n), when = (p.links || {})[sha(q.link)];
+  if (!when || !live(when) || !good(n)) return { no: true };
+  const code = n + random().slice(0, 32), was = typeof q.was === 'string' ? sha(q.was) : '';
+  const old = Object.entries(p.phones || {}).filter(([k]) => k !== was).sort((a, b) => b[1] - a[1]).slice(SET.phones - 1).map(([k]) => k);
+  const change = { [sha(code)]: NOW }; for (const k of [...old, was]) if (k && (p.phones || {})[k]) change[k] = null;
+  db('patch', 'lux/people/' + n + '/phones', change); return { phone: code, door: tell(n) };
+}
+/* ---------- a marked phone asks for the door ---------- */
+function here(q) {
+  if (typeof q.phone !== 'string' || !CODE.test(q.phone)) return { no: true };
+  const n = who(q.phone), k = sha(q.phone), used = (person(n).phones || {})[k]; if (!used || !good(n)) return { no: true };
+  if (Date.now() - used > DAY) db('patch', 'lux/people/' + n + '/phones', { [k]: NOW });       // when it was last used, to the day
+  return { door: tell(n) };
+}
+function tell(n) { db('patch', 'lux/has', { [n]: true }); const d = db('get', 'lux/door'); return d ? d.name : turn(true); }
+
+/* ---------- the door ----------
+   All in one write, so there is never a door without its name being known, or two of them. */
+function turn(first) {
+  return locked(() => {
+    const d = db('get', 'lux/door'); if (first && d) return d.name;
+    const now = random(), change = { ['doors/' + now]: 'lux', 'lux/door': { name: now, at: NOW } };
+    if (d) { change['doors/' + d.name] = null; change['chariot/' + d.name] = null; change['lux/has'] = null; }
+    db('patch', '', change); return now;
+  });
+}
+
+/* ---------- the list ----------
+   Somebody else keeps it, and nothing here ever writes in it. Found by its headings, in the first ten
+   lines, so columns can be moved and added. A line with no email is skipped. Good standing is yes, or a ticked box.
+   Good until is the last day, and empty means no end. Anything that can't be read is a no. Somebody
+   on two lines is in if one of them is good today, unless another line says no. */
+function read() {
+  const file = SpreadsheetApp.getActiveSpreadsheet(), sheet = file.getSheetByName(SET.tab); if (!sheet) throw new Error('no page named ' + SET.tab);
+  const all = sheet.getDataRange().getValues(), col = (r, k) => r.findIndex(x => SET.heads[k].includes(String(x).trim().toLowerCase()));
+  const at = all.slice(0, 10).findIndex(r => ['email', 'good', 'until'].every(k => col(r, k) >= 0)); if (at < 0) throw new Error('no line with the headings Email, Good standing and Good until');
+  const [E, G, U] = ['email', 'good', 'until'].map(k => col(all[at], k)), rows = all.slice(at + 1);
+  const day = (d, zone) => Utilities.formatDate(d, zone, 'yyyy-MM-dd'), today = day(new Date(Date.now()), 'America/Chicago'), yes = {}, no = {}, odd = [];
+  rows.forEach((r, i) => {
+    if (!String(r[E]).trim()) return;
+    const e = clean(r[E]), g = String(r[G]).trim().toLowerCase(), u = r[U]; let last = '';
+    if (Object.prototype.toString.call(u) === '[object Date]') last = day(u, file.getSpreadsheetTimeZone());
+    else if (String(u).trim()) { const t = String(u).trim(), a = t.match(/^(\d{4})-(\d\d?)-(\d\d?)$/), b = t.match(/^(\d\d?)\/(\d\d?)\/(\d{4})$/), p = a ? [a[1], a[2], a[3]] : b ? [b[3], b[1], b[2]] : null; last = p ? p.map(x => x.padStart(2, '0')).join('-') : '?'; }
+    if (!e || last === '?' || !/^(yes|y|true|no|n|false|)$/.test(g)) odd.push(at + i + 2);
+    if (!e) return;
+    if (/^(no|n|false)$/.test(g)) no[e] = true; else if (/^(yes|y|true)$/.test(g) && last !== '?' && (!last || last >= today)) yes[e] = true;
+  });
+  return { good: Object.keys(yes).filter(e => !no[e]), odd };
+}
+/* Every ten minutes, by a time trigger. A list that can't be read changes nothing: whoever was in,
+   stays in, and the log says why. */
+function beat() {
+  const now = {}; for (const e of read().good) now[name(e)] = true;
+  db('put', 'lux/good', now);
+  const d = db('get', 'lux/door'), has = Object.keys(db('get', 'lux/has') || {});
+  if (!d || db('get', 'doors/' + d.name) !== 'lux' || has.some(n => !now[n])) turn();
+  else if (Date.now() - d.at > SET.door * 1000 && Date.now() - (db('get', 'ride/at') || 0) > 300000) turn();
+  for (const [n, p] of Object.entries(db('get', 'lux/people') || {})) {
+    const times = [...Object.values(p.links || {}), ...Object.values(p.phones || {})];
+    if (!now[n] && times.every(t => Date.now() - t > SET.gone * DAY)) { db('delete', 'lux/people/' + n); continue; }
+    const old = Object.entries(p.links || {}).filter(([, t]) => !live(t)); if (old.length) db('patch', 'lux/people/' + n + '/links', Object.fromEntries(old.map(([k]) => [k, null])));
+  }
+}
+
+/* ---------- once, by hand: press Run ----------
+   Google asks for its permissions here. Then the log says what works. It sends no mail. */
+function start() {
+  const say = (n, f) => { let r; try { r = f() || 'works'; } catch (x) { r = 'NO: ' + x.message; } console.log(n + ': ' + r); };
+  say('code', mark);
+  say('list', () => {
+    const l = read(); return 'works, ' + l.good.length + ' in good standing' + (l.odd.length ? '. Lines that can\'t be read: ' + l.odd.join(', ') : '');
+  });
+  say('database', () => { beat(); if (!db('get', 'lux/door/name')) throw new Error('nothing came back'); });
+  say('every ten minutes', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyMinutes(10).create(); });
+  say('mail', () => { const left = MailApp.getRemainingDailyQuota(); return (left > SET.spare ? 'works, ' : 'NO: ') + left + ' left today. MAIL is ' + (prop('MAIL') === 'yes' ? 'on' : 'off'); });
+}
+/* ---------- by hand: whether links are really mailed ---------- */
+function mail_on() { props().setProperty('MAIL', 'yes'); console.log('MAIL is on'); }
+function mail_off() { props().setProperty('MAIL', 'no'); console.log('MAIL is off'); }
+/* ---------- once, by hand: the shared links from December 2026 ----------
+   Shuts every Lux door but the one of now. The krewe's door stays. */
+function shared_off() {
+  const d = db('get', 'lux/door'), old = Object.entries(db('get', 'doors') || {}).filter(([k, w]) => w === 'lux' && !(d && k === d.name)).map(([k]) => k);
+  if (!d) { console.log('NO: run start first. Nothing has changed.'); return; }
+  const change = {}; for (const k of old) { change['doors/' + k] = null; change['chariot/' + k] = null; }
+  if (old.length) db('patch', '', change); console.log(old.length + ' old doors shut');
+}
+/* A fingerprint of all of the above, whatever the spaces. */
+function mark() {
+  const all = [props, prop, hex, sha, random, locked, secret, name, who, clean, doGet, doPost, answer, db, good, person, mail, send, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, shared_off, mark];
+  return sha((all.map(String).join('') + JSON.stringify([SET, DB, PAGE, NOW, DAY]) + CODE).replace(/\s+/g, '')).slice(0, 12);
+}
