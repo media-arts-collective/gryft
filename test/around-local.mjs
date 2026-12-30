@@ -29,12 +29,12 @@ for (const [t, want, at, m = 60] of [
   ['1100 4th St, Westwego', /^1100 4th St, Westwego$/, [29.9038, -90.1363], 200],
   ['6437 Jefferson Hwy, Harahan', /^6437 Jefferson Hwy, Harahan$/, [29.9384, -90.1930], 200],
   ['650 Friscoville Ave, Arabi', /^650 Friscoville Ave, Arabi$/, [29.9526, -90.0040], 200]]) { const o = await P.find(t); ok(t, o && !o.line && want.test(o.name) && far(o, at) < m, !o ? 'nothing' : o.line ? 'only the street' : `${o.name} ${Math.round(far(o, at))} m off, ${o.lat.toFixed(4)}, ${o.lng.toFixed(4)}`); }
-{ const o = await P.find('severn & veterans, metairie'); ok('a corner in Metairie', o && !o.line && far(o, [30.0056, -90.1594]) < 200, o && `${o.name} ${o.lat.toFixed(4)}, ${o.lng.toFixed(4)}`); }
+{ const o = await P.find('severn & veterans, metairie'); ok('a corner in Metairie', o && !o.line && far(o, [30.0038, -90.1595]) < 60, o && `${o.name} ${o.lat.toFixed(4)}, ${o.lng.toFixed(4)}`); }
 { const o = await P.find('3500 w esplanade ave'); ok('West Esplanade is in Metairie, Esplanade in the city', o && /^3500 W Esplanade/.test(o.name) && o.lng < -90.14, o && o.name + ' ' + o.lng.toFixed(3)); }
 { const o = await P.find('3500 esplanade ave'); ok('and without West it stays in the city', o && o.name === '3500 Esplanade Ave' && o.lng > -90.1); }
 { const l = []; for (const t of ['gretna', 'westwego']) { const o = await P.find('300 4th st, ' + t); if (o) l.push(o); } ok('the same street in two towns: the one that was named', l.length === 2 && Math.abs(l[0].lng - l[1].lng) > .04, l.map(o => o.name + ' ' + o.lng.toFixed(3)).join(' / ')); }
 { const names = ['3301 Veterans Memorial Blvd, Metairie', '1801 Williams Blvd, Kenner', '6400 St Charles Ave', '300 4th St, Gretna']; let same = 0; for (const t of names) { const a = await P.find(t), b = a && await P.find(a.name); if (b && far(a, [b.lat, b.lng]) < 1) same++; } ok('what the box then says is found in the same place', same === names.length, same); }
 ok('nonsense is nothing', !(await P.find('99999 zzyzx rd, metairie')) && !(await P.find('500 frenchmen st, kenner')));
 ok('and the list is fetched once', P.asked === 1);
-{ const Q = page(false), a = await Q.find('2405 prot st'); ok('no signal: the city still answers', a && a.name === '2405 Port St' && !(await Q.find('3301 veterans memorial blvd, metairie')), a && a.name); }
+{ const Q = page(false), a = await Q.find('2405 frenchman st'); ok('no signal: the city still answers', a && a.name === '2405 Frenchmen St' && !(await Q.find('3301 veterans memorial blvd, metairie')), a && a.name); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exitCode = bad ? 1 : 0;
