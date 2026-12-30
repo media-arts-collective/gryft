@@ -36,12 +36,17 @@ export function database(rulesText) {
   db.answer = (method, url, b, owner) => {
     const u = new URL(url, 'http://x'), out = (status, v) => ({ status, value: JSON.parse(JSON.stringify(v)) });
     if (u.pathname.includes('signUp')) { const j = JSON.parse(b), id = db.user(j.email, j.password); return out(200, { localId: id, idToken: issue(id)[0] }); }                          // for rules.test.mjs
-    if (u.pathname.includes('signInWithPassword')) { const j = JSON.parse(b), x = users[j.email]; if (!x || x.pw !== j.password) return out(400, {}); const [a, r] = issue(x.id); return out(200, { idToken: a, refreshToken: r, expiresIn: '3600' }); }
-    if (u.pathname.includes('/token')) { const id = fresh[new URLSearchParams(b).get('refresh_token')]; if (!id) return out(400, {}); const [a, r] = issue(id); return out(200, { id_token: a, refresh_token: r, expires_in: '3600' }); }
+    if (u.pathname.includes('signInWithPassword')) { const j = JSON.parse(b), x = users[j.email]; if (!x || x.pw !== j.password) return out(400, {}); const [a, r] = issue(x.id); return out(200, { idToken: a, refreshToken: r, expiresIn: '3600', localId: x.id }); }
+    if (u.pathname.includes('/token')) { const id = fresh[new URLSearchParams(b).get('refresh_token')]; if (!id) return out(400, {}); const [a, r] = issue(id); return out(200, { id_token: a, refresh_token: r, expires_in: '3600', user_id: id }); }
     const p = decodeURIComponent(u.pathname).replace(/\.json$/, '').split('/').filter(Boolean), tk = u.searchParams.get('auth'), k = tokens[tk], t = Math.round(now());
     if (tk && (!k || k.until < t)) return out(401, { error: 'expired' });
     const auth = k ? { uid: k.uid } : null;
-    if (owner) { db.admin(p.join('/'), JSON.parse(b)); return out(200, null); }
+    if (owner) {
+      if (method === 'GET') return out(200, at(db.tree, p));
+      const v = method === 'DELETE' ? null : JSON.parse(b, (_, x) => x && x['.sv'] === 'timestamp' ? t : x);
+      if (method === 'PATCH') for (const [k, x] of Object.entries(v)) db.admin([...p, k].join('/'), x); else db.admin(p.join('/'), v);
+      return out(200, v);
+    }
     if (method === 'GET') return allowed('read', p, db.tree, auth, t) ? out(200, at(db.tree, p)) : out(401, {});
     const v = method === 'DELETE' ? null : JSON.parse(b, (_, x) => x && x['.sv'] === 'timestamp' ? t : x), next = put(db.tree, p, v);
     if (!allowed('write', p, next, auth, t) || !valid(rules, new Snap(db.tree), new Snap(next), { root: new Snap(db.tree), now: t, auth }, p)) return out(401, {});
@@ -55,12 +60,12 @@ export function database(rulesText) {
    net: 'ok' | 'off' (fails at once) | 'hang' (never answers) | 'lost' (arrives, but the answer doesn't) */
 export const PASS = { code: 'for-tests-only-0123456789', print: '994e72db0ef214b22e6a7e05c2fcf9c9e7b50560a02d5028910d00e9f33052db' };     // works in the tests only
 export class Phone {
-  constructor(site, db, geo, o = {}) { Object.assign(this, { site, db, geo, net: 'ok', locked: false, perm: true, store: new Map(), errors: [], went: null, lateBy: 0, wakeOk: true, locks: [], search: '', hash: '', pay: false, passes: [PASS.print], ...o }); }
+  constructor(site, db, geo, o = {}) { Object.assign(this, { site, db, geo, net: 'ok', locked: false, perm: true, store: new Map(), errors: [], went: null, lateBy: 0, wakeOk: true, locks: [], search: '', hash: '', pay: false, card: 'ok', said: [], bell: 'default', passes: [PASS.print], ...o }); }
   /* The page is written into a frame, so the stand-ins are there before its own code. Going to another page only
      sets `went`. No map pictures are loaded: they would be thousands. pay: false is a site with no payment set up. */
   async open(p = '') {
     this.shutQuietly(); this.went = null;
-    const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
+    const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',drive:true,server:'${this.db.server ? 'https://server.test/' : ''}',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
     const src = (await (await fetch(base + 'index.html')).text())
       .replace(/location\.(search|hash)/g, 'PHONE.$1').replace(/location\.href = ([^;]+)/g, 'PHONE.went = $1').replace(/location\.(?:replace|assign)\(/g, 'PHONE.go(').replace(/location\.reload\(/g, 'PHONE.go(')
       .replace('<head>', `<head><base href="${base}"><meta http-equiv="Content-Security-Policy" content="img-src 'self' data:"><script>parent.fitting(window)</script>`).replace(/(<script src="[^"]*config\.js"><\/script>)/, `$1<script>${set}</script>`);
@@ -82,13 +87,23 @@ export class Phone {
     page.end = () => { page.dead = true; for (const t of live.values()) ct(t); };
     w.Date.now = () => Math.round(now() + me.lateBy); const p0 = now(); w.performance.now = () => now() - p0;
     Object.defineProperty(w, 'localStorage', { configurable: true, value: { getItem: k => me.store.get(k) ?? null, setItem: (k, v) => { if (!page.dead) me.store.set(k, String(v)); }, removeItem: k => { if (!page.dead) me.store.delete(k); } } });
+    /* Stripe's form: press pays with `card`, one of the cards in server.mjs, or 'closed' for an Apple Pay sheet that was shut. */
+    w.Stripe = key => ({
+      elements: o => { me.form = { key, ...o }; return { update: x => Object.assign(me.form, x), create: () => ({ mount(b) { b.textContent = 'card'; }, destroy() { me.form = null; } }), submit: async () => me.card === 'closed' ? { error: { type: 'validation_error', message: 'closed' } } : {} }; },
+      createConfirmationToken: async () => ({ confirmationToken: { id: 'ctoken_' + me.card } }),
+      handleNextAction: async ({ clientSecret }) => me.bank === 'no' ? { error: { message: 'Not approved.' } } : (me.db.server.stripe.approve(clientSecret), {}) });
+    /* Alerts: bell is what the person has said to the phone's own question. rung: alerts shown. */
+    const N = w.Notification = function () {}; Object.defineProperty(N, 'permission', { get: () => me.bell }); N.requestPermission = async () => { me.asked = (me.asked || 0) + 1; return me.bell = me.answer || 'granted'; };
+    const reg = { pushManager: { getSubscription: async () => me.sub || null, subscribe: async o => me.sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/' + (me.name = 'phone' + Math.random()), options: { applicationServerKey: o.applicationServerKey.buffer }, unsubscribe: async () => { me.sub = null; } } } };
+    w.PushManager = function () {}; Object.defineProperty(w.navigator, 'serviceWorker', { value: { register: async () => reg, ready: Promise.resolve(reg) } });
     w.matchMedia = () => ({ matches: false, addEventListener() {} });
     w.fetch = (u, o = {}) => new Promise((yes, no) => {
       if (page.dead) return;                                              // taking a frame away makes the browser say goodbye for it. A dead battery doesn't
       const net = me.net, fail = () => run(() => no(new TypeError('no signal')));
       if (o.signal) o.signal.addEventListener('abort', () => run(() => no(new Error('timed out'))));
+      if (String(u).startsWith('https://server.test/') && me.db.server.away) return void st(fail, 3);
       if (net === 'off') return void st(fail, 3); if (net === 'hang') return;
-      const last = !!o.keepalive, answer = me.db.answer(o.method || 'GET', String(u), o.body === undefined ? undefined : String(o.body));
+      const last = !!o.keepalive, answer = String(u).startsWith('https://server.test/') ? me.db.server.post(String(o.body)) : me.db.answer(o.method || 'GET', String(u), o.body === undefined ? undefined : String(o.body));
       if (net !== 'lost') st(() => { if (last || !page.dead) run(() => yes({ status: answer.status, ok: answer.status < 300, json: async () => answer.value })); }, 3);
     });
     const watches = new Map(); let g = 0; page.watches = watches;

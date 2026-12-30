@@ -11,10 +11,10 @@
 import fs from 'node:fs'; import path from 'node:path';
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; }, has = n => process.argv.includes(n);
 const here = new URL('..', import.meta.url).pathname, root = arg('--root') || path.join(here, 'docs'), START = path.join(here, 'tools/words.json');
-const NOT_PAGES = ['lux', 'driver', 'free'];                  // the real chariot's pages, which keep their words
+const NOT_PAGES = ['lux', 'driver', 'free', 'refund'];        // the real chariot's pages, which keep their words, and the refund link, which belongs to the terms
 const words = t => (t.replace(/&[a-z]+;/g, ' ').match(/[\p{L}][\p{L}'’]*/gu) || []);
 /* Strings that a script has and nobody sees: names of keys, tags, styles and events. */
-const HIDDEN = [/^(Enter|INPUT|Not a page)$/, /^[a-z][\w-]*$/, /^[#.][\w-]+/, /^[MLCZ ]?[-\d. MLCZmlczhvHVsSqQaA,]+$/, /^gryft[.:]/, /^(https?:|\.\.\/|lib\/|tip\/|driver\/|lux\/)/, /^\?|^#|^--/, /^2-digit$|^var\(/, /^(translate|rotate|scale)[XY]?\(/, /^\(prefers-/, /^cubic-bezier|^ease/, /^use strict$/, /^(pin|bit|frac|bar|fee|sum|new|top|for|way|trail|area|flap|fly)( (pin|new|end|goal|fee))*\s*$/, /^ (new|end|goal)$/];
+const HIDDEN = [/^(Enter|INPUT|Not a page)$/, /^[a-z][\w-]*$/, /^[#.][\w-]+/, /^[MLCZ ]?[-\d. MLCZmlczhvHVsSqQaA,]+$/, /^gryft[.:]/, /^(https?:|\.\.\/|lib\/|tip\/|driver\/|lux\/)/, /^\?|^#|^--/, /^2-digit$|^var\(/, /^(translate|rotate|scale)[XY]?\(/, /^\(prefers-/, /^cubic-bezier|^ease/, /^use strict$/, /^(pin|bit|frac|bar|fee|sum|new|top|for|way|trail|area|flap|fly|say)( (pin|new|end|goal|fee|for))*\s*$/, /^ (new|end|goal)$/];
 function strings(js) {                                        // every string in a script, without comments and regular expressions
   const out = []; let i = 0, last = '';
   const quoted = q => { let s = ''; for (i++; i < js.length && js[i] !== q; i++) { if (js[i] === '\\') { s += js[i + 1] === 'n' ? ' ' : /[xu]/.test(js[i + 1]) ? '' : js[i + 1]; i += js[i + 1] === 'u' ? 5 : js[i + 1] === 'x' ? 3 : 1; continue; } if (q === '`' && js[i] === '$' && js[i + 1] === '{') { let d = 1, a = i += 2; for (; d; i++) { if (js[i] === '{') d++; if (js[i] === '}') d--; } out.push(...strings(js.slice(a, --i))); s += ' \u0000 '; continue; } s += js[i]; } i++; last = 'x'; out.push(s); };
@@ -58,6 +58,7 @@ const credit = words((fs.readFileSync(path.join(root, 'lib/gryft.js'), 'utf8').m
 const by = {}; for (const [w, f, how] of seen) (by[f + ', ' + how] ||= []).push(w);
 for (const [k, v] of Object.entries(by)) console.log(`  ${v.join(' ')}   (${k})`);
 console.log(`${seen.length} words, ${pages} pages, ${buttons.length} button${buttons.length === 1 ? '' : 's'} with words: ${buttons.join(', ')}`); console.log(`apart: ${said.length} for screen readers only (${said.join(' ')}), and the tab's name, ${tab.join(' ')}`);
+{ const f = path.join(here, 'server/Code.gs'), m = !arg('--root') && fs.existsSync(f) && fs.readFileSync(f, 'utf8').match(/says: \[(.*?)\] \}\)/); if (m) console.log(`apart: while charging is on, the loot box says who gets the money before anyone pays, in the server's words: ${[...new Set(strings(m[1]).flatMap(words))].join(' ')}, and who it is for`); }
 if (has('--save')) fs.writeFileSync(START, JSON.stringify({ when: arg('--save'), words: seen.length, pages, most: Math.floor(seen.length / 10) }, null, 1) + '\n');
 if (!has('--count')) {
   const s = JSON.parse(fs.readFileSync(START, 'utf8')), bad = [];
