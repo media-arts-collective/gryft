@@ -35,7 +35,7 @@
 
 <script src="../lib/leaflet.js"></script>
 <script src="../config.js?3"></script>
-<script src="../lib/gryft.js?5"></script>
+<script src="../lib/gryft.js?8"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/addresses.js"></script>
 <script src="../lib/city.js?1"></script>
@@ -74,7 +74,7 @@ const elsewhere = () => keeps && (kept() || {}).id !== askId;  // cancelled, or 
 const forget = () => { try { localStorage.removeItem(ASK); } catch { /* same */ } };
 if (location.hash === '#reset') {
   const k = kept(); if (k) leave(k.slot, k.id);
-  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'login', 'riding', 'home']) note('gryft.' + k, null);
+  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'door', 'login', 'riding', 'home']) note('gryft.' + k, null);
   history.replaceState(null, '', location.pathname);          // or the same address typed once more would do nothing
 }
 addEventListener('hashchange', () => { if (location.hash === '#reset') location.reload(); });
@@ -187,7 +187,7 @@ async function admit() {
   try {
     const f = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.trim()))), b => b.toString(16).padStart(2, '0')).join('');
     if (!(window.GRYFT.passes || []).includes(f)) return;
-    note('gryft.pass', f); if (!side) { side = 'patron'; note(KEY, side); }
+    note('gryft.pass', f); note('gryft.door', await door_of(code)); if (!side) { side = 'patron'; note(KEY, side); }
   } catch { /* a browser without it: the ride is charged, as for everyone */ }
 }
 /* A place from before a reload or a payment, back in the box. */
@@ -209,7 +209,8 @@ function put_back(p) { place = String(p || ''); $('where').value = place || (aut
    null while no ride is on. The database itself refuses to hand out a location
    older than five minutes, so a dead phone doesn't leave the chariot on the map. */
 async function getFeed() {
-  const r = await db('GET', 'ride');
+  const door = got('gryft.door'); if (!door) return null;       // a link opened before December 30, 2026: open it once more
+  const r = await db('GET', 'krewe/' + door);
   return r.denied ? null : r.value;
 }
 /* Fresh means that the time on it changed while we watched, or that it is recent

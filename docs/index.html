@@ -73,8 +73,8 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 </main>
 
 <script src="lib/leaflet.js"></script>
-<script src="config.js?4"></script>
-<script src="lib/gryft.js?7"></script>
+<script src="config.js?5"></script>
+<script src="lib/gryft.js?8"></script>
 <script src="lib/corners.js"></script>
 <script src="lib/walks.js?2"></script>
 <script src="lib/walk.js?3"></script>
@@ -84,6 +84,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 <script src="lib/here.js?1"></script>
 <script src="lib/surge.js"></script>
 <script src="lib/terms.js?2"></script>
+<script src="lib/terms-paid.js?3"></script>
 <script src="lib/till.js?2"></script>
 <script>
 'use strict';
@@ -105,11 +106,15 @@ if (elsewhere) location.replace(elsewhere);
              at the end takes only what is owed
    Every phone that isn't krewe gets the pretend ride, with charging on or off, and so does everybody
    when the server doesn't answer. Whether money is real shows: only krewe see a card form.
+   And apart from the money, with rides: true in config.js, on a phone that opened the krewe link:
+     real    the map shows the real chariot whenever the driver shares it, before a ride too. After
+             Ride the driver sees where the rider is, until the ride ends. The driver may mark them
+             picked up, which ends it without either fee. Krewe phones have terms of their own
    What the phone keeps, for twelve hours:
-     gryft.scam   { mode, goal, me, typed, id, since, walk, car, price, tail, fees, still, over }
+     gryft.scam   { mode, goal, me, typed, id, since, walk, car, price, tail, fees, still, over, real }
    and for longer: gryft.krewe, the code of the krewe link; gryft.owed, rides that ended and the server
    doesn't know yet; gryft.rides, the names of paid rides, for refund/; gryft.loot, the one that the
-   loot box is for, or play. */
+   loot box is for, or play; gryft.left, a request that the database may still have. */
 const KEY = 'gryft.scam', HELD = 12 * 3600000, FAR = 3218, G = window.GRYFT;      // FAR: two miles, in metres
 /* The address with #fast is for showing it to somebody: always the pretend ride, fifteen times as fast,
    with charging on or off, and the dot walks by itself. #surge is the same, and first the price goes
@@ -159,14 +164,14 @@ $('to').onsubmit = async e => {
   const to = going, id = order.id;
   if (mode === 'krewe') {
     if (!$('tick').checked) { mark($('agree')); $('agree').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); return; }
-    if (!bank) return; agreed = TERMS.v;                       // press() first of all, or Apple Pay won't open
+    if (!bank) return; agreed = terms.v;                       // press() first of all, or Apple Pay won't open
     const r = await bank.press();
     if (!r) return; if (r.shut) { location.reload(); return; } if (r.used) { order.id = newId(); return; } if (r.price && !r.ok) { deal = r; bank.set(r.hold); draw_offer(); return; }      // the price had run out: here's the new one, and Ride is pressed again
     if (!r.ok) return;
     note('gryft.rides', JSON.stringify([...parse('gryft.rides', []), id].slice(-50))); offer = { cents: r.price, tail: r.tail }; shut_bank();
   }
   $('where').blur(); $('dest').blur();
-  ride = { mode, id, since: Date.now(), goal: { name: to.name, lat: to.lat, lng: to.lng }, typed: FAST > 1 || !here() || !me.place.sharp, me: { lat: s.lat, lng: s.lng }, price: offer.cents, tail: offer.tail, terms: TERMS.v, fees: [], still: 0, over: '' };
+  ride = { mode, id, since: Date.now(), goal: { name: to.name, lat: to.lat, lng: to.lng }, typed: FAST > 1 || !here() || !me.place.sharp, me: { lat: s.lat, lng: s.lng }, ...(real && !(here() && me.place.sharp) && { from: { lat: s.lat, lng: s.lng }, place: (here() ? me.place.name : s.name).slice(0, 40) }), price: offer.cents, tail: offer.tail, terms: terms.v, real, fees: [], still: 0, over: '' };
   order.id = newId(); go_on();
 };
 $('tick').onchange = () => $('agree').classList.remove('no');
@@ -181,7 +186,7 @@ async function knock() {
   try {
     const d = await server('door', { krewe: got('gryft.krewe') || undefined }, 9000);
     if (!d.krewe) { be('play'); return; }
-    if (d.terms !== TERMS.v) throw new Error('terms'); deal = d; draw_offer(); be('krewe'); await open_bank();
+    if (d.terms !== KREWE_TERMS.v) throw new Error('terms'); deal = d; draw_terms(KREWE_TERMS); draw_offer(); be('krewe'); await open_bank();
   } catch { if (!ride) { deal = null; crowd = -1; draw_offer(); be('play'); } }
 }
 async function open_bank() {
@@ -196,16 +201,52 @@ function el(tag, text, bold = []) {
   for (const n of [...e.childNodes, ...e.querySelectorAll('b')]) { const t = n.nodeType === 3 ? n : n.firstChild, m = t && t.nodeType === 3 && t.data.match(/https:\/\/[^\s]+\//); if (!m) continue; const a = document.createElement('a'), after = t.splitText(m.index); after.data = after.data.slice(m[0].length); a.href = a.textContent = m[0]; after.before(a); }
   return e;
 }
-{ const T = TERMS, box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
-  $('agree').append(el('h1', T.title)); $('says').append(...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last)); }
+let terms = TERMS;
+function draw_terms(T) { terms = T; if (T !== TERMS && !deal) T = without_tick(T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
+  $('agree').querySelector('h1')?.remove(); $('agree').append(el('h1', T.title)); $('says').replaceChildren(...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last)); }
+draw_terms(TERMS);
+
+/* ---------- real rides: the chariot, and the driver ----------
+   door: where this phone may look, worked out from the krewe link. The database says no to a wrong
+   one. chariot_at: where the driver's phone is. Fresh means that its time changed within a minute. */
+let real = false, door = '', chariot_at = null, chariot_seen = 0, chariot_time = 0, looking = 0, sending = 0, own = null;
+async function enter() {
+  if (!G.rides || !got('gryft.krewe') || SHOW || FAST > 1) return;
+  try { door = await door_of(got('gryft.krewe')); if ((await db('GET', 'krewe/' + door)).denied) return; } catch { setTimeout(enter, 5000); return; }
+  real = true; draw_terms(KREWE_TERMS); leave(); find_chariot(); tell();
+}
+async function find_chariot() {
+  clearTimeout(looking); if (!real || document.hidden) return;
+  try {
+    const v = (await db('GET', 'krewe/' + door)).value; if (v && v.at !== chariot_time) { chariot_seen = chariot_time || Date.now() - v.at < 60000 ? Date.now() : 0; chariot_time = v.at; }
+    chariot_at = v && Date.now() - chariot_seen < 60000 ? { lat: v.lat, lng: v.lng } : null;
+  } catch { if (Date.now() - chariot_seen > 60000) chariot_at = null; }
+  draw(); looking = setTimeout(find_chariot, 4000);
+}
+/* From Ride until the ride ends: where the rider is, or the place they typed. */
+const mine_at = () => 'riders/' + door + '/' + ride.id;
+async function tell() {
+  clearTimeout(sending); if (!real || !ride || !ride.real || ride.over || document.hidden) return;
+  const id = ride.id, path = mine_at(), at = ride.from || ride.me;
+  try {
+    const had = (await db('GET', path)).value; if (!ride || ride.id !== id || ride.over) return;
+    if (had && had.picked) { picked_up(); return; }
+    note('gryft.left', path); await db('PUT', path, { body: { ...(ride.place && { place: ride.place }), lat: +at.lat.toFixed(5), lng: +at.lng.toFixed(5), at: NOW } });
+  } catch { /* no signal: the next time */ }
+  if (!ride || ride.id !== id || ride.over) { leave(); return; }      // it ended while this was on its way
+  sending = setTimeout(tell, 6000);
+}
+/* Takes the request out of the database, and keeps at it until that has worked. */
+async function leave() { const path = got('gryft.left'); if (!path || (ride && !ride.over && path.endsWith(ride.id))) return; try { await db('DELETE', path); if (got('gryft.left') === path) note('gryft.left', null); } catch { setTimeout(leave, 5000); } }
+function picked_up() { clearTimeout(clock); ride.fees = []; finish('picked'); note(KEY, JSON.stringify(ride)); draw(); rest(); }
 
 /* ---------- the ride ---------- */
 /* At the end the bill stays up for a moment. Then the loot box, or, after Cancel, the first page. */
 const REST = 3500; let ending = 0;
-function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over === 'there'; if (there && G.server) note('gryft.loot', ride.mode === 'krewe' ? ride.id : 'play'); ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; if (there) { location.href = 'tip/' + (FAST > 1 ? '#fast' : ''); return; } if (mode === 'krewe') { location.reload(); return; } crowd = -1; draw_offer(); me.fill(); draw(); }, REST); }
+function rest() { clearTimeout(ending); ending = setTimeout(() => { if (!ride || !ride.over) return; if (document.hidden) { rest(); return; } const there = ride.over !== 'cancel'; if (there && G.server) note('gryft.loot', ride.mode === 'krewe' ? ride.id : 'play'); ride = trip = aim = car = stood = null; note(KEY, null); chariot.forget(); framed = ''; $('dest').value = ''; going = null; if (there) { location.href = 'tip/' + (FAST > 1 ? '#fast' : ''); return; } if (mode === 'krewe') { location.reload(); return; } crowd = -1; draw_offer(); me.fill(); draw(); }, REST); }
 /* It's over: what is owed is noted on the phone first, and then told to the server. */
-function finish(how) { ride.over = how; aim = null; if (ride.mode === 'krewe') { note('gryft.owed', JSON.stringify([...parse('gryft.owed', []).filter(o => o.id !== ride.id), { id: ride.id, fees: ride.fees.map(f => f[0]) }])); pay_up(); } }
-function go_on() { trip = ride.over ? null : walking({ near: 35 }, ride.walk); strideAt = Date.now(); framed = ''; follow = true; step(); }
+function finish(how) { ride.over = how; aim = null; leave(); if (ride.mode === 'krewe') { note('gryft.owed', JSON.stringify([...parse('gryft.owed', []).filter(o => o.id !== ride.id), { id: ride.id, fees: ride.fees.map(f => f[0]) }])); pay_up(); } }
+function go_on() { if (ride.real) tell(); trip = ride.over ? null : walking({ near: 35 }, ride.walk); strideAt = Date.now(); framed = ''; follow = true; step(); }
 /* Nobody promises a time: it starts about ten minutes away, and for every minute that passes it moves a minute and a half later. */
 function eta() { const s = 9 + parseInt(ride.id.slice(0, 2), 16) % 8, gone = Math.max(0, Date.now() - ride.since) / 60000 * FAST; return new Date(ride.since + Math.ceil(s + gone * 1.5) * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/[^\d:.]/g, ''); }
 /* The chariot goes along real streets, now toward the rider and now away, and it never gets there. */
@@ -247,7 +288,7 @@ function step() {
     }
     ride.walk = trip.state;
   }
-  if (!ride.over) wander(Math.min(20, sec));
+  if (!ride.over) { if (chariot_at) { car = null; ride.car = null; } else wander(Math.min(20, sec)); }      // the made up one, only while nobody shares the real one
   note(KEY, JSON.stringify(ride)); draw();
   if (!ride.over) clock = setTimeout(step, 2000); else rest();
 }
@@ -272,16 +313,16 @@ function draw() {
   if (!map) { map = makeMap(); chariot = makeChariot(map, 2000); lookAround(map, to => { follow = to; if (to) { framed = ''; draw(); } }); }
   if (ride) {
     const on = !ride.over; $('driver').hidden = $('hail').hidden = !on; if (on) say('eta', eta()); $('walk').hidden = !aim; draw_bill();
-    if (on && car) chariot.move(car); else chariot.forget();
-  } else billed = '';
+    const c = chariot_at || car; if (on && c) chariot.move(c); else chariot.forget();
+  } else { billed = ''; if (chariot_at) chariot.move(chariot_at); else chariot.forget(); }
   map.invalidateSize();
   const spot = me.spot, s = ride ? ride.me : start() || (typed ? null : spot), wide = !ride && here() && me.round; shade(ride ? null : typed && typed.line);
   mePin = pin_at(mePin, s, ''); endPin = pin_at(endPin, ride ? aim && aim.end ? null : ride.goal : going, 'end'); aimPin = pin_at(aimPin, aim, 'goal');
   if (wide) { round ||= L.circle(wide, { interactive: false, className: 'area', radius: 1 }).addTo(map); round.setLatLng(wide).setRadius(wide.acc); } else if (round) { round.remove(); round = null; }      // how rough it is
   const way = aim ? [ride.me, ...aim.way] : []; trail ||= L.polyline(way, { interactive: false, className: 'trail' }).addTo(map); trail.setLatLngs(way);
   /* The map moves when there is something new to see, so one the rider dragged stays put. */
-  const all = ride ? (ride.over || !(way.length || car) ? [ride.me] : [...way, car].filter(Boolean)) : s && going && metres(s, going) < 2 * FAR ? [s, going] : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null;
-  const away = ride && !ride.over && car && !map.getBounds().pad(-.12).contains(car), key = ride ? ride.over || (aim ? aim.lat + ' ' + aim.lng : 'none') : JSON.stringify(wide ? wide : all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3)));
+  const cart = chariot_at || car, all = ride ? (ride.over || !(way.length || cart) ? [ride.me] : [...way, cart].filter(Boolean)) : s && going && metres(s, going) < 2 * FAR ? [s, going] : chariot_at && !typed ? [s, chariot_at].filter(Boolean) : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null;
+  const away = ride && !ride.over && cart && !map.getBounds().pad(-.12).contains(cart), key = ride ? ride.over || (aim ? aim.lat + ' ' + aim.lng : 'none') : JSON.stringify(wide ? wide : all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3)));
   if (key === framed && !away || (ride && !follow)) return; framed = key;
   map.fitBounds(all ? all.getCenter ? all : L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 150], paddingBottomRight: ride ? [50, 60] : [30, 40] });
 }
@@ -289,13 +330,13 @@ function draw() {
 $('stars').innerHTML = [0, 1, 2, 3, 4].map(i => `<path transform="translate(${11 + i * 24} 11)" d="M0-11L3.200-3.600 11-3.400 5 1.800 7 9.600 0 5.200-7 9.600-5 1.800-11-3.400-3.200-3.600Z" fill="#f5b301"/>`).join('');
 $('sign').onclick = () => $('terms').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
 
-document.addEventListener('visibilitychange', () => { if (ride) step(); else draw(); });
+document.addEventListener('visibilitychange', () => { if (ride) { step(); tell(); } else draw(); find_chariot(); });
 addEventListener('pageshow', e => { if (e.persisted) { if (ride) step(); else draw(); } });
 if (location.hash === '#reset') { note(KEY, null); history.replaceState(null, '', location.pathname); }
 draw_offer();
 if (!elsewhere) { 
   if (mine) { note('gryft.krewe', mine.trim()); history.replaceState(null, '', location.pathname + location.hash); }
-  const k = parse(KEY, null); if (G.server) pay_up();
+  enter(); const k = parse(KEY, null); if (G.server) pay_up();
   if (k && k.goal && k.me && k.fees && Math.abs(Date.now() - k.since) < HELD && !(QUICK && k.mode !== 'krewe')) { ride = k; be(k.mode || 'play'); go_on(); } else { be(mode); if (mode === 'waiting') knock(); }
 }
 }

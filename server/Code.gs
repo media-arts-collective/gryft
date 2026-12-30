@@ -13,19 +13,22 @@
 
 /* ---------- the settings: every number that may change ---------- */
 const SET = {
-  /* Money is in cents. A ride is about this price, give or take: 1 or 2 cents. */
-  ride: { price: 1, noise: 1 },
+  /* Money is in cents. A ride, by how many are waiting: from this many on, about this price, give or
+     take. The same steps as `surge` in docs/config.js, which the pretend ride uses. */
+  ride: [{ from: 0, price: 1, noise: 1 }, { from: 3, price: 500, noise: 10 }, { from: 6, price: 1000, noise: 20 }],
+  crowd: true,                 // part of who is waiting is made up, as the terms say. false: only riders count
   /* After the cents, by chance: a small raised fraction, as at a gas station, or a bar over the
      last digit, which then repeats for ever. For the eye only: a card is charged the whole cents. */
   tails: ['9/100', 'bar'],
   held: 3600,                  // seconds the price on a rider's screen stays theirs
-  /* For the X, and for not walking. Once each per ride at most, as the terms say. */
+  /* For the X, and for not walking. Once each per ride at most, and neither when the driver picks
+     the rider up, as the terms say. */
   fees: { cancel: 500, still: 500 },
   on: 3600,                    // seconds the driver's switch stays on by itself
   day: 86400,                  // seconds that the one long window lasts, see day()
   /* The terms that count, by the name tools/terms.mjs gives them, which has a fingerprint of
      every word in it. No tick for exactly these, and no ride. */
-  terms: 'gryft 298caef2e61bcd3a',
+  terms: 'gryft 48f5b03b1264bfd0',
   /* The loot box: drawn from least to most. lean: 1 is even odds, and higher leans to the most.
      A rider may type another amount instead, from least to top. */
   loot: { least: 500, most: 2000, lean: 4, top: 10000 },
@@ -37,14 +40,14 @@ const SET = {
     { to: 'Autism Society of Greater New Orleans', odds: 5, on: true, wish: 'sensory friendly art' },
   ],
   fee: { part: 1 / 12, shown: '8.33', bar: true },            // NOMAC's part of it, and how that is written. null, and there is none
-  least: 50,                   // Stripe takes nothing smaller, so a ride with no fee costs nothing
+  least: 50,                   // Stripe takes nothing smaller, so a cheap ride with no fee costs nothing
   tries: 30,                   // refused cards in ten minutes, all phones together, against people testing stolen ones
 };
 
 const DB = 'https://gryft-afb35-default-rtdb.firebaseio.com/', SITE = 'gryft.kreweofvaporwave.com';
 /* The krewe's links: the site's address with ?krewe= and a long random code. These are their
    fingerprints (SHA-256), which can't be turned back into them. Never put a code or a link here.
-   Take a line out, and every phone that used that link gets the free walk. */
+   Take a line out, and every phone that used that link gets the pretend ride. */
 const KREWE = ['b0e81631ea92beae0c6e0ce1bd41828cb4d530217627ddc6be79c9d4cbfa325b'];
 const HALFDAY = 43200000, NOW = { '.sv': 'timestamp' };
 const ID = /^[0-9a-f]{32}$/;
@@ -81,7 +84,7 @@ function db(method, path, body) {
 /* ---------- the door: the switch, and who is krewe ----------
    A driver's login writes the time under /switch, with the name that loot boxes are given in.
    An hour later it is off by itself. day() writes until as well, which no login can, and then it
-   is off at that time. Everyone who isn't krewe gets the free walk, always. */
+   is off at that time. Everyone who isn't krewe gets the pretend ride, always. */
 const lit = s => !!s && (Date.now() - s.at < SET.on * 1000 || (s.until > Date.now() && s.until - s.at <= SET.day * 1000));
 function door(q, at) {
   const on = at.base ? q.on !== false : lit(db('get', 'switch'));      // a test needs no switch
@@ -89,13 +92,18 @@ function door(q, at) {
 }
 /* In test mode the code is just the word trial, so that a real one is never typed into a test. */
 const krewe = q => typeof q.krewe === 'string' && (q.trial === true ? q.krewe === 'trial' : KREWE.includes(sha(q.krewe.trim())));
+/* Who is waiting: krewe riders whose ride is on right now, and the made up part, which goes up and
+   down with the clock, the same as on the pages (docs/lib/surge.js). A test counts no riders. */
+const crowd = ms => { const t = ms / 60000; return Math.max(0, Math.min(8, Math.round(2.6 + 3 * Math.sin(t / 7) + 2.4 * Math.sin(t / 2.9 + 1)))); };
+const riders = () => Object.values(db('get', 'riders') || {}).reduce((n, l) => n + Object.values(l).filter(r => !r.picked && Date.now() - r.at < 900000).length, 0);
+const waiting = at => (SET.crowd ? crowd(Date.now()) : 0) + (at.base ? 0 : riders());
 /* The price is drawn when a krewe phone opens the page, and it's theirs for an hour. It comes back
    signed, so nothing is stored and no phone can make up its own. */
 const secret = () => prop('SECRET') || locked(() => { if (!prop('SECRET')) props().setProperty('SECRET', sha(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid())); return prop('SECRET'); });
 const sign = (at, cents, tail, until) => sha([secret(), at.base, cents, tail, until, secret()].join('|'));
 const drawTail = () => SET.tails[Math.floor(dice() * SET.tails.length)] || '';
 function price(at) {
-  const s = SET.ride, cents = Math.max(1, s.price - s.noise + Math.floor(dice() * (2 * s.noise + 1))), tail = drawTail(), until = Date.now() + SET.held * 1000;
+  const n = waiting(at), s = SET.ride.filter(x => n >= x.from).pop(), cents = Math.max(1, s.price - s.noise + Math.floor(dice() * (2 * s.noise + 1))), tail = drawTail(), until = Date.now() + SET.held * 1000;
   return { price: cents, tail, until, sig: sign(at, cents, tail, until), hold: hold(cents), fees: SET.fees, terms: SET.terms, key: at.pub };
 }
 /* The most that a ride can cost: the ride, and each fee once. This much is held on the card, and
@@ -164,8 +172,8 @@ function ride(q, at) {
   db('patch', path, { held: true }); return { ok: true, price: rec.price, tail: rec.tail };
 }
 /* The end of it, there or by the X. fees: which of the two the page counted. Takes the ride and
-   the fees out of the hold, and the rest is let go. With no fee there is nothing to take, since
-   Stripe takes nothing under fifty cents. What is owed is noted first, so if this stops halfway,
+   the fees out of the hold, and the rest is let go. Under fifty cents nothing is taken, since
+   Stripe takes no less. What is owed is noted first, so if this stops halfway,
    the next try takes the same. */
 function end(q, at) {
   if (!ID.test(q.id)) return { error: 'id' };
@@ -302,6 +310,6 @@ function day() {
 }
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, ready, db, lit, door, krewe, secret, sign, drawTail, price, hold, stripe, settled, look, charge, allow, ride, end, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, day, mark];
+  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, ready, db, lit, door, krewe, crowd, riders, waiting, secret, sign, drawTail, price, hold, stripe, settled, look, charge, allow, ride, end, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, day, mark];
   return sha((all.map(String).join('') + JSON.stringify([SET, DB, SITE, KREWE, HALFDAY, NOW]) + ID).replace(/\s+/g, '')).slice(0, 12);
 }

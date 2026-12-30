@@ -9,7 +9,7 @@ const yes=r=>r.s===200, no=r=>r.s===401;
 await admin('PUT','',null);
 const d=await user('d'+Date.now()+'@example.com'), x=await user('x'+Date.now()+'@example.com');
 await admin('PUT','drivers/'+d.localId,true); const D=d.idToken, X=x.idToken;
-ok('no ride: rider reads empty', yes(await q('GET','ride')));
+ok('nobody but the driver reads the ride', no(await q('GET','ride')));
 ok('no ride: nobody can hail', no(await q('PUT','hails/'+id,spot)));
 ok('stranger cannot set the ride', no(await q('PUT','ride',spot)));
 ok('signed-in non-driver cannot set the ride', no(await q('PUT','ride',spot,X)));
@@ -21,7 +21,7 @@ const w=await q('PUT','ride',spot,D); ok('driver sets the ride', yes(w)); consol
 ok('driver cannot backdate it', no(await q('PUT','ride',{...spot,at:5},D)));
 ok('nothing extra fits in the ride', no(await q('PUT','ride',{...spot,name:'x'},D)));
 ok('ride must be near New Orleans', no(await q('PUT','ride',{...spot,lat:40},D)));
-ok('anyone reads a live ride', yes(await q('GET','ride')));
+ok('not a live one either', no(await q('GET','ride')) && no(await q('GET','ride',undefined,X)) && yes(await q('GET','ride',undefined,D)));
 ok('nobody reads the whole database', no(await q('GET','')));
 ok('rider hails', yes(await q('PUT','hails/'+id,spot)));
 ok('hail with a guessable name refused', no(await q('PUT','hails/bob',spot)));
@@ -83,5 +83,14 @@ ok('driver sets lux', yes(await q('PUT','pass','lux',D))&&(await q('GET','pass')
 ok('no other word, number or list fits', no(await q('PUT','pass','free',D))&&no(await q('PUT','pass','',D))&&no(await q('PUT','pass',1,D))&&no(await q('PUT','pass',true,D))&&no(await q('PUT','pass',{a:'lux'},D))&&no(await q('PUT','pass/a','lux',D)));
 ok('stranger cannot clear the pass', no(await q('DELETE','pass'))&&no(await q('DELETE','pass',undefined,X)));
 ok('driver can clear it', yes(await q('DELETE','pass',undefined,D))&&(await q('GET','pass')).v===null);
-ok('after the ride: empty', (await q('GET','ride')).v===null);
+ok('after the ride: empty', (await q('GET','ride',undefined,D)).v===null);
+/* Krewe phones: the real chariot, and their own place after Ride. door: a name only a krewe link gives. */
+const door='a'.repeat(64), wrong='b'.repeat(64), P='krewe/'+door, Z='riders/'+door+'/'+id; await admin('PUT','doors/'+door,true);
+ok('only drivers read the list of doors, and nobody writes it', no(await q('GET','doors'))&&no(await q('GET','doors',undefined,X))&&(await q('GET','doors',undefined,D)).v[door]===true&&no(await q('PUT','doors/'+wrong,true,D))&&no(await q('PUT','doors/'+wrong,true)));
+ok('a krewe phone may look, and there is nothing yet', yes(await q('GET',P))&&(await q('GET',P)).v===null); ok('a wrong name sees nothing', no(await q('GET','krewe/'+wrong))&&no(await q('GET','krewe'))&&no(await q('GET','krewe',undefined,X)));
+ok('only the driver shares the chariot, and only at a real door', no(await q('PUT',P,spot))&&no(await q('PUT',P,spot,X))&&yes(await q('PUT',P,spot,D))&&no(await q('PUT','krewe/'+wrong,spot,D))&&no(await q('PUT',P,{...spot,name:'x'},D))); ok('and the krewe phone sees it', (await q('GET',P)).v.lat===spot.lat);
+await admin('PUT',P,{...spot,at:Date.now()-301000}); ok('not when it is older than five minutes', no(await q('GET',P))); ok('the driver takes it away, all at once', no(await q('DELETE','krewe'))&&yes(await q('DELETE','krewe',undefined,D))&&(await q('GET',P)).v===null);
+ok('a krewe rider sends where they are', yes(await q('PUT',Z,spot))&&yes(await q('PUT',Z,{...spot,place:'Royal & Frenchmen'}))); ok('no other phone can', no(await q('PUT','riders/'+wrong+'/'+id,spot))&&no(await q('PUT','riders/'+door+'/bob',spot))&&no(await q('PUT',Z,{...spot,msg:'hi'}))&&no(await q('PUT',Z,{...spot,at:5}))&&no(await q('PUT',Z,{...spot,picked:true})));
+ok('only the driver lists them', no(await q('GET','riders'))&&no(await q('GET','riders/'+door))&&no(await q('GET','riders',undefined,X))&&(await q('GET','riders',undefined,D)).v[door][id].place==='Royal & Frenchmen'); ok('nobody marks themselves picked up', no(await q('PUT',Z,{picked:true,at:now}))&&no(await q('PUT',Z,{picked:true,at:now},X)));
+ok('the driver marks one picked up, and their place is gone', yes(await q('PUT',Z,{picked:true,at:now},D))&&(await q('GET',Z)).v.lat===undefined&&(await q('GET',Z)).v.picked===true); ok('the phone can no longer put its place back, only take the mark away', no(await q('PUT',Z,spot))&&yes(await q('DELETE',Z))&&(await q('GET',Z)).v===null); await admin('PUT','doors',null); ok('a door taken away: shut', no(await q('GET',P))&&no(await q('PUT',Z,spot)));
 console.log(bad?bad+' FAILED':'all passed'); process.exit(bad?1:0);

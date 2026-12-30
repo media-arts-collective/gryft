@@ -11,7 +11,7 @@
      the bank ask first. Any later date, any three digits, any zip code. -->
 <pre id="told"></pre>
 <script type="module">
-import { page as live, OPEN } from '../tools/modes.mjs';
+import { page as live } from '../tools/modes.mjs';
 const q = new URLSearchParams(location.search), me = location.pathname, which = q.has('tip') ? 'tip/' : q.has('refund') ? 'refund/' : '';
 if (q.get('at')) sessionStorage.setItem('at', q.get('at')); if (q.has('guest')) localStorage.removeItem('gryft.krewe'); else localStorage.setItem('gryft.krewe', 'trial');
 const at = sessionStorage.getItem('at') || '', base = new URL('../docs/' + which, location.href).href;
@@ -19,7 +19,6 @@ if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(at)) docume
 else {
   if (q.has('at')) history.replaceState(null, '', me + location.hash);
   let t = live(await (await fetch(base + 'index.html', { cache: 'no-store' })).text(), true);
-  if (!t.includes(OPEN)) throw new Error('the page does not open up');
   t = t.replace(/(<script src="[./]*config\.js[^>]*><\/script>)/, `$1<script>Object.assign(window.GRYFT,{server:${JSON.stringify(at)},trial:{trial:true}})<\/script>`)
     .replaceAll("location.href = 'tip/'", `location.href = '${me}?tip'`).replaceAll("location.href = '../' + (location.hash === '#fast' ? '#fast' : '')", "location.href = '../'").replaceAll("location.href = '../'", `location.href = '${me + location.hash}'`)
     .replace('<head>', `<head><base href="${base}">`);
