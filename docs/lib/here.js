@@ -12,8 +12,9 @@ const SHARP = 150, LOOSE = 3000;
 function pickup(box, { busy = () => false, changed = () => {} } = {}) {
   const G = navigator.geolocation; let fix = null, place = null, auto = '', watch = null, wanted = false, no = !G, fails = 0, later = 0, typing = false, named = null, wait = [];
   const answer = () => { const l = wait; wait = []; for (const f of l) f(!!place); };
+  function dot() { const open = wanted && !place && !box.value, seeking = open && !no && !fix; box.classList.toggle('seeking', seeking); box.classList.toggle('off', open && !seeking); }
   function show() {
-    const seeking = wanted && !place && !no && !(fix && !place); box.classList.toggle('seeking', seeking); box.classList.toggle('off', !place && !seeking && wanted);
+    dot();
     if (busy() || typing || (box.value && box.value !== auto)) return;
     const t = place ? place.name : ''; if (t === box.value) { auto = t; return; }
     auto = box.value = t; if (document.activeElement === box) box.select();
@@ -37,7 +38,7 @@ function pickup(box, { busy = () => false, changed = () => {} } = {}) {
   function stop() { clearTimeout(later); if (watch !== null) G.clearWatch(watch); watch = null; }
   const again = () => { if (!G || place) return; no = false; fails = 0; start(true); show(); };
   box.addEventListener('pointerup', () => { if (!box.value && no) again(); });
-  box.addEventListener('input', () => { typing = document.activeElement === box; }); box.addEventListener('blur', () => { typing = false; show(); });
+  box.addEventListener('input', () => { typing = document.activeElement === box; dot(); }); box.addEventListener('blur', () => { typing = false; show(); });
   return {
     want(on) { if (on === wanted) return; wanted = on; if (on) { if (!no) start(true); } else stop(); show(); },
     ask: () => new Promise(done => { if (place) { show(); done(true); return; } wait.push(done); wanted = true; again(); setTimeout(answer, 9000); if (!G) answer(); }),
