@@ -2,11 +2,11 @@
 
 A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-**The site charges nobody.** One word, one press, three pages. The first page looks like any ride app: where you are, where you're going, a price, Ride. What it really is stands only in the terms, folded away beside Ride, with a box to tick before Ride works. On page 2 a driver is on the way: the chariot on its map isn't real and never arrives, the clock runs later, and the pickup spot walks you to where you're going, one safe street corner at a time. Standing still and the X each add a pretend $5. Page 3 is a pretend loot box that opens by itself. The pages send nothing: their first lines forbid the browser any connection, and what you type stays on the phone. The same ride with the joke out in the open, a burst, a hand and a crossed out price, is at `/free`.
+**The site charges nobody.** One word, one press, three pages. The first page looks like any ride app: where you are, where you're going, a price, Ride. What it really is stands only in the terms, folded away beside Ride, with a box to tick before Ride works. On page 2 a driver is on the way: the chariot on its map isn't real and never arrives, the clock runs later, and the pickup spot walks you to where you're going, one safe street corner at a time. The price falls with the walk, to $0.00 at the end of it. The X costs the full price, and says so in a number before it counts. Page 3 is a pretend loot box that opens by itself. The pages send nothing: their first lines forbid the browser any connection, and what you type stays on the phone. The same ride with the joke out in the open, a burst, a hand and a crossed out price, is at `/free`.
 
 **The pickup box fills itself in** with the nearest address, worked out on the phone from the lists in `docs/lib/`, all over New Orleans (`docs/lib/here.js`). A rough position gives the nearest corner, or the block. Too rough, turned down, or out of town: the box stays empty and its dot is crossed out. An empty box asks again when it's tapped, and so does Ride. Rides start only between the French Quarter and the Industrial Canal, where the streets are known to be safe to walk, so an address anywhere else turns red on Ride.
 
-**The price goes by how many are waiting** (`docs/lib/surge.js`, numbers in `docs/config.js`): a cent or two, about $5 from 3, about $10 from 6, with a little noise, and an ending like a gas station's or a repeating bar. The number waiting is made up from the clock, the same on every phone, and for charged rides the krewe riders who really wait are added. Nothing on the page says why the price moves.
+**The price.** A charged ride costs what people book it at, see Real charging. The pretend one goes up and down around $10 in steps of a tenth, by the clock, the same on every phone (`docs/lib/surge.js`). Both end like a gas station's price or in a repeating bar, and a card is charged the plain cents.
 
 **The linter.** `node tools/lint.mjs` counts the words people see, the pages, and the buttons with words. More than a tenth of the 36 words there were on December 30, 2026, a fourth page or a second button, and it fails. `node tools/publish.mjs <pull request>` runs it on what would go live, and merges only if it passes. Publish no other way.
 
@@ -20,12 +20,11 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 | Driver, with a login | `gryft.kreweofvaporwave.com/driver/` |
 | The loot box, no real money | `gryft.kreweofvaporwave.com/tip/` |
 
-To show it without walking, on either page: open the address with `#fast` at the end, and type where to. The dot walks by itself, fifteen times as fast. On the first page `#surge` does the same, and until Ride is pressed the price climbs and falls with 0 to 8 people waiting. `#reset` starts over.
+To show it without walking, on either page: open the address with `#fast` at the end, and type where to. The dot walks by itself, fifteen times as fast. On the first page `#surge` does the same, and until Ride is pressed the price climbs and falls. `#reset` starts over.
 
-- The numbers are in `docs/config.js`: the prices, the two fees, how long standing still takes.
 - The terms are in `docs/lib/terms.js`, and the krewe's in `docs/lib/terms-paid.js`. `tools/terms.mjs` makes both.
 - `docs/lib/walks.js` has the streets between the corners, and the interstate, rail tracks and water that no walk crosses, except over the tracks at Press Street on the sidewalks of St Claude and Chartres. `docs/lib/walk.js` finds the way. Walks go from the French Quarter to the Industrial Canal and back to about North Broad, two miles at most.
-- Tests: `test/scam.html` in a browser for both pages and the pickup box, `test/charge.html` for charging with a pretend Stripe, `node test/server-local.mjs` for the server, `node test/here-local.mjs` for the nearest address, and `node test/walk-local.mjs` for thousands of walks. `test/look.html` shows a page from a pretend place.
+- Tests: `test/scam.html` in a browser for both pages and the pickup box, `test/charge.html` for charging with a pretend Stripe, `node test/server-local.mjs` for the server, `node test/driver-local.mjs` for the driver page, `node test/here-local.mjs` for the nearest address, and `node test/walk-local.mjs` for thousands of walks. `test/look.html` shows a page from a pretend place.
 
 **Real charging is built and switched off.** `server` in `docs/config.js` is empty, so nobody is charged. `server/Code.gs`, `docs/refund/` and `tools/live.mjs` belong to it.
 
@@ -33,8 +32,8 @@ To show it without walking, on either page: open the address with `#fast` at the
 
 Paid rides can really be picked up. For phones that opened the krewe link, with `rides: true` in `docs/config.js` (`node tools/live.mjs rides on`, or `rides off`, then publish), whether charging is on or not:
 
-- From Ride until the ride ends, the phone sends where it is, or the place they typed. Only the driver sees it, as a rider on the map. Two presses there: picked up, and the ride ends with neither $5 fee.
-- The chariot on their map stays the made up one. Their terms say all of this.
+- From Ride until the ride ends, the phone sends where it is, or the place they typed. Only the driver sees it, as a rider on the map. Two presses there: picked up. While nobody is charged that ends the ride.
+- While nobody is charged the chariot on their map stays the made up one. A booking that is paid for buys the real one, see below. Their terms say all of this.
 
 Lux phones (`/lux/`) see the real chariot whenever the driver's page shares it, and ride free. Any other phone, `/free`, `#fast` and `#surge` ask and send nothing.
 
@@ -51,9 +50,22 @@ For the krewe only, and only while somebody has it switched on. A phone is charg
 3. The phone has opened a krewe link. The server knows only the links' fingerprints.
 4. The rider ticked the terms, exactly the version the server knows. The tick is kept with its time, in the database and in Stripe.
 
-Everybody else gets the pretend ride on the same page, and so does the krewe while it's off. Only a real charge shows a card form. Its price comes from the server, by the number waiting, and the price on the screen when Ride is pressed is the one that counts.
+Everybody else gets the pretend ride on the same page, and so does the krewe while it's off. Only a real charge shows a card form. Its price comes from the server, and the price on the screen when Ride is pressed is the one that counts.
 
-Ride puts a hold on the card for the most a ride can cost: that price, and each $5 fee once. At the end the ride and the fees are taken out of the hold, and the rest is let go. Less than 50 cents costs nothing, because Stripe doesn't take it. No card is kept. The loot box is a payment of its own, with a press on its amount. The refund page gives back everything that was paid for a ride.
+**The price is demand.** It opens at $10. Each paid booking puts it up by a tenth, and each day takes a tenth off, a little at a time, so one booking a day keeps it where it is. No floor and no ceiling. Under 50 cents there is no hold and no charge, because Stripe takes no less, but the last screen shows the amount all the same. At $100, which only a fault should reach, the server takes no more bookings until a driver presses the red $100 on the driver page, and then it's $10 again. The numbers are `open`, `step` and `stop` in `server/Code.gs`.
+
+**A ride never costs more than the price at the press.** That much is held on the card.
+
+- No chariot out: they wait on the ride's page, and the ride begins when one starts sharing. After an hour of waiting the hold is let go, and everything is free from then on.
+- Then they get where the chariot is, from the server and only now, and the walk to it. Half of the price is for the chariot coming to get them, by the share of that way that they didn't walk. The other half is for taking them there, by how much closer it took them. The price on the screen only falls.
+- Picked up: within 40 metres for 12 seconds, or the driver's two presses. More than 90 metres away for 45 seconds, and the ride is over, with a countdown.
+- Within 35 metres of the destination for 12 seconds: over, too, wherever the chariot is. Never picked up, and it's free.
+- The X, or an hour with a chariot out and neither of the two reached: the full price.
+- The server works it all out from the two places, never from an amount that a page sends. A fix rougher than 100 metres, or a jump faster than any chariot that the next fix doesn't repeat, counts for nothing. A phone with no signal keeps its places and sends them later.
+- A phone that goes dark: after two hours the ride ends, for what the chariot had done until then and never more than $5. The hour above runs only while the phone is heard from.
+- A typed place has no real position, so only the X or the hour costs anything.
+
+Stripe's payment says the day, how the ride ended, and the driver's name as saved on the driver page (`day`, `end`, `driver`), so that the drivers can be paid by hand. No card is kept. The loot box is a payment of its own, with a press on its amount. The refund page gives back everything that was paid for a ride.
 
 ### Put the server in place
 
@@ -61,18 +73,18 @@ Ride puts a hold on the card for the most a ride can cost: that price, and each 
 2. Project Settings > Script properties: `TEST_KEY` and `TEST_PUBLIC`, Stripe's test pair, then `STRIPE_KEY` and `STRIPE_PUBLIC`, the live pair. The live secret key (it may start with `rk_live_` or `sk_live_`) is a limited one that can write PaymentIntents, Charges and Refunds, and Payment method domains, and do nothing else. No key goes anywhere but here.
 3. Run `start`, and allow what Google asks. The log says what works. Its first line, `code:` and twelve letters and digits, is the last line but one of `node test/server-local.mjs` when the code in Google is the code here.
 4. Deploy > New deployment > Web app, run as yourself, open to anyone. After a change to the code: Manage deployments > edit > New version, and the address stays.
-5. Publish `database.rules.json`, which has a line for the switch.
+5. Publish `database.rules.json`, which has lines for the switch and the price.
 
 ### Try it with Stripe's test cards
 
-`test/pay.html` says how. It works while real charging is off, and no real money moves.
+`test/real.html?at=<the server's address>` rides every kind of ride against the server and Stripe's test mode by itself. `test/pay.html` is the page itself, for typing test cards. Both work while real charging is off, and no real money moves.
 
 ### Switch it on, and off
 
 - `node tools/live.mjs <the server's address>` sets the pages to use the server. Then a pull request and `tools/publish.mjs`. `node tools/live.mjs off` goes back to the prototype.
-- `OPEN` = `yes` in the script's properties lets krewe phones be charged. Any other value stops it at once.
+- `OPEN` = `yes` in the script's properties lets krewe phones be charged. Any other value stops it at once. `day` sets it.
 - On the driver page, the name for the loot boxes, then `$`. Press again for off.
-- One window of 24 hours, for testing with real cards: with `OPEN` on `yes`, run `day` in the script. The log says until when. It ends by itself, or sooner with `$` or `OPEN`. It works once: `DAY` in the properties says when that was.
+- One window of 24 hours, for testing with real cards: run `day` in the script. The log says until when. It ends by itself, or sooner with `$` or `OPEN`. It works once: `DAY` in the properties says when that was.
 - The address with `#fast` or `#surge` always plays the pretend ride, fifteen times as fast, with charging on or off. It's for showing Gryft to somebody.
 - `owed` in the script says in its log what each charity is owed. `beat` runs every hour by itself, and lets go of the hold of a phone that went away.
 - A new version of the terms: `node tools/terms.mjs --paid <terms.json>`, which also tells the server's code. Then a new version of the deployment.

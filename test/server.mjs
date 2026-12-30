@@ -26,6 +26,9 @@ function pretendStripe() {
     const u = new URL(path, 'http://x/'), no = (c, e) => [c, { error: e }]; s.asked.push(method + ' ' + u.pathname);
     if (s.off) return no(500, { type: 'api_error' }); if (!/^Bearer [rs]k_(live|test)_good/.test(h.Authorization)) return no(401, { type: 'invalid_request_error', message: 'key' });
     if (method === 'post' && u.pathname === '/payment_intents') {
+      if (Object.keys(f).some(k => /^(payment_method_types|automatic_payment_methods)/.test(k)) || f['allowed_payment_method_types[0]'] !== 'card') return no(400, { type: 'invalid_request_error', message: 'not in this version' });      // as Stripe says since 2026-09-30
+      if (f.confirm && f.confirmation_token === 'ctoken_none') return no(s.lock === 'tokens' ? 403 : 400, { code: 'resource_missing' });
+      if (!(+f.amount >= 50)) return no(400, { code: 'amount_too_small' });
       const k = h['Idempotency-Key'], same = JSON.stringify(f); if (k && s.once[k]) return s.once[k][0] === same ? [200, show(s.all[s.once[k][1]])] : no(400, { type: 'idempotency_error' });
       const p = { id: id('pi'), client_secret: id('secret'), currency: f.currency, capture_method: f.capture_method, status: 'requires_payment_method', metadata: {}, charged: 0 }; write(p, f);
       s.all[p.id] = p; if (k) s.once[k] = [same, p.id]; return [200, show(p)];
@@ -33,14 +36,14 @@ function pretendStripe() {
     if (u.pathname === '/customers') return s.more ? [200, { data: [] }] : no(403, { type: 'invalid_request_error' });
     if (u.pathname === '/payment_intents') return [200, { data: Object.values(s.all).map(show), has_more: false }];
     if (u.pathname === '/payment_method_domains') { s.domain = f.domain_name; return [200, {}]; } if (u.pathname === '/charges') return [200, { data: [] }];
-    if (u.pathname === '/refunds') { const p = s.all[f.payment_intent]; if (h['Idempotency-Key'] !== 'back-' + p.id) return no(400, {}); if (!p.refunded) { p.refunded = true; s.backs.push(p); } return [200, {}]; }
+    if (u.pathname === '/refunds') { const p = s.all[f.payment_intent]; if (s.lock === 'refunds') return no(403, {}); if (!p) return no(404, { code: 'resource_missing' }); if (h['Idempotency-Key'] !== 'back-' + p.id) return no(400, {}); if (!p.refunded) { p.refunded = true; s.backs.push(p); } return [200, {}]; }
     const [, , pi, act] = u.pathname.split('/'), p = s.all[pi]; if (!p) return no(404, { code: 'resource_missing' }); if (method === 'get') return [200, show(p)];
     if (act === 'cancel') { if (p.status === 'canceled' || p.status === 'succeeded') return no(400, { code: 'payment_intent_unexpected_state' }); p.status = 'canceled'; s.freed.push(p); return [200, show(p)]; }
-    if (act === 'capture') { if (p.status !== 'requires_capture') return no(400, { code: 'payment_intent_unexpected_state' }); if (+f.amount_to_capture > p.amount || +f.amount_to_capture < 50) return no(400, { code: 'amount' }); p.taken = +f.amount_to_capture; p.metadata.fees = f['metadata[fees]']; p.status = 'succeeded'; if (s.lose) { s.lose = false; return no(500, {}); } return [200, show(p)]; }
+    if (act === 'capture') { if (p.status !== 'requires_capture') return no(400, { code: 'payment_intent_unexpected_state' }); if (+f.amount_to_capture > p.amount || +f.amount_to_capture < 50) return no(400, { code: 'amount' }); p.taken = +f.amount_to_capture; for (const k of ['end', 'day', 'driver']) p.metadata[k] = f['metadata[' + k + ']']; p.status = 'succeeded'; if (s.lose) { s.lose = false; return no(500, {}); } return [200, show(p)]; }
     if (p.status === 'requires_capture' && act) return no(400, { code: 'payment_intent_unexpected_state' });
     if (['succeeded', 'canceled'].includes(p.status)) return no(400, { code: 'payment_intent_unexpected_state' });
     if (!act) { write(p, f); return [200, show(p)]; }
-    if (f.confirmation_token === 'ctoken_ok') { p.status = p.capture_method === 'manual' ? 'requires_capture' : 'succeeded'; p.charged++; } else if (f.confirmation_token === 'ctoken_bank') p.status = 'requires_action'; else if (f.confirmation_token === 'ctoken_declined') { p.status = 'requires_payment_method'; return no(402, { type: 'card_error', message: 'Your card was declined.' }); } else return no(400, { code: 'resource_missing' });
+    if (f.confirmation_token === 'ctoken_ok' || f.payment_method === 'pm_card_visa') { p.status = p.capture_method === 'manual' ? 'requires_capture' : 'succeeded'; p.charged++; } else if (f.confirmation_token === 'ctoken_bank') p.status = 'requires_action'; else if (f.confirmation_token === 'ctoken_declined') { p.status = 'requires_payment_method'; return no(402, { type: 'card_error', message: 'Your card was declined.' }); } else return no(400, { code: 'resource_missing' });
     return [200, show(p)];
   };
   return s;
@@ -48,7 +51,7 @@ function pretendStripe() {
 
 /* The script, with a database from fake.mjs. more: text run after it, inside it. */
 export function makeServer(code, db, settings = {}) {
-  const store = new Map(Object.entries({ STRIPE_KEY: 'rk_live_good', STRIPE_PUBLIC: 'pk_live_x', OPEN: 'yes', ...settings })), cache = new Map(), me = { stripe: pretendStripe(), triggers: [], pushes: [], log: [], store, away: false }; let held = false;
+  const store = new Map(Object.entries({ STRIPE_KEY: 'rk_live_good', STRIPE_PUBLIC: 'pk_live_x', OPEN: 'yes', ...settings })), cache = new Map(), me = { stripe: pretendStripe(), triggers: [], pushes: [], log: [], store, away: false, later: 0 }; let held = false;
   const reply = (c, v) => ({ getResponseCode: () => c, getContentText: () => JSON.stringify(v ?? null) });
   const fetch = (url, o = {}) => {
     if (url.startsWith('https://api.stripe.com/v1/')) return reply(...me.stripe.answer(o.method || 'get', url.slice(26), o.payload, o.headers));
@@ -62,10 +65,10 @@ export function makeServer(code, db, settings = {}) {
     CacheService: { getScriptCache: () => ({ get: k => { const c = cache.get(k); return c && c[1] > now() ? c[0] : null; }, put: (k, v, s) => { if (s > 21600) throw new Error('six hours at most'); cache.set(k, [v, now() + s * 1000]); } }) },
     LockService: { getScriptLock: () => ({ waitLock() { if (held) throw new Error('waits for itself'); held = true; }, releaseLock() { held = false; } }) },
     ContentService: { MimeType: { JSON: 1 }, createTextOutput: t => ({ setMimeType: () => t }) },
-    Utilities: { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 }, getUuid: uuid, computeDigest: (a, t) => sha256(new TextEncoder().encode(t)), base64EncodeWebSafe: b => btoa(String.fromCharCode(...b.map(x => (x + 256) % 256))).replace(/\+/g, '-').replace(/\//g, '_'), newBlob: t => ({ getBytes: () => utf(t) }) },
-    Date: class extends Date { static now() { return Math.round(now()); } }, console: { log: (...a) => me.log.push(a.join(' ')), error: (...a) => me.log.push('ERROR ' + a.join(' ')) },
+    Utilities: { formatDate: (d, z) => new Intl.DateTimeFormat('en-CA', { timeZone: z }).format(d), DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 }, getUuid: uuid, computeDigest: (a, t) => sha256(new TextEncoder().encode(t)), base64EncodeWebSafe: b => btoa(String.fromCharCode(...b.map(x => (x + 256) % 256))).replace(/\+/g, '-').replace(/\//g, '_'), newBlob: t => ({ getBytes: () => utf(t) }) },
+    Date: class extends Date { static now() { return Math.round(now()) + me.later; } }, console: { log: (...a) => me.log.push(a.join(' ')), error: (...a) => me.log.push('ERROR ' + a.join(' ')) },
   };
-  const f = new Function(...Object.keys(world), code + '\nreturn { doPost, doGet, beat, start, day, owed, overdue, drawLoot, hold, SET };')(...Object.values(world));
+  const f = new Function(...Object.keys(world), code + '\nreturn { doPost, doGet, beat, start, day, owed, overdue, drawLoot, tidy, SET };')(...Object.values(world));
   Object.assign(me, f); me.ask = q => JSON.parse(f.doPost({ postData: { contents: typeof q === 'string' ? q : JSON.stringify(q) } }));
   me.post = body => ({ status: 200, value: me.ask(body) });
   return me;

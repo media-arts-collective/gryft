@@ -14,6 +14,7 @@
 import { page as live } from '../tools/modes.mjs';
 const q = new URLSearchParams(location.search), me = location.pathname, which = q.has('tip') ? 'tip/' : q.has('refund') ? 'refund/' : '';
 if (q.get('at')) sessionStorage.setItem('at', q.get('at')); if (q.has('guest')) localStorage.removeItem('gryft.krewe'); else localStorage.setItem('gryft.krewe', 'trial');
+if (q.has('tip') && !localStorage.getItem('gryft.loot')) localStorage.setItem('gryft.loot', (JSON.parse(localStorage.getItem('gryft.rides')) || []).at(-1) || '');      // a canceled ride leads to no loot box: open it anyway
 const at = sessionStorage.getItem('at') || '', base = new URL('../docs/' + which, location.href).href;
 if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(at)) document.getElementById('told').textContent = 'pay.html?at=https://script.google.com/macros/s/.../exec';
 else {
