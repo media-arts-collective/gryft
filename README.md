@@ -63,6 +63,8 @@ Each ride costs $10, paid when it's asked for. Ride opens the payment company's 
 - It's kept in that phone's browser only. Another phone, another browser or cleared website data doesn't have it. Refunds are made on the payment company's side.
 - Coming back to `?paid` twice adds nothing. It counts after a press of Ride, or the first time ever in that browser. If the payment company can put its own number in the address, `?paid=cs_...`, each number counts exactly once.
 - There is no server, so nothing checks the payment. Somebody who types the address after a press of Ride rides free. The payment company's own list says who paid.
+- A phone with the season pass skips the payment every time, and a pickup uses nothing up. The pass is sold away from this site, for $100. Its payment page sends buyers back to a private link, `/?pass=` and a long code, and opening that link is what marks the phone. Guests have a link of their own. `docs/config.js` holds only fingerprints of the codes, under `passes`. Never put a code or such a link in this repository.
+- The pass is kept in that phone's browser, like a paid ride. On a new phone, or in another browser, open the link again. iPhones clear what a website keeps after 7 days in use without a tap on that site, so buyers need the link again on ride days. It works any number of times, on any phone, so whoever gets it from a buyer rides free too.
 - Phones that paid the $100 season pass before December 30, 2026, or opened `?paid` back then, still skip the payment. `#reset` clears that.
 
 With an empty `pay`, nobody is asked to pay. To test without paying: press Ride, and when the payment page opens, go to `/?paid`.

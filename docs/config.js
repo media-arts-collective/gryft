@@ -15,4 +15,14 @@ window.GRYFT = {
      Empty, and nobody is asked to pay. Never put a secret key or a card number here:
      everyone can read this file. */
   pay: 'https://buy.stripe.com/14A00lcf37fm6V330e9IQ04',
+
+  /* Phones that ride free: whoever bought the season pass, and guests. Each has one
+     private link, the site's address with ?pass= and a long random code. These are
+     fingerprints (SHA-256) of the codes, which can't be turned back into them. Never put
+     a code or a link itself in this repository: anyone who has it rides free.
+     Take a line out, and every phone that used that link pays again. */
+  passes: [
+    '750085cb3e95334f78433df10954888019b8a62bfcc2fc5bb7d5dd8980ee88fb',     // buyers
+    '8574ec3555e49e72bb0605d4dbdbf904a271331c6883b4e9996455c89042e676',     // guests
+  ],
 };

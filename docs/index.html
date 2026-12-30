@@ -66,7 +66,7 @@ const keep = () => { try { localStorage.setItem(ASK, JSON.stringify({ id: askId,
 const elsewhere = () => keeps && (kept() || {}).id !== askId;  // cancelled, or asked again, in another tab
 const forget = () => { try { localStorage.removeItem(ASK); } catch { /* same */ } };
 if (location.hash === '#reset') {
-  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'plus', 'login', 'riding', 'home']) note('gryft.' + k, null);
+  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'login', 'riding', 'home']) note('gryft.' + k, null);
   history.replaceState(null, '', location.pathname);          // or the same address typed once more would do nothing
 }
 addEventListener('hashchange', () => { if (location.hash === '#reset') location.reload(); });
@@ -153,15 +153,30 @@ function no_location() { cancel(); $('where').value = ''; typed = null; $('where
                   payment company puts its own number in the address, ?paid=cs_..., each
                   number counts once. Without one, ?paid counts after a press of Ride,
                   or the first time ever in this browser.
+     gryft.pass   this phone rides free, every time: see passes in config.js. Its link was
+                  opened here, by the payment company after the season pass, or by hand.
+                  What is kept is the fingerprint, so taking that out of config.js ends it
      gryft.paid   from before December 30, 2026, a season pass: still never asked to pay
    No server checks any of it, so it can be faked. The payment company's list says who paid. */
 const LINK = (() => { try { const u = new URL(window.GRYFT.pay); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } })();
 const FARE = 'gryft.fare', GOING = 'gryft.going', SEEN = 'gryft.seen';
 let resume = false, tries = 0, leaving = false;               // resume: just paid, so ask as soon as the chariot is known to be out
-const fares = () => +got(FARE) || 0, owes = () => !!LINK && got('gryft.paid') !== '1' && fares() < 1;
+const free = () => got('gryft.paid') === '1' || (window.GRYFT.passes || []).includes(got('gryft.pass'));
+const fares = () => +got(FARE) || 0, owes = () => !!LINK && !free() && fares() < 1;
 function pay() { note(GOING, JSON.stringify({ place, at: Date.now() })); leaving = true; draw(); location.href = LINK; }
 const used = new Set();                                       // requests whose pickup has been counted
-function spend(id) { if (used.has(id)) return; used.add(id); if (got('gryft.paid') !== '1') note(FARE, fares() > 1 ? fares() - 1 : null); }
+function spend(id) { if (used.has(id)) return; used.add(id); if (!free()) note(FARE, fares() > 1 ? fares() - 1 : null); }
+/* ?pass=... in the address: a free phone, if the code is a real one. The address is cleaned
+   at once, so the code isn't left on the screen. A wrong code changes nothing and says nothing. */
+const code = new URLSearchParams(location.search).get('pass');
+if (code) history.replaceState(null, '', location.pathname);
+async function admit() {
+  try {
+    const f = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.trim()))), b => b.toString(16).padStart(2, '0')).join('');
+    if (!(window.GRYFT.passes || []).includes(f)) return;
+    note('gryft.pass', f); if (!side) { side = 'patron'; note(KEY, side); }
+  } catch { /* a browser without it: the ride is charged, as for everyone */ }
+}
 /* A place from before a reload or a payment, back in the box. */
 function put_back(p) { place = String(p || ''); $('where').value = place || (auto = HERE_WORDS); typed = place ? find(place) : null; pos = typed && !typed.line ? typed : null; }
 {
@@ -294,6 +309,7 @@ async function pulse() {
     let r = await put(!place ? there : !there ? { place, at: NOW } : plain ? there : { place, ...there });
     if (r.denied && place && there && !plain && id === hailId) { r = await put(there); plain = !r.denied; }   // older rules take words or a spot, not both
     if (id !== hailId) { drop(id); return; }                  // cancelled while it was on its way
+    if (elsewhere()) { cancel(false); return; }               // the same, in another tab
     if (!r.denied) { sent = true; keep(); }
     else if (!sent && ++refused > 1 && ride) { cancel(); return; }   // still refused with a ride on, so don't look as if it went. Once can be a ride that just ended
   } catch { if (id !== hailId) { drop(id); return; } }        // no signal: try again on the next beat. Cancelled meanwhile: it may have arrived all the same
@@ -353,13 +369,14 @@ async function tick() {
 document.addEventListener('visibilitychange', () => { out = false; draw(); tick(); if (!document.hidden) pulse(); });
 addEventListener('pageshow', e => { if (!e.persisted) return; out = leaving = false; if (!side && who() === 'worker') { location.replace('driver/'); return; } draw(); tick(); });
 addEventListener('storage', e => { if (e.key === ASK && asked && !picked && elsewhere()) cancel(false); });
-if (side === 'worker') location.replace('driver/');
-else {
+(async () => {
+  if (code) await admit();
+  if (side === 'worker') { location.replace('driver/'); return; }
   let k = side === 'patron' ? kept() : null; if (k && !(Math.abs(Date.now() - k.at) < KEPT)) { forget(); drop(k.id); k = null; }
   /* A request is still open: carry on with it, under the same name. */
   if (k) { asked = true; resume = false; askId = k.id; put_back(k.place); keep(); }
   draw(); tick();
-}
+})();
 }
 </script>
 </body>
