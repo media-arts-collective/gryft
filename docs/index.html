@@ -309,6 +309,7 @@ async function pulse() {
     let r = await put(!place ? there : !there ? { place, at: NOW } : plain ? there : { place, ...there });
     if (r.denied && place && there && !plain && id === hailId) { r = await put(there); plain = !r.denied; }   // older rules take words or a spot, not both
     if (id !== hailId) { drop(id); return; }                  // cancelled while it was on its way
+    if (elsewhere()) { cancel(false); return; }               // the same, in another tab
     if (!r.denied) { sent = true; keep(); }
     else if (!sent && ++refused > 1 && ride) { cancel(); return; }   // still refused with a ride on, so don't look as if it went. Once can be a ride that just ended
   } catch { if (id !== hailId) { drop(id); return; } }        // no signal: try again on the next beat. Cancelled meanwhile: it may have arrived all the same
