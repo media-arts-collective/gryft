@@ -12,6 +12,9 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
                 { place, at }             the same, when the rider typed where they are.
                 { place, lat, lng, at }   the same, when the page knows the typed place.
                 { picked: true, at }      set by the driver, and the location goes away.
+   /wait/<a-t>  { id, at, r: { <id>: { place, lat, lng } } }
+                                          the same request, waiting with no page open. Twenty
+                                          places. Only the driver can list these.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
 const NOW = { '.sv': 'timestamp' };

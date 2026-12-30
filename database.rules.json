@@ -16,6 +16,28 @@
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       ".validate": "newData.isString() && (newData.val() === 'lux' || newData.val() === 'plus')"
     },
+    "wait": {
+      ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
+      "$slot": {
+        ".write": "$slot.matches(/^[a-t]$/) && (!data.child('r').exists() || (data.child('at').val() < now - 43200000 && !newData.child('r').child(data.child('id').val()).exists()))",
+        ".validate": "$slot.matches(/^[a-t]$/) && newData.hasChildren(['id', 'at']) && (newData.child('r').exists() || data.child('r').exists())",
+        "id": { ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{32}$/)" },
+        "at": { ".validate": "newData.val() === now" },
+        "r": {
+          "$id": {
+            ".read": "$id.matches(/^[0-9a-f]{32}$/) && (!data.exists() || data.parent().parent().child('at').val() > now - 43200000)",
+            ".write": "$id.matches(/^[0-9a-f]{32}$/) && !newData.exists()",
+            ".validate": "$id === newData.parent().parent().child('id').val() && (newData.hasChildren(['lat', 'lng']) || (newData.hasChildren(['place']) && !newData.child('lat').exists() && !newData.child('lng').exists()))",
+            "place": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+            "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2" },
+            "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
     "hails": {
       ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
