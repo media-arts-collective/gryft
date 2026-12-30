@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><style>body { margin: 0 }</style><title>The streets around the city</title>
+<!-- Makes docs/lib/around.js: house numbers in Jefferson and St. Bernard, and the numbers on New
+     Orleans streets that city.js hasn't got. They are worked out from the number ranges that the
+     parish, the city and the state publish for each block. Not part of the site.
+     Serve the repository, open this page and wait. The three servers are asked about 25 times in
+     all, one at a time, and what they said is kept in this browser.
+     #check asks the finished lists for the middle of every block, and says how far off they are. -->
+<canvas id="pic" width="1200" height="700" style="display:block"></canvas>
+<p id="state">asking</p><pre id="out"></pre>
+<script src="../docs/lib/gryft.js"></script>
+<script src="../docs/lib/corners.js"></script>
+<script src="../docs/lib/addresses.js"></script>
+<script src="../docs/lib/city.js"></script>
+<script src="../docs/lib/places.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; }, sleep = ms => new Promise(r => setTimeout(r, ms));
+/* s and w: the corner that a list's places are counted from. */
+const URL_ = 'https://maps.dotd.la.gov/road/rest/services/Roads_and_Highways_OpenData/FeatureServer/49/query', FIELDS = 'OBJECTID,FullName,FromAddr_L,ToAddr_L,FromAddr_R,ToAddr_R,ToDate';
+const FROM = [{ id: 'jefferson', s: 29.665, w: -90.32, where: "County_L IN ('Jefferson','Jefferson Parish')" }, { id: 'bernard', s: 29.7, w: -90.02, where: "County_L='St. Bernard'" }, { id: 'orleans', s: 29.86, w: -90.15, where: "County_L='Orleans'", gaps: true }];
+const read = a => a.ToDate ? [''] : [a.FullName, a.FromAddr_L, a.ToAddr_L, a.FromAddr_R, a.ToAddr_R];
+async function ask(f, last) {
+  const u = URL_ + '?' + new URLSearchParams({ where: `${f.where} AND OBJECTID>${last} AND (FromAddr_L>0 OR FromAddr_R>0)`, outFields: FIELDS, orderByFields: 'OBJECTID', returnGeometry: true, outSR: 4326, geometryPrecision: 5, resultRecordCount: 5000, f: 'json' });
+  const box = await caches.open('around'), had = await box.match(u); if (had) return had.json();
+  const d = await (await fetch(u, { signal: AbortSignal.timeout(90000) })).json(); if (!d.features) throw new Error(f.id + ': ' + JSON.stringify(d).slice(0, 300));
+  await box.put(u, new Response(JSON.stringify(d))); await sleep(1500); return d;
+}
+async function pieces(f) { const out = []; for (let last = 0; ;) { say(`${f.id}: ${out.length} pieces`); const d = await ask(f, last); if (!d.features.length) return out; for (const x of d.features) { last = Math.max(last, x.attributes.OBJECTID); if (x.geometry && x.geometry.paths) out.push([read(x.attributes), x.geometry.paths]); } } }
+const END = { street: 'St', avenue: 'Ave', boulevard: 'Blvd', drive: 'Dr', road: 'Rd', place: 'Pl', alley: 'Aly', court: 'Ct', lane: 'Ln', highway: 'Hwy', parkway: 'Pkwy', circle: 'Cir', terrace: 'Ter' }, FRONT = { saint: 'St', north: 'N', south: 'S', east: 'E', west: 'W' };
+const name_of = t => { const w = (t || '').replace(/\./g, '').trim().replace(/\s+/g, ' ').toLowerCase().split(' '); return w.map((x, i) => i && i === w.length - 1 && END[x] || !i && w.length > 1 && FRONT[x] || x.replace(/^(mc|[a-z]')?([a-z])/, (_, a, b) => (a ? a[0].toUpperCase() + a.slice(1) : '') + b.toUpperCase()).replace(/-([a-z])/g, (_, b) => '-' + b.toUpperCase())).join(' '); };
+const M = 111320, K = M * Math.cos(29.93 * Math.PI / 180), dist = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
+/* A block's two ends, and any bend between them, each with its number: the middle of the two sides. */
+function spots([, a, b, c, d], paths, f) {
+  const num = x => { const n = parseInt(x, 10); return n > 0 && n < 20000 ? n : 0; }, side = [[num(a), num(b)], [num(c), num(d)]].filter(([x, y]) => x && y); if (!side.length) return [];
+  const mean = i => side.reduce((t, x) => t + x[i], 0) / side.length, from = mean(0), to = mean(1), p = paths.flat().map(([x, y]) => [0, (y - f.s) * M, (x - f.w) * K]), far = [0]; for (let i = 1; i < p.length; i++) far.push(far[i - 1] + dist(p[i], p[i - 1]));
+  const all = far[far.length - 1]; if (!all || all > 5000) return [];
+  if (from === to) { let i = far.findIndex(x => x >= all / 2); const t = (all / 2 - far[i - 1]) / (far[i] - far[i - 1]); return [[Math.round(from), p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t, p[i - 1][2] + (p[i][2] - p[i - 1][2]) * t]]; }
+  return p.map((q, i) => [Math.round(from + (to - from) * far[i] / all), q[1], q[2]]);
+}
+/* Two streets can share a name, so only blocks that nearly touch are one street. */
+function groups(l) {
+  const at = l.map((_, i) => i), top = i => { while (at[i] !== i) i = at[i] = at[at[i]]; return i; }, cell = {}, key = (y, x) => y + ',' + x;
+  l.forEach((s, i) => { for (const p of s) { const y = Math.floor(p[1] / 150), x = Math.floor(p[2] / 150); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [j, q] of cell[key(y + a, x + b)] || []) if (dist(p, q) < 150) at[top(j)] = top(i); (cell[key(y, x)] ??= []).push([i, p]); } });
+  const out = {}; l.forEach((s, i) => (out[top(i)] ??= []).push(...s)); return Object.values(out);
+}
+const D = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', two = n => D[Math.floor(n / 62)] + D[n % 62];
+function thin(raw, slack) {
+  raw.sort((a, b) => a[0] - b[0]);
+  let p = [...new Set(raw.map(a => a[0]))].map(k => { const l = raw.filter(b => Math.abs(b[0] - k) <= 6), avg = i => l.reduce((t, b) => t + b[i], 0) / l.length; return [k, avg(1), avg(2)]; });
+  /* A number that is written down wrong stands far from its neighbours on both sides. */
+  p = p.filter((q, i) => { const a = p[i - 1], b = p[i + 1]; return !a || !b || !(dist(q, a) > 400 && dist(q, b) > 400 && dist(a, b) < Math.min(dist(q, a), dist(q, b)) / 2); });
+  if (p.length < 2) return p.length ? p : null;
+  const keep = new Set([0, p.length - 1]);
+  (function split(a, b) { if (b - a < 2) return; let worst = 0, at = a + 1; for (let i = a + 1; i < b; i++) { const t = (p[i][0] - p[a][0]) / (p[b][0] - p[a][0]), d = dist(p[i], [0, p[a][1] + (p[b][1] - p[a][1]) * t, p[a][2] + (p[b][2] - p[a][2]) * t]); if (d > worst) { worst = d; at = i; } } if (worst <= slack && p[b][0] - p[a][0] > 350) at = p.findIndex((q, i) => i > a && (i === b - 1 || q[0] * 2 >= p[a][0] + p[b][0]));   /* places.js takes a gap over 400 for a street with no houses */
+    if (worst > slack || p[b][0] - p[a][0] > 350) { keep.add(at); split(a, at); split(at, b); } })(0, p.length - 1);
+  return [...keep].sort((a, b) => a - b).map(i => p[i]);
+}
+(async () => {
+  const lists = [], told = []; let far = [], bad = [];
+  for (const f of FROM) {
+    const on = {}; let n = 0, kept = 0;
+    for (const [a, paths] of await pieces(f)) {
+      const name = name_of(a[0]), p = name && !/^(unnamed|unknown|ramp|alley|i-?\d+|interstate)\b/i.test(name) && !/[|~`\\$<>&]/.test(name) ? spots(a, paths, f) : []; if (!p.length) continue; n++;
+      if (p.some(q => q[1] < 0 || q[2] < 0 || q[1] / M * 1e4 > 3843 || q[2] / K * 1e4 > 3843)) continue;
+      const mid = p[p.length >> 1], spot = { lat: f.s + mid[1] / M, lng: f.w + mid[2] / K };
+      if (f.gaps) { const o = find(mid[0] + ' ' + name + ', New Orleans'); if (o && !o.line && metres(o, spot) < 400) continue; }
+      kept++; (on[name] ??= []).push(p);
+      if (location.hash === '#check') { const o = await finally_find(mid[0] + ' ' + name, spot); const d = !o || o.line ? 9e9 : metres(o, spot); far.push(d); if (d > 150) bad.push(`${mid[0]} ${name} (${f.id}): ${o ? o.name + ' ' + Math.round(d) : 'nothing'}`); }
+    }
+    const lines = []; let points = 0; for (const name of Object.keys(on).sort()) for (const g of groups(on[name])) { const p = thin(g, 45); if (p) { points += p.length; lines.push(name + '|' + p.map(q => two(Math.round(q[1] / M * 1e4)) + two(Math.round(q[2] / K * 1e4)) + q[0].toString(36)).join(' ')); } }
+    lists.push(lines.join('\n')); told.push(`${f.id}: ${n} blocks, ${kept} used, ${lines.length} streets, ${points} kept, ${lists[lists.length - 1].length} characters`);
+  }
+  if (location.hash === '#check') { const c = m => far.filter(d => d < m).length; say(`done: of ${far.length} blocks, ${c(60)} within 60 metres, ${c(150)} within 150, ${far.filter(d => d >= 9e9).length} not found`); $('out').textContent = bad.filter((_, i) => i % Math.ceil(bad.length / 60) === 0).join('\n'); return; }
+  const text = lists.join('\0'), zip = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  /* The lists packed into a picture, four bits to a colour, for reading off a screenshot. */
+  const c = $('pic'), g = c.getContext('2d'), im = g.createImageData(c.width, c.height), half = [...new Uint8Array(new Uint32Array([zip.length]).buffer), ...zip].flatMap(b => [b >> 4, b & 15]);
+  for (let i = 0, k = 0; i < im.data.length; i++) im.data[i] = i % 4 === 3 ? 255 : (half[k++] || 0) * 17;
+  g.putImageData(im, 0, 0); say(`done: ${zip.length} bytes packed, ${half.length > im.data.length * .75 ? 'TOO BIG FOR THE PICTURE, ' : ''}${hash}. ${told.join('. ')}`);
+})().catch(e => say($('state').textContent + ': ' + (e && e.message)));
+/* As a page asks: in the city's lists, then in these. The town is the one nearest to the spot. */
+async function finally_find(words, spot) { if (typeof farther !== 'function') return null; find('1 x, metairie', () => {}); await farther(); const t = TOWNS.filter(t => t.r).map(t => [metres(t, spot), t]).sort((a, b) => a[0] - b[0])[0]; return find(words + (t[0] < 6000 ? ', ' + t[1].name : ''), () => {}) || find(words, () => {}); }
+}
+</script>

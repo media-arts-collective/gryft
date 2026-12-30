@@ -15,7 +15,7 @@
 <script src="../docs/lib/places.js"></script>
 <script>
 {
-const SERVERS = ['https://overpass-api.de', 'https://overpass.kumi.systems'];
+const SERVERS = ['https://overpass-api.de'];
 const PARISH = 'area["boundary"="administrative"]["admin_level"="6"]["name"="Orleans Parish"]->.a;';
 const TILES = [[29.86, -90.15, 29.945, -90.075], [29.945, -90.15, 29.97, -90.09], [29.97, -90.15, 30.05, -90.085], [29.945, -90.09, 29.975, -90.06], [29.86, -90.075, 29.945, -89.9], [29.975, -90.085, 30.05, -90.055], [29.945, -90.06, 30.05, -90.02], [29.945, -90.02, 30.2, -89.6]];
 const ASK = t => `[out:csv("addr:housenumber","addr:street",::lat,::lon;false;"|")][timeout:120];${PARISH}nwr["addr:housenumber"]["addr:street"](area.a)(${t});out center qt;`;
