@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Paying, in Stripe's test mode</title>
+<!-- The real pages and the real server, with Stripe's test cards and no real money. It needs the
+     server in place with TEST_KEY and TEST_PUBLIC in its settings, see README.md. It needs no
+     switch, works while real charging is off, and keeps what it does under /trial in the database.
+     Open pay.html?at=<the server's address> once. The tab keeps it. #fast at the end, and the dot
+     runs. The krewe code of a test is the word trial. pay.html?guest is somebody who isn't krewe.
+     pay.html?tip is the loot box of the last ride, pay.html?refund the refund page. The pages lead
+     from one to the next by themselves.
+     Cards: 4242 4242 4242 4242 is fine, 4000 0000 0000 0002 is refused, 4000 0025 0000 3155 has
+     the bank ask first. Any later date, any three digits, any zip code. -->
+<pre id="told"></pre>
+<script type="module">
+import { page as live, OPEN } from '../tools/modes.mjs';
+const q = new URLSearchParams(location.search), me = location.pathname, which = q.has('tip') ? 'tip/' : q.has('refund') ? 'refund/' : '';
+if (q.get('at')) sessionStorage.setItem('at', q.get('at')); if (q.has('guest')) localStorage.removeItem('gryft.krewe'); else localStorage.setItem('gryft.krewe', 'trial');
+const at = sessionStorage.getItem('at') || '', base = new URL('../docs/' + which, location.href).href;
+if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(at)) document.getElementById('told').textContent = 'pay.html?at=https://script.google.com/macros/s/.../exec';
+else {
+  if (q.has('at')) history.replaceState(null, '', me + location.hash);
+  let t = live(await (await fetch(base + 'index.html', { cache: 'no-store' })).text(), true);
+  if (!t.includes(OPEN)) throw new Error('the page does not open up');
+  t = t.replace(/(<script src="[./]*config\.js[^>]*><\/script>)/, `$1<script>Object.assign(window.GRYFT,{server:${JSON.stringify(at)},trial:{trial:true}})<\/script>`)
+    .replaceAll("location.href = 'tip/'", `location.href = '${me}?tip'`).replaceAll("location.href = '../'", `location.href = '${me + location.hash}'`)
+    .replace('<head>', `<head><base href="${base}">`);
+  document.open(); document.write(t); document.close();
+}
+</script>
