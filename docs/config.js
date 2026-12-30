@@ -16,6 +16,6 @@ window.GRYFT = {
      Never put a secret key or a card number here: everyone can read this file. */
   pass: {
     price: '$100',
-    link: 'https://buy.stripe.com/7sYaEZbaZdDKcfn9oC9IQ01'
+    link: 'https://buy.stripe.com/6oUaEZ0wl2Z6gvDbwK9IQ03'
   }
 };
