@@ -26,9 +26,9 @@ const SET = {
   /* Who is where. Metres: near is the pickup, off is out of the chariot, there is the destination, and
      a fix rougher than rough counts for nothing. close: what is left of the way at a pickup. Seconds:
      near or there for settle, or it's only a phone's dot jumping about; away from the chariot for
-     leave, and the ride is over; an hour with a chariot out, and it costs the full price; a phone that
+     leave, and the ride is over (late, when the driver pressed picked up and they never were together); an hour with a chariot out, and it costs the full price; a phone that
      has said nothing for dark never pays that, and at most `most` cents. */
-  near: 40, off: 90, there: 35, rough: 100, close: 60, settle: 12, leave: 45, hour: 3600, gap: 90, fresh: 90, dark: 7200, most: 500,
+  near: 40, off: 90, there: 35, rough: 100, close: 60, settle: 12, leave: 45, late: 300, hour: 3600, gap: 90, fresh: 90, dark: 7200, most: 500,
   on: 3600,                    // seconds the driver's switch stays on by itself
   day: 86400,                  // seconds that the one long window lasts, see day()
   /* The terms that count, by the name tools/terms.mjs gives them, which has a fingerprint of
@@ -226,7 +226,7 @@ function step(r, t, me, car, hit) {
   if (!r.a) return;                                           // still waiting for the first one
   /* The pickup. A dot that walks by itself, for a typed place, meets nobody: there the driver says so. */
   if (!r.m && car && !r.typed) { const d = span(me, car); if (d <= SET.near || (r.by && d <= SET.near + 25)) { r.by = r.by || t; if (t - r.by >= SET.settle * 1000) meet(r, me); } else r.by = null; }
-  if (r.m && car) { if (r.typed || span(me, car) <= SET.off) { r.e = me; r.gone = null; } else { r.gone = r.gone || t; if (t - r.gone >= SET.leave * 1000) { finish(r, 'left', now_owes(r)); return; } } }
+  if (r.m && car) { if (r.typed || span(me, car) <= SET.off) { r.e = me; r.gone = null; r.met = true; } else { r.gone = r.gone || t; if (t - r.gone >= (r.met ? SET.leave : SET.late) * 1000) { finish(r, 'left', now_owes(r)); return; } } }      // the driver may press a little early
   r.low = Math.min(r.low, falls(r, was, me));
   const d = span(me, r.goal); if (d <= SET.there || (r.here && d <= SET.there + 15)) { r.here = r.here || t; if (t - r.here >= SET.settle * 1000) { finish(r, 'there', now_owes(r)); return; } } else r.here = null;
   if (!r.m && !r.here && r.lived >= SET.hour * 1000) finish(r, 'hour', r.price);
@@ -239,7 +239,7 @@ const chariot = (car, at) => { if (at.base) return place(car); const c = db('get
 const picked = (q, at, id, rec) => at.base ? q.picked === true : !!(rec.door && !rec.run.m && db('get', 'riders/' + rec.door + '/' + id + '/picked'));
 function view(rec, car) {
   const r = rec.run || {}; if (rec.over || rec.how) return { ok: true, over: rec.how || 'there', cost: rec.cost || 0, paid: rec.paid || 0 };
-  return { ok: true, state: r.wait ? 'wait' : r.m ? 'on' : 'come', price: r.loose ? 0 : r.low, cancel: r.loose ? 0 : r.m ? now_owes(r) : r.price, ...(car && { car }), ...(r.gone && { left: Math.max(0, SET.leave * 1000 - (r.seen - r.gone)) }) };
+  return { ok: true, state: r.wait ? 'wait' : r.m ? 'on' : 'come', price: r.loose ? 0 : r.low, cancel: r.loose ? 0 : r.m ? now_owes(r) : r.price, ...(car && { car }), ...(r.gone && r.met && { left: Math.max(0, SET.leave * 1000 - (r.seen - r.gone)) }) };
 }
 /* Where the phone is now, and where it was while it had no signal: [lat, lng, how rough, how long ago].
    Where the chariot was back then nobody knows. In a test each may say so too: lat and lng of it. */
