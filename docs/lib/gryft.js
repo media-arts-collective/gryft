@@ -10,6 +10,7 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
    /ride        { lat, lng, at }          the chariot. There only while a ride is on.
    /hails/<id>  { lat, lng, at }          one rider asking. Only the driver can list these.
                 { place, at }             the same, when the rider typed where they are.
+                { place, lat, lng, at }   the same, when the page knows the typed place.
                 { picked: true, at }      set by the driver, and the location goes away.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */

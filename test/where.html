@@ -3,19 +3,20 @@
 <!-- Tests the ride page's map and location in a real browser. Not part of the site.
      Serve the whole repository and open this file. It plays a phone's location and
      the database inside the page, so nothing reaches the real ones.
-     #look=in, out, far, no or wait shows one case at phone size instead. -->
+     #look=in, out, far, no, wait or about shows one case at phone size instead, or at
+     computer size with &wide. &type=2405+port types that. -->
 <style>body{margin:12px;font:16px/1.4 sans-serif}iframe{width:390px;height:700px;border:1px solid #999}pre{white-space:pre-wrap}</style>
 <pre id="log">running</pre><div id="phones"></div>
 <script>
 const SITE = new URL('../docs/', location.href).href, sleep = ms => new Promise(r => setTimeout(r, ms));
 const PLACES = { in: [29.96335, -90.05795], out: [29.9635, -90.0385], far: [30.2241, -92.0198] };
-async function phone({ at = null, no = false, acc = 8, kept = {}, hash = '' } = {}) {
-  const f = document.createElement('iframe'); document.getElementById('phones').append(f); const w = f.contentWindow;
-  const P = { at, no, acc, ride: null, puts: [], pay: 0, watches: new Map(), asks: 0, errors: [] }; w.P = P;
+async function phone({ at = null, no = false, acc = 8, kept = {}, hash = '', page = '', wide = false, hails = null } = {}) {
+  const f = document.createElement('iframe'); document.getElementById('phones').append(f); if (wide) f.style = 'width:1280px;height:720px'; const w = f.contentWindow;
+  const P = { at, no, acc, hails, old: false, tried: 0, ride: null, puts: [], pay: 0, watches: new Map(), asks: 0, errors: [] }; w.P = P;
   const fix = () => ({ coords: { latitude: P.at[0], longitude: P.at[1], accuracy: P.acc } });
   P.tell = () => { for (const [y, x] of P.watches.values()) if (P.no) x({ code: 1 }); else if (P.at) y(fix()); };
   const store = { ...kept }; P.store = store;
-  const src = (await (await fetch(SITE + 'index.html')).text()).replace('<head>', `<head><base href="${SITE}"><script>(${stub})()<\/script>`);
+  const src = (await (await fetch(SITE + page + 'index.html')).text()).replace('<head>', `<head><base href="${SITE + page}"><script>(${stub})()<\/script>`);
   P.stub = { fix, store, hash };
   w.document.open(); w.document.write(src); w.document.close();
   await new Promise(r => { if (w.document.readyState === 'complete') r(); else w.addEventListener('load', r); });
@@ -29,7 +30,9 @@ function stub() {
   Object.defineProperty(window, 'localStorage', { value: { getItem: k => P.stub.store[k] ?? null, setItem: (k, v) => { P.stub.store[k] = String(v); }, removeItem: k => { delete P.stub.store[k]; } } });
   history.pushState = history.replaceState = () => {}; history.back = () => setTimeout(() => dispatchEvent(new PopStateEvent('popstate')));   // a frame shares its history with this page
   const real = window.fetch; window.onerror = m => { P.errors.push(m); };
-  window.fetch = async (u, o = {}) => { u = String(u); if (!/firebase/.test(u)) return real(u, o); const p = new URL(u).pathname; let v = null;
+  window.fetch = async (u, o = {}) => { u = String(u); if (/googleapis/.test(u)) return { status: 200, ok: true, json: async () => ({ id_token: 'x', refresh_token: 'x', expires_in: '3600' }) }; if (!/firebase/.test(u)) return real(u, o); const p = new URL(u).pathname; let v = null;
+    if (o.method === 'PUT' && /hails/.test(p)) { P.tried++; const b = JSON.parse(o.body); if (P.old && b.place && 'lat' in b) return { status: 401, ok: false }; }
+    if (p === '/hails.json' && !o.method.startsWith('D')) { const all = P.hails; return { status: 200, ok: true, json: async () => all }; }
     if (o.method === 'PUT') { v = JSON.parse(o.body); P.puts.push(v); P.hail = v; } else if (o.method === 'DELETE') P.hail = null; else if (p === '/ride.json') v = P.ride; else v = P.hail || null;
     return { status: 200, ok: true, json: async () => v }; };
 }
@@ -48,19 +51,38 @@ async function all() {
       P.ride = { lat: 29.9640, lng: -90.0600, at: Date.now() }; await sleep(4200); ok('ride starts: the position goes out, not the corner', P.puts.length > 0 && P.puts[0].lat === 29.96585 && !P.puts[0].place, JSON.stringify(P.puts[0])); ok('chariot and dot on the map', P.shown('.chariot') && !!P.dot() && P.shown('#hail') && !P.shown('#where'));
       P.$('#hail').click(); await sleep(400); ok('Cancel goes back to the form with the corner', P.$('#go').textContent === 'Ride' && P.shown('#where') && / & /.test(P.box()) && !P.shown('.chariot'), P.box()); ok('and back to the Marigny', inside(P)); ok('no page errors', !P.errors.length, P.errors.join()); })(),
     (async () => { const P = await phone({ kept: RIDER, at: PLACES.in }); await sleep(500); const box = P.$('#where'); ok('shared at once', / & /.test(P.box()), P.box());
-      box.focus(); box.value = 'Mimi\'s'; box.blur(); P.at = [29.96585, -90.0555]; P.tell(); await sleep(100); ok('typed words are left alone', box.value === 'Mimi\'s'); P.ride = { lat: 29.9640, lng: -90.0600, at: Date.now() }; go(P); await sleep(900);
+      box.focus(); box.value = 'Mimi\'s'; box.blur(); P.at = [29.96585, -90.0555]; P.tell(); await sleep(100); ok('typed words are left alone', box.value === 'Mimi\'s'); ok('a place it cannot find leaves the map alone', inside(P)); P.ride = { lat: 29.9640, lng: -90.0600, at: Date.now() }; go(P); await sleep(900);
       ok('typed: the words go out, no position', P.puts.length > 0 && P.puts[0].place === 'Mimi\'s' && !('lat' in P.puts[0]), JSON.stringify(P.puts[0])); })(),
     (async () => { const P = await phone({ kept: RIDER, no: true }); await sleep(500); ok('refused: map up, box empty, no dot', P.shown('#map') && P.box() === '' && !P.dot()); ok('refused: asked once, not nagged', P.asks === 1, P.asks);
       go(P); await sleep(200); ok('refused: Ride needs a place', P.$('#go').textContent === 'Ride'); P.no = false; P.at = PLACES.in; P.perm.state = 'granted'; P.perm.onchange(); await sleep(400); P.$('#where').blur(); P.tell(); await sleep(200); ok('allowed later: fills in by itself', / & /.test(P.box()) && inside(P), P.box()); })(),
-    (async () => { const P = await phone({ kept: RIDER, at: PLACES.in, acc: 3000 }); await sleep(400); ok('rough location: no dot, no corner', !P.dot() && P.box() === ''); P.acc = 20; P.tell(); await sleep(200); ok('a good one after it counts', !!P.dot() && / & /.test(P.box()), P.box()); })(),
+    (async () => { const P = await phone({ kept: RIDER, at: PLACES.in, acc: 3000 }); await sleep(400); ok('rough location: shaded, no dot, no corner', !P.dot() && P.box() === '' && P.shown('.area')); go(P); await sleep(100); ok('rough: Ride still needs a place', P.$('#go').textContent === 'Ride'); P.acc = 20; P.tell(); await sleep(200); ok('a good one after it counts', !!P.dot() && !P.shown('.area') && / & /.test(P.box()), P.box()); })(),
     (async () => { const P = await phone({ kept: RIDER, at: PLACES.out }); await sleep(600); ok('Bywater: corner, and the map widens to the dot', / & /.test(P.box()) && inside(P), P.box()); })(),
     (async () => { const P = await phone({ kept: RIDER, at: PLACES.far }); await sleep(600); ok('Lafayette: Current location, and the dot is on the map', P.box() === 'Current location' && inside(P), P.box()); go(P); await sleep(100); ok('and Ride still works there', P.$('#go').textContent === 'Cancel'); })(),
     (async () => { const P = await phone({ kept: { ...RIDER, 'gryft.ask': JSON.stringify({ id: 'a'.repeat(32), place: '', at: Date.now() }) }, at: PLACES.in }); await sleep(500); ok('reload while waiting: still waiting, with corner and dot', P.$('#go').textContent === 'Cancel' && / & /.test(P.box()) && inside(P), P.box()); })(),
     (async () => { const P = await phone({ kept: { 'gryft.side': 'patron' }, at: PLACES.in }); await sleep(400); go(P); await sleep(200); ok('first Ride still opens Gryft Lux, map away', P.shown('#pay') && P.$('#pay h1').textContent === 'Gryft Lux' && !P.shown('#map') && P.$('#price').textContent === '$100'); P.$('#shut').click(); await sleep(300); ok('closing it brings the map back', P.shown('#map') && inside(P)); })(),
     (async () => { const P = await phone({ at: PLACES.in }); await sleep(300); ok('first page: two pictures, no map, location not asked for', P.shown('#choose') && !P.shown('#map') && P.asks === 0); P.$('#patron').click(); await sleep(500); ok('picture opens the map', P.shown('#map') && inside(P)); })(),
+    (async () => { const P = await phone({ kept: RIDER, at: PLACES.in, acc: 25000 }); await sleep(400); ok('off by miles: the Marigny, nothing shaded', !P.dot() && !P.shown('.area') && P.shown('#map')); })(),
+    /* typed places, at phone size with the location refused, and at computer size with none at all */
+    ...[false, true].map(async wide => {
+      const P = await phone({ kept: RIDER, no: !wide, wide }), size = wide ? 'computer: ' : 'phone: ', box = P.$('#where'); await sleep(500); ok(size + 'the map is up, with no dot', P.shown('#map') && !P.dot());
+      const type = async t => { box.focus(); box.value = t; box.dispatchEvent(new P.w.Event('input', { bubbles: true })); await sleep(900); }, key = k => box.dispatchEvent(new P.w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const list = () => P.shown('#names') ? [...P.$('#names').children].map(b => b.textContent) : [];
+      /* where the dot is, read off the map itself */
+      const at = () => { const d = P.dot(), m = P.map(), c = P.w.document.querySelectorAll('.leaflet-tile-loaded, .leaflet-tile')[0]; if (!d || !c) return null; const [, z, x, y] = c.src.match(/\/(\d+)\/(\d+)\/(\d+)\.png/).map(Number), t = c.getBoundingClientRect(), n = 2 ** z, X = x + (d.left + d.width / 2 - t.left) / t.width, Y = y + (d.top + d.height / 2 - t.top) / t.height; return [Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / n))) * 180 / Math.PI, X / n * 360 - 180]; };
+      for (const [t, want, lat, lng] of [['Frenchmen and Chartres', 'Frenchmen & Chartres', 29.9635, -90.0578], ['chartres & frenchmen', 'Chartres & Frenchmen', 29.9635, -90.0578], ['frenchman and royal', 'Frenchmen & Royal', 29.9645, -90.0578], ['2405 Port St', '2405 Port St', 29.9824, -90.0450], ['618 frenchmen', '618 Frenchmen St', 29.9640, -90.0578], ['St. Claude Ave at Elysian Fields', 'St Claude & Elysian Fields', 29.9686, -90.0569], ['press and royal', 'Homer Plessy Way & Royal', 29.9641, -90.0484], ['north rampart / esplanade', 'N Rampart & Esplanade', 29.9659, -90.0636], ['2483 Royal Street apt 3', '2483 Royal St', 29.9649, -90.0520], ['3000 st claude ave, new orleans la', '3000 St Claude Ave', 29.9681, -90.0458], ['louisa dauphine', 'Louisa & Dauphine', 29.9641, -90.0434], ['700 Poland Ave', '700 Poland Ave', 29.9607, -90.0329]]) {
+        await type(t); const p = at(); ok(size + t, p && Math.abs(p[0] - lat) < .0004 && Math.abs(p[1] - lng) < .0004 && inside(P), p ? p.map(x => x.toFixed(4)).join() : 'no dot'); key('Enter'); await sleep(50); ok(size + 'Enter tidies it and asks for nothing', P.box() === want && P.$('#go').textContent === 'Ride' && !P.shown('#names'), P.box()); }
+      await type('Royal St'); ok(size + 'a street alone is shaded, with no dot', P.shown('.way') && !P.dot()); ok(size + 'and its corners are offered', list().length === 4 && list().every(n => /^Royal & /.test(n)), list().join(', ')); const l = P.$('#names').getBoundingClientRect(); ok(size + 'the list is clear of the box and the button', l.top >= box.getBoundingClientRect().bottom && l.bottom <= P.$('#go').getBoundingClientRect().top);
+      const pick = list()[2]; P.$('#names').children[2].click(); await sleep(600); ok(size + 'pressing one picks it', P.box() === pick && !P.shown('#names') && inside(P) && !P.shown('.way'), P.box());
+      await type('Mimi\'s'); ok(size + 'an unknown place: no dot, no list', !P.dot() && !list().length); await type(''); box.blur(); await sleep(300); ok(size + 'emptied: back to the Marigny', !P.dot() && !P.shown('.way')); await type('1 royal'); ok(size + 'a number that street has not got: no dot', !P.dot());
+      await type('2405 port'); go(P); await sleep(200); ok(size + 'Ride waits, with the dot', P.$('#go').textContent === 'Cancel' && inside(P) && P.box() === '2405 Port St'); P.old = wide; P.ride = { lat: 29.9640, lng: -90.0600, at: Date.now() }; await sleep(4200);
+      const s = P.puts[0] || {}; ok(size + (wide ? 'older rules: the spot goes out alone' : 'the words and the spot go out together'), Math.abs(s.lat - 29.9824) < .0004 && (wide ? !s.place : s.place === '2405 Port St'), JSON.stringify(s)); ok(size + 'chariot and dot on the map', P.shown('.chariot') && !!P.dot()); if (wide) { const n = P.tried; await sleep(6500); ok('older rules: asked only once', P.tried === n + 1, P.tried - n); } ok(size + 'no page errors', !P.errors.length, P.errors.join()); }),
+    (async () => { const P = await phone({ kept: { ...RIDER, 'gryft.ask': JSON.stringify({ id: 'a'.repeat(32), place: '2405 Port St', at: Date.now() }) } }); await sleep(500); ok('reload while waiting for a typed address: the dot is back', P.$('#go').textContent === 'Cancel' && inside(P)); })(),
+    (async () => { const now = Date.now(), P = await phone({ kept: { 'gryft.login': 'x' }, page: 'driver/', at: PLACES.in, hails: { a: { place: '2405 Port St', lat: 29.9665, lng: -90.0505, at: now }, b: { lat: 29.9645, lng: -90.0578, at: now }, c: { place: 'Mimi\'s', at: now } } }); await sleep(300); P.$('#start').click(); await sleep(1200);
+      const pins = [...P.w.document.querySelectorAll('.pin.hail')], see = []; ok('driver: two dots and one typed place', pins.length === 2 && P.$('#asks').children.length === 1, pins.length); for (const p of pins) { p.click(); await sleep(50); see.push(P.$('#away').textContent); P.$('#back').click(); } P.$('#asks button').click(); await sleep(50); see.push(P.$('#away').textContent);
+      ok('driver: the address, the nearest corner, the words', see.join('; ') === "2405 Port St; Royal & Frenchmen; Mimi's" || see.join('; ') === "2405 Port St; Frenchmen & Royal; Mimi's", see.join('; ')); ok('driver: no page errors', !P.errors.length, P.errors.join()); })(),
   ]);
   lines.push(bad ? bad + ' FAILED' : 'all ' + lines.length + ' passed'); document.getElementById('log').textContent = lines.join('\n');
 }
-const one = (location.hash.match(/look=(\w+)/) || [])[1];
-if (one) { document.getElementById('log').remove(); document.body.style.margin = 0; phone({ kept: RIDER, at: PLACES[one] || null, no: one === 'no' }).then(P => { P.f.style.border = 0; }); } else all();
+const say = new URLSearchParams(location.hash.slice(1)), one = say.get('look');
+if (one) { document.getElementById('log').remove(); document.body.style.margin = 0; phone({ kept: RIDER, at: PLACES[one] || (one === 'about' ? PLACES.in : null), acc: one === 'about' ? 600 : 8, no: one === 'no', wide: say.has('wide') }).then(P => { P.f.style.border = 0; if (say.has('type')) { const b = P.$('#where'); b.focus(); b.value = say.get('type'); b.dispatchEvent(new P.w.Event('input')); } }); } else all();
 </script>

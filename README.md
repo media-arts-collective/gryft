@@ -14,7 +14,7 @@ This version passes a rehearsal in a page simulator: lost signal, dead phones, c
 
 - `docs/` is the whole website. Plain HTML and JavaScript, no build step.
 - `docs/config.js` is the only file to fill in.
-- `docs/lib/corners.js` lists 617 street corners, from OpenStreetMap. `tools/corners.html` makes the list again.
+- `docs/lib/corners.js` lists 1,265 street corners and `docs/lib/addresses.js` the house numbers on 148 streets, both from OpenStreetMap. `docs/lib/places.js` finds a typed place in them. `tools/places.html` makes the lists again.
 - `database.rules.json` decides who can read and write locations.
 - `test/` has the tests. They need Node, the Firebase command line tools and a headless Chromium. See the comment in `test/run.sh`. `test/where.html` tests the map and location in any browser: serve the repository and open it. The rehearsal needs only Node and the `jsdom` package: `MODS=<folder where jsdom is installed> node test/rehearse.mjs`, about 40 seconds.
 
@@ -66,11 +66,15 @@ The phone keeps the open request for 10 minutes, with no position in it. A reloa
 
 ### The map and the location
 
-The ride page opens on a map of the Marigny and the blocks around it, the same for everyone. When the phone shares its location, a dot goes on the map and the box fills in with the nearest corner, from the French Quarter to the Industrial Canal. Anywhere else it says "Current location". Nothing is sent until Ride is pressed.
+The ride page opens on a map of the Marigny and the blocks around it, the same for everyone. When the phone shares its location, a dot goes on the map and the box fills in with the nearest corner, from the French Quarter to the Industrial Canal and as far back as about North Broad. Anywhere else it says "Current location". Nothing is sent until Ride is pressed.
 
-The corner comes from the list in `docs/lib/corners.js`, so no outside service looks it up. The map pictures come from OpenStreetMap's servers. Inside the Marigny everyone asks for the same pictures. For a rider outside it, the map widens to show their dot, so OpenStreetMap can tell roughly which area it shows.
+Typing a corner or an address moves the map and the dot there: "frenchmen and chartres", "2405 port st", small slips included. Corners that fit are listed under the box. A street by itself is shaded, not dotted. Enter only looks the place up. The Ride button asks for the ride. A place the page can't find leaves the map alone and still goes to the driver as words.
 
-If the rider edits the box, the driver gets the words, up to 40 characters, and no position. That needs the `place` lines in `database.rules.json`. With the older rules a typed location is refused, and the button goes back to "Ride".
+Computers often know their location only roughly. Worse than 200 metres is shaded as an area with no dot, and the box waits for words. Worse than 5 kilometres isn't shown.
+
+Corners and addresses come from the lists in `docs/lib/`, so no outside service looks them up. The map pictures come from OpenStreetMap's servers. Inside the Marigny everyone asks for the same pictures. For a rider outside it, or a typed place, the map moves, so OpenStreetMap can tell roughly which area it shows.
+
+If the rider edits the box, the driver gets the words, up to 40 characters, with the spot they name if the page found it, and never the phone's own position. The driver page puts that spot on the map and shows the words when it's pressed. For a shared location it shows the nearest corner. Rules from before December 30, 2026 take words or a spot but not both, and then the page sends the spot alone.
 
 ## Check that it works
 
@@ -85,7 +89,7 @@ If the rider edits the box, the driver gets the words, up to 40 characters, and 
 
 - The chariot shows only during a ride. A location older than 5 minutes is withheld.
 - Only a listed driver can see riders, and only while they hail. A phone in a pocket sends nothing, so after a minute its dot is faded, and after 10 minutes it's gone.
-- Locations worse than 200 metres are ignored, because they put people in the wrong place. The driver page then shows the crossed pin, and the ride page empties its box for typing. On a phone, that's usually precise location switched off.
+- Locations worse than 200 metres are ignored, because they put people in the wrong place. The driver page then shows the crossed pin, and the ride page shades the area and waits for words. On a phone, that's usually precise location switched off.
 - If the driver phone dies, the page carries on by itself when it's opened within 30 minutes. Later than that it waits for Start.
 - The free plan allows 100 phones connected at once (Firebase's pricing page, Dec 28, 2026).
 - Text rule for any screen: a word is there only because the krewe asked for it or the page can't work without it. No slogans, no jokes, no made-up numbers, 5 words a screen at most.

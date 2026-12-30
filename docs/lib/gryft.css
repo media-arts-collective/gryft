@@ -40,6 +40,11 @@ main{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:co
 #to{margin-top:-22px;padding-top:18px}
 #to input{position:fixed;z-index:2;top:14px;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;width:auto;max-width:440px;height:68px;margin:0 auto;padding:0 24px;border:0;border-radius:24px;font-weight:700;font-size:24px;text-overflow:ellipsis;box-shadow:0 4px 18px #2a0a4840}
 #to .go{margin-top:0}
+#names{position:fixed;z-index:2;top:90px;top:calc(max(14px,env(safe-area-inset-top)) + 76px);left:14px;right:14px;max-width:440px;margin:0 auto;overflow:hidden;border-radius:24px;background:#fff;box-shadow:0 4px 18px #2a0a4840}
+#names button{display:block;width:100%;height:52px;padding:0 24px;font-weight:700;font-size:20px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#names button:hover,#names button:focus-visible{background:#efe9f5;outline-offset:-4px}
+#map .way{fill:none;stroke:var(--ink);stroke-width:16;stroke-opacity:.35;stroke-linecap:round}
+#map .area{fill:var(--teal);fill-opacity:.2;stroke:var(--teal);stroke-width:3}
 #pay{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;text-align:center}
 .shut{position:absolute;z-index:3;top:14px;top:max(14px,env(safe-area-inset-top));left:14px;width:56px;height:56px;padding:14px;border-radius:50%;background:#fff;box-shadow:0 3px 12px #2a0a4833}
 .shut svg{width:28px;height:28px}

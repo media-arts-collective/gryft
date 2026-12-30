@@ -69,14 +69,6 @@ function addresses(j) {
   return lines.join('\n');
 }
 const same = (a, b) => a === b ? 'the same' : 'different', fail = id => e => { $(id).textContent = e.message; };
-const one = ask(ASK, 'state').then(j => { const t = build(j); $('out').textContent = t; $('state').textContent = `${t.split('\n').length} streets, ${t.split('|').length - 1} corners, read ${j.osm3s.timestamp_osm_base}. In the repository: ${same(typeof CORNER_LIST === 'string' && CORNER_LIST, t)}`; }, fail('state'));
-const two = ask(ADDRESSES, 'state2').then(j => { const t = addresses(j); $('out2').textContent = t; $('state2').textContent = `${j.elements.length} addresses, ${t.split('\n').length} streets, ${t.split('|').length - 1} kept, ${t.length} characters, read ${j.osm3s.timestamp_osm_base}. In the repository: ${same(typeof ADDRESS_LIST === 'string' && ADDRESS_LIST, t)}`; }, fail('state2'));
-Promise.all([one, two]).then(async () => {
-  const text = JSON.stringify([$('out').textContent, $('out2').textContent]), z = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-  const W = 748, H = 384, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style = 'position:fixed;left:0;top:0;width:1496px;height:768px;image-rendering:pixelated;background:#fff';
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W * 2, H * 2); g.fillStyle = '#000';
-  const all = new Uint8Array(z.length + 4); new DataView(all.buffer).setUint32(0, z.length); all.set(z, 4);
-  for (let i = 0; i < all.length * 8; i++) if (all[i >> 3] >> (7 - i % 8) & 1) g.fillRect(i % W * 2, Math.floor(i / W) * 2, 2, 2);
-  document.title = 'drawn ' + z.length + ' of ' + W * H / 8; $('out').textContent = $('out2').textContent = ''; $('state').textContent = 'drawn'; document.body.append(c);
-});
+ask(ASK, 'state').then(j => { const t = build(j); $('out').textContent = t; $('state').textContent = `${t.split('\n').length} streets, ${t.split('|').length - 1} corners, read ${j.osm3s.timestamp_osm_base}. In the repository: ${same(typeof CORNER_LIST === 'string' && CORNER_LIST, t)}`; }, fail('state'));
+ask(ADDRESSES, 'state2').then(j => { const t = addresses(j); $('out2').textContent = t; $('state2').textContent = `${j.elements.length} addresses, ${t.split('\n').length} streets, ${t.split('|').length - 1} kept, ${t.length} characters, read ${j.osm3s.timestamp_osm_base}. In the repository: ${same(typeof ADDRESS_LIST === 'string' && ADDRESS_LIST, t)}`; }, fail('state2'));
 </script>
