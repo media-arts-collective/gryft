@@ -20,9 +20,15 @@ One private Google Sheet that the krewe keeps, in the account that owns the Fire
 
 - The script, `Lux.gs`, lives in that sheet, apart from Gryft's other server, which has the Stripe keys. It may open that one sheet and no other, send mail and not read any, and use Gryft's database.
 - In the database a member is a scrambled name. There is no email in it, in the log, or in an answer.
-- A link works for a day, on up to five phones for each email. A sixth phone puts out the one marked first. Five links a day at most go to one email, and everybody together can ask 200 times in ten minutes.
+- A link works for a day, on up to five phones for each email. A phone is any browser, on a computer too. A sixth puts out the one that was last used longest ago. Five links a day at most go to one email, and everybody together can ask 200 times in ten minutes.
 - All marked phones share one place in the database where the chariot is shown, the door. It gets a new name when somebody who knew it comes off the list, and once a day while no chariot is out. The driver's page notices within a minute.
 - Only seeing the chariot is locked. A request for a ride isn't tied to a member: see Requests in the README of the whole repository.
+
+## How long a phone stays marked
+
+Until it's off the list, or its browser forgets. [Safari does](https://webkit.org/tracking-prevention/) after 7 days in use without a tap on the site, so on an iPhone a tap a week keeps it. A web page can't ask Safari for longer. A phone that has forgotten gets the box for an email at `/lux/`, and so does any old link from the mail. The site's first address can't tell it was a member's, and shows the ride app that everybody gets.
+
+The mark belongs to the browser that opened the link. An icon on an iPhone's Home Screen is a browser of its own, so it doesn't have Safari's mark, and a link from the mail opens in Safari.
 
 ## Put it in place
 

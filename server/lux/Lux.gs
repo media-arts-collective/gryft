@@ -22,7 +22,7 @@ const SET = {
   heads: { email: ['email', 'e-mail', 'email address'], good: ['good standing', 'good standing?', 'in good standing', 'in good standing?'], until: ['good until', 'until', 'valid until'] },
   link: 86400,                 // seconds that a mailed link works, on any number of phones
   links: 5,                    // links per email that work at one time. With so many out, no more are mailed
-  phones: 5,                   // phones per email, so a member with two on the list has ten. One more, and the one marked first is out
+  phones: 5,                   // phones per email, so a member with two on the list has ten. One more, and the one that was last used longest ago is out
   door: 86400,                 // the door gets a new name after this long too, while no chariot is out
   asks: 200,                   // emails typed in ten minutes, everybody together. More, and everyone is told to try later
   spare: 200,                  // mails a day that stay free for the account's other mail
@@ -57,7 +57,7 @@ const answer = v => ContentService.createTextOutput(JSON.stringify(v)).setMimeTy
 
 /* ---------- the database, as its owner ----------
    /lux/good/<name>    true                       on the list, as it was read last
-   /lux/people/<name>  { links: { <fingerprint>: when }, phones: { <fingerprint>: when } }
+   /lux/people/<name>  { links: { <fingerprint>: when }, phones: { <fingerprint>: last used } }
    /lux/door           { name, at }
    /lux/has/<name>     true                       has been told the door's name of now
    The rules let nobody else near /lux. The door itself stands under /doors, see database.rules.json. */
@@ -104,7 +104,9 @@ function open(q) {
 /* ---------- a marked phone asks for the door ---------- */
 function here(q) {
   if (typeof q.phone !== 'string' || !CODE.test(q.phone)) return { no: true };
-  const n = who(q.phone); return (person(n).phones || {})[sha(q.phone)] && good(n) ? { door: tell(n) } : { no: true };
+  const n = who(q.phone), k = sha(q.phone), used = (person(n).phones || {})[k]; if (!used || !good(n)) return { no: true };
+  if (Date.now() - used > DAY) db('patch', 'lux/people/' + n + '/phones', { [k]: NOW });       // when it was last used, to the day
+  return { door: tell(n) };
 }
 function tell(n) { db('patch', 'lux/has', { [n]: true }); const d = db('get', 'lux/door'); return d ? d.name : turn(true); }
 
