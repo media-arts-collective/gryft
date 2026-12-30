@@ -15,7 +15,7 @@
 <script src="../docs/lib/places.js"></script>
 <script>
 {
-const SERVERS = ['https://overpass.private.coffee', 'https://overpass-api.de', 'https://overpass.kumi.systems'];
+const SERVERS = ['https://overpass-api.de', 'https://overpass.kumi.systems'];
 const PARISH = 'area["boundary"="administrative"]["admin_level"="6"]["name"="Orleans Parish"]->.a;';
 const TILES = [[29.86, -90.15, 29.945, -90.075], [29.945, -90.15, 29.97, -90.09], [29.97, -90.15, 30.05, -90.085], [29.945, -90.09, 29.975, -90.06], [29.86, -90.075, 29.945, -89.9], [29.975, -90.085, 30.05, -90.055], [29.945, -90.06, 30.05, -90.02], [29.945, -90.02, 30.2, -89.6]];
 const ASK = t => `[out:csv("addr:housenumber","addr:street",::lat,::lon;false;"|")][timeout:120];${PARISH}nwr["addr:housenumber"]["addr:street"](area.a)(${t});out center qt;`;
@@ -25,10 +25,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getE
 async function ask(what, why) {
   const box = await caches.open('city'), key = 'https://kept.invalid/' + encodeURIComponent(what), had = await box.match(key);
   if (had) return (await had.text()).split('\n').map(l => l.split('|'));
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 4; i++) {
     const s = SERVERS[i % SERVERS.length]; say(`${why}: asking ${s}, try ${i + 1}`);
     try { const r = await fetch(s + '/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: what }), signal: AbortSignal.timeout(130000) }); if (r.ok) { const t = await r.text(); if (!/<html|<\?xml/i.test(t) && t.split('\n').length > 20) { await box.put(key, new Response(t.trim())); return t.trim().split('\n').map(l => l.split('|')); } } } catch { /* the next one */ }
-    await sleep(6000);
+    await sleep(120000 * 2 ** i);      // they block whoever asks again too soon, and rightly
   }
   throw new Error('no server answered');
 }
