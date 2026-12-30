@@ -4,8 +4,8 @@
      It asks when the page opens, again when an empty box is tapped, and again on Ride, because a
    phone can turn down or put off a question that no tap asked for.
      Sharp, within SHARP metres: the house number. A rough one, within LOOSE, from a computer or a
-   phone with Precise Location off: the nearest corner, or the block. Rougher than that, or not in New
-   Orleans: the box stays empty, and its dot is crossed out.
+   phone with Precise Location off: the nearest corner, or the block. Rougher than that: the box stays
+   empty, and its dot is crossed out. Where the lists know no address, it's latitude and longitude.
    navigator.permissions isn't asked for anything: Safari's answer there can be wrong. */
 'use strict';
 const SHARP = 150, LOOSE = 3000;
@@ -23,7 +23,7 @@ function pickup(box, { busy = () => false, changed = () => {} } = {}) {
     const f = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() };
     if (fix && f.acc > SHARP && f.acc > fix.acc * 1.5 && f.at - fix.at < 60000) return;             // a worse guess, right after a better one
     fix = f; no = false; fails = 0;
-    if (!place || !named || metres(named, f) > 20 || f.acc < named.acc * .6) { named = f; place = f.acc <= LOOSE ? place_near(f, f.acc <= SHARP) : null; }
+    if (!place || !named || metres(named, f) > 20 || f.acc < named.acc * .6) { named = f; place = f.acc <= LOOSE ? place_near(f, f.acc <= SHARP) || { ...numbers(f), sharp: f.acc <= SHARP } : null; }
     show(); changed(); if (place || f.acc <= LOOSE) answer();
   }
   function start(high) {

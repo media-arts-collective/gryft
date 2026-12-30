@@ -6,6 +6,7 @@
      find('canal and carrollton')  ->  { name, lat, lng }, where the two lines of houses cross
      find('cafe du monde')         ->  { name, lat, lng }
      find('royal st')              ->  { name, line: [spots along it] }
+     find('30.4515, -91.1871')     ->  { name, lat, lng }, anywhere at all
      find('the blue house')        ->  null
    nearest(spot) is the name of the corner within 150 metres of it, or nothing.
    place_near(spot, sharp) is what the pickup box says there: { name, lat, lng, sharp }, or null
@@ -19,7 +20,9 @@ function nearest(p) {
 }
 /* The lists are read at the first word typed, so opening the page doesn't wait for them. */
 let finder = null;
-const find = text => (finder ??= read_lists())(text), place_near = (p, sharp) => (finder ??= read_lists()).near(p, sharp);
+const numbers = ({ lat, lng }) => ({ name: lat.toFixed(5) + ', ' + lng.toFixed(5), lat, lng });
+function spot_in(text) { const m = text.match(/^\s*(-?\d{1,2}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)\s*$/); return m && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180 ? numbers({ lat: +m[1], lng: +m[2] }) : null; }
+const find = text => spot_in(text) || (finder ??= read_lists())(text), place_near = (p, sharp) => (finder ??= read_lists()).near(p, sharp);
 function read_lists() {
   /* A line of houses: a street's name and the spots of some of its house numbers. */
   const LINES = [];
