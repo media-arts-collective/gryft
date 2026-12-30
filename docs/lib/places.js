@@ -1,6 +1,10 @@
 /* Finds a corner, a street address or a well-known place in the words someone typed. It looks
    only in the lists in corners.js, addresses.js and city.js, so nothing typed here goes to any
    service. The driver's page loads the corners alone.
+   around.js has Jefferson, St. Bernard and the numbers that city.js hasn't got. It is fetched
+   only when find() gets a second argument and an address or a corner isn't surely in the city's
+   lists. Until it's here find() says null, and then calls that argument to be asked again.
+   farther() fetches it at once: a promise while something typed is waiting for it, or null.
      find('chartres & frenchmen')  ->  { name, lat, lng }
      find('2405 port st')          ->  { name, lat, lng }, worked out between known house numbers
      find('canal and carrollton')  ->  { name, lat, lng }, where the two lines of houses cross
@@ -19,21 +23,52 @@ function nearest(p) {
   return best ? best.name : '';
 }
 /* The lists are read at the first word typed, so opening the page doesn't wait for them. */
-let finder = null;
+let finder = null, around = null, fetching = null, soon = 0, missed = 0; const waiting = new Set();
 const numbers = ({ lat, lng }) => ({ name: lat.toFixed(5) + ', ' + lng.toFixed(5), lat, lng });
 function spot_in(text) { const m = text.match(/^\s*(-?\d{1,2}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)\s*$/); return m && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180 ? numbers({ lat: +m[1], lng: +m[2] }) : null; }
-const find = text => spot_in(text) || (finder ??= read_lists())(text), place_near = (p, sharp) => (finder ??= read_lists()).near(p, sharp);
-function read_lists() {
+const place_near = (p, sharp) => (finder ??= read_lists()).near(p, sharp);
+/* The towns around the city: a middle, how far from it a place may be, in metres, and zip codes. */
+const TOWNS = `Metairie 30.000 -90.178 9 70001 70002 70003 70004 70005 70006|Kenner 29.994 -90.242 8 70062 70063 70065|River Ridge 29.960 -90.216 5|Harahan 29.940 -90.203 5 70123|Elmwood 29.955 -90.189 5|Jefferson 29.966 -90.155 6 70121|Gretna 29.905 -90.050 8 70053 70056|Terrytown 29.902 -90.030 5|Harvey 29.885 -90.070 8 70058|Marrero 29.875 -90.110 9 70072|Estelle 29.845 -90.105 7|Westwego 29.905 -90.142 7 70094|Bridge City 29.930 -90.170 5|Avondale 29.908 -90.200 7|Waggaman 29.920 -90.225 7|Lafitte 29.690 -90.100 12 70067 70036|Arabi 29.955 -90.000 4 70032|Chalmette 29.943 -89.965 6 70043|Meraux 29.930 -89.925 6 70075|Violet 29.898 -89.895 6 70092|Poydras 29.870 -89.888 7|St Bernard 29.850 -89.800 18 70085`
+  .split('|').map(l => { const [, name, lat, lng, r, zips] = l.match(/^(.+?) (\S+) (\S+) (\d+)(.*)$/); return { name, lat: +lat, lng: +lng, r: r * 1000, zips: zips.trim().split(' ') }; });
+/* The town that some words end with, and the words without it. "Metairie Rd" and "Royal & Kenner" name streets. */
+function town_in(text) {
+  const t = text.replace(/[,\s]+(usa|united states)\s*$/i, ''), zip = (t.match(/\b(70\d\d\d)(-\d{4})?\s*$/) || [])[1], bare = t.replace(/[,\s]+70\d\d\d(-\d{4})?\s*$/, '').replace(/[,\s]+(la|louisiana)\.?\s*$/i, '');
+  for (const x of TOWNS) {
+    const m = bare.match(new RegExp('^(.*[^,\\s])(\\s*,\\s*|\\s+)(?:old\\s+|jean\\s+)?' + x.name.replace(/^St /, '(?:st\\.?|saint) ').replace(' ', '\\s+') + '$', 'i'));
+    if (m && !/(^\d+|&|\+|\/|@|\band|\bat)$/i.test(m[1]) && (m[2].includes(',') || (/\d+\s+\S|&|\band\b/i.test(m[1]) && !/^St /.test(x.name)))) return { town: x, rest: m[1] };
+  }
+  const x = zip && TOWNS.find(x => x.zips.includes(zip)); return x ? { town: x, rest: bare } : null;
+}
+function find(text, again) {
+  const xy = spot_in(text); if (xy) return xy;
+  const f = finder ??= read_lists(), a = f(text); if (!again) return a;
+  const t = town_in(text); if (!t && (f.sure(text) || !f.exact(text))) return a;
+  if (around) { const b = around(t ? t.rest : text, t && t.town); if (t) return b && !b.line ? b : null; return b && !b.line && (!a || a.line || around.sure(text)) ? b : a; }
+  if (Date.now() - missed < 10000) return a;      // no signal for it just now
+  waiting.add(again); if (!fetching) { clearTimeout(soon); soon = setTimeout(farther, 700); } return null;
+}
+const HOW = typeof document === 'object' && document.currentScript ? document.currentScript.src : '';
+function farther() {
+  if (fetching || !waiting.size) return fetching;
+  clearTimeout(soon);
+  return fetching = new Promise(done => {
+    const s = document.createElement('script'), end = () => { clearTimeout(slow); if (fetching === null) return; if (typeof AROUND === 'object') around = read_lists(AROUND); else missed = Date.now(); fetching = null; const l = [...waiting]; waiting.clear(); done(); for (const f of l) f(); };
+    const slow = setTimeout(end, 12000); s.onload = s.onerror = end; s.src = new URL('around.js?1', HOW).href; document.head.append(s);
+  });
+}
+function read_lists(more) {
   /* A line of houses: a street's name and the spots of some of its house numbers. */
-  const LINES = [];
-  if (typeof ADDRESS_LIST === 'string') for (const l of ADDRESS_LIST.split('\n')) {
+  const LINES = [], CROSS = more ? [] : CORNERS;
+  if (!more && typeof ADDRESS_LIST === 'string') for (const l of ADDRESS_LIST.split('\n')) {
     const [street, ...rest] = l.split('|');
     LINES.push({ street, at: rest.map(p => { const [n, a, b] = p.split(' '); return { n: +n, lat: 29.9 + a / 1e5, lng: -90 - b / 1e5 }; }) });
   }
   const NAMED = [];
-  if (typeof CITY_LIST === 'string') {
-    const D = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', two = (p, i) => D.indexOf(p[i]) * 62 + D.indexOf(p[i + 1]), spot = p => ({ lat: 29.86 + two(p, 0) / 1e4, lng: -90.15 + two(p, 2) / 1e4 });
-    for (const l of CITY_LIST.split('\n')) { const [street, at] = l.split('|'); LINES.push({ street, at: at.split(' ').map(p => ({ n: parseInt(p.slice(4), 36), ...spot(p) })) }); }
+  const D = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', two = (p, i) => D.indexOf(p[i]) * 62 + D.indexOf(p[i + 1]), spot = (p, s = 29.86, w = -90.15) => ({ lat: s + two(p, 0) / 1e4, lng: w + two(p, 2) / 1e4 });
+  const add = (list, s, w) => { for (const l of list.split('\n')) { const [street, at] = l.split('|'); LINES.push({ street, at: at.split(' ').map(p => ({ n: parseInt(p.slice(4), 36), ...spot(p, s, w) })) }); } };
+  if (more) for (const l of more) add(l.list, l.s, l.w);
+  else if (typeof CITY_LIST === 'string') {
+    add(CITY_LIST);
     for (const l of NAME_LIST.split('\n')) { const [name, at] = l.split('|'); NAMED.push({ name, ...spot(at) }); }
   }
   const TYPE = /^(st|str|street|ave?|avenue|blvd|boulevard|pl|place|dr|drive|rd|road|aly|alley|ct|court|ln|lane|way|walk|hwy|highway|pkwy|parkway|cir|circle|ter|terrace)$/;
@@ -46,7 +81,7 @@ function read_lists() {
   const side = w => w.length > 1 && /^[nsew]$/.test(w[0]) ? w[0] : '', type = w => { const l = w[w.length - 1]; return w.length > 1 && TYPE.test(l) ? TYPED[l] || l : ''; };
   const streets = Object.create(null);                        // by those words: its corners and its lines of houses
   const street = name => streets[core(words(name))] ??= { name, corners: [], lines: [] };
-  for (const c of CORNERS) { const [a, b] = c.name.split(' & ').map(street); a.corners.push({ to: b, c }); b.corners.push({ to: a, c }); }
+  for (const c of CROSS) { const [a, b] = c.name.split(' & ').map(street); a.corners.push({ to: b, c }); b.corners.push({ to: a, c }); }
   for (const l of LINES) { const w = words(l.street); l.side = side(w); l.type = type(w); street(l.street).lines.push(l); }
   const keys = Object.keys(streets), close = keys.filter(k => streets[k].corners.length);   // close: the chariot's own neighborhood goes first
   const HOME = { lat: 29.965, lng: -90.055 };
@@ -87,7 +122,7 @@ function read_lists() {
     return { lat: a.lat + (b.lat - a.lat) * k, lng: a.lng + (b.lng - a.lng) * k };
   }
   /* The same number can be on two streets of one name. The one nearest to home counts. */
-  const first = l => l.sort((a, b) => metres(a, HOME) - metres(b, HOME))[0];
+  let hub = HOME; const first = l => l.sort((a, b) => metres(a, hub) - metres(b, hub))[0];      // hub: the town that the words name, or home
   function house(s, n, text) {
     const hits = said(s, text).map(l => { const p = number(l.at, n); return p && { name: n + ' ' + l.street, lat: p.lat, lng: p.lng }; }).filter(Boolean);
     return hits.length ? first(hits) : null;
@@ -160,7 +195,11 @@ function read_lists() {
     return one(known.filter(x => slips(k, x.k) < 2 || slips(k, x.k.split(' ').slice(0, k.split(' ').length).join(' ')) < 2)); }
 
   const clean = o => o && ({ name: o.name, lat: o.lat, lng: o.lng });
-  function find(text) {
+  function find(text, town) {
+    hub = town || HOME; const o = look(text); hub = HOME;
+    return !o || !town ? o : o.line || metres(o, town) > town.r ? null : { ...o, name: o.name + ', ' + town.name };
+  }
+  function look(text) {
     const t = trim(text), num = /^\s*\d+\s/.test(t);
     if (!t) return null;
     if (!num && !streets[core(words(t))]) { const p = exactly(text) || exactly(t); if (p) return clean(p); }
@@ -184,6 +223,15 @@ function read_lists() {
     const p = s.corners.map(c => c.c), tall = Math.max(...p.map(c => c.lat)) - Math.min(...p.map(c => c.lat)) > Math.max(...p.map(c => c.lng)) - Math.min(...p.map(c => c.lng));
     return { name: s.name, line: p.map(({ lat, lng }) => ({ lat, lng })).sort((a, b) => tall ? a.lat - b.lat : a.lng - b.lng) };
   }
+  /* Whether some words are an address or a corner, and whether these lists have just that one:
+     no letter guessed, and no "West" or "Drive" that the street here doesn't have. */
+  find.exact = text => { const t = trim(text); return /^\s*\d+\S*\s+\S/.test(t) || split(t).filter(Boolean).length > 1; };
+  const agree = (s, x) => { const w = words(x), d = side(w), t = type(w); return !!s && (!s.lines.length || ((!d || s.lines.some(l => l.side === d)) && (!t || s.lines.some(l => l.type === t)))); };
+  find.sure = text => {
+    const t = trim(text), num = t.match(/^(\d+)\S*\s+(.+)$/); if (exactly(text) || exactly(t)) return true;
+    if (num) { const w = num[2].split(',')[0].trim().split(/\s+/); for (let i = w.length; i; i--) { const x = w.slice(0, i).join(' '), s = streets[core(words(x))]; if (s) return agree(s, x) && !!house(s, +num[1], x); } return false; }
+    const p = split(t).filter(Boolean); if (p.length < 2) return false; const o = look(text); return !!o && !o.line && p.slice(0, 2).every(x => agree(streets[core(words(x))], x));
+  };
   /* The other way round: the house number at a spot, between the two known ones it's nearest to. */
   find.near = (p, sharp) => {
     const P = flat(p); let best = null, gap = 800;

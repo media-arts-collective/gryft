@@ -9,7 +9,7 @@
 <p id="state">asking</p><pre id="out"></pre>
 <script src="../docs/lib/corners.js"></script>
 <script>
-const SERVERS = ['https://overpass-api.de', 'https://overpass.kumi.systems'], BOX = '(29.944,-90.0850,29.9920,-90.0200)', IN = '(29.950,-90.0785,29.9860,-90.0265)';
+const SERVERS = ['https://overpass-api.de'], BOX = '(29.944,-90.0850,29.9920,-90.0200)', IN = '(29.950,-90.0785,29.9860,-90.0265)';
 const ASK = `[out:json][timeout:90][maxsize:134217728];way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street|pedestrian|trunk)$"]["name"]${IN};out geom qt;(way["highway"~"^motorway"]${BOX};way["railway"~"^(rail|light_rail)$"]${BOX};way["waterway"~"^(river|canal)$"]${BOX};way["natural"="water"]${BOX};relation["natural"="water"]${BOX};);out geom${BOX} qt;`;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), say = t => { document.getElementById('state').textContent = t; }; let stop = false; onclick = () => { stop = true; };
 async function ask() {
