@@ -6,7 +6,7 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 
 **The pickup box fills itself in** with the nearest address, worked out on the phone from the lists in `docs/lib/`, all over New Orleans (`docs/lib/here.js`). A rough position gives the nearest corner, or the block. Too rough, turned down, or out of town: the box stays empty and its dot is crossed out. An empty box asks again when it's tapped, and so does Ride. Rides start only between the French Quarter and the Industrial Canal, where the streets are known to be safe to walk, so an address anywhere else turns red on Ride.
 
-**The price goes by how many are waiting** (`docs/lib/surge.js`, numbers in `docs/config.js`): a cent or two, about $5 from 3, about $10 from 6, with a little noise, and an ending like a gas station's or a repeating bar. Nobody really waits, so the number waiting is made up from the clock, the same on every phone. An arrow stands next to a $5 price, two next to a $10 one.
+**The price goes by how many are waiting** (`docs/lib/surge.js`, numbers in `docs/config.js`): a cent or two, about $5 from 3, about $10 from 6, with a little noise, and an ending like a gas station's or a repeating bar. Nobody really waits, so the number waiting is made up from the clock, the same on every phone. Nothing on the page says why the price moves.
 
 **The linter.** `node tools/lint.mjs` counts the words people see, the pages, and the buttons with words. More than a tenth of the 36 words there were on December 30, 2026, a fourth page or a second button, and it fails. `node tools/publish.mjs <pull request>` runs it on what would go live, and merges only if it passes. Publish no other way.
 
