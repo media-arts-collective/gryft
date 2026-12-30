@@ -91,7 +91,7 @@ If the rider edits the box, the driver gets the words, up to 40 characters, with
 
 - Open the ride page with no ride running. Ride is gray. Keep it open.
 - Log in on the driver page on another phone, allow location, press Start. The page asks for the location right after the login.
-- Ride turns green on the rider's phone. Press it, pay, or go to `/?paid` instead. The chariot appears there, and the rider's dot on the driver phone. Press the dot to see the corner, then press it again to mark them picked up.
+- Ride lights up on the rider's phone. Press it, pay, or go to `/?paid` instead. The chariot appears there, and the rider's dot on the driver phone. Press the dot to see the corner, then press it again to mark them picked up.
 - Do it again with a typed location. The words show up on the driver phone. Press them twice, a second apart.
 - Press Stop. Ride goes gray on the rider's phone.
 - Try an iPhone and an Android phone, outdoors, each as driver and rider. Leave the driver phone untouched for 30 minutes and see that it stays awake.
