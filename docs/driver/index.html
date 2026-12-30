@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff3d9a">
 <link rel="icon" href="../lib/logo.svg">
 <link rel="stylesheet" href="../lib/leaflet.css">
-<link rel="stylesheet" href="../lib/gryft.css?9">
+<link rel="stylesheet" href="../lib/gryft.css?11">
 </head>
 <body>
 <main id="view">
@@ -32,7 +32,7 @@
   </section>
 
   <section class="card" id="riding" hidden>
-    <div class="row"><div class="live" id="state" role="img"></div><span id="away" role="status"></span></div>
+    <div class="row"><div class="live" id="state" role="img"></div><span id="away" role="status"></span><button id="home" type="button" aria-pressed="false" aria-label="Hide the chariot near this spot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11L12 3.500 21 11M5.500 9.500V20H18.500V9.500M10 20V14H14V20"/></svg></button></div>
     <div id="asks"></div>
     <button class="go quiet" id="stop" type="button">Stop</button>
   </section>
@@ -40,8 +40,8 @@
 </main>
 
 <script src="../lib/leaflet.js"></script>
-<script src="../config.js?3"></script>
-<script src="../lib/gryft.js?5"></script>
+<script src="../config.js?5"></script>
+<script src="../lib/gryft.js?8"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/places.js?1"></script>
 <script>
@@ -50,8 +50,9 @@ const SEND = 3000;           // ms between location updates
 const LOOK = 3000;           // ms between looks at the hails
 const WAIT = 43200000;       // a waiting request is shown for this long, then cleared away
 const QUIET = 600000;        // a hail with no update for this long is dropped. A phone in a pocket sends nothing
+const GONE = 3600000;        // a krewe rider's phone can be in a pocket for this long
 const FADE = 60000;          // and after this long it's drawn faded
-const AGAIN = 1800000;       // a page opened again carries on with a ride this recent, not with yesterday's
+const HIDE = 300;            // metres around the storage spot where nothing is shared
 
 /* Trouble is shown as a picture, not in words. The label is for screen readers. */
 const SIGN = {
@@ -95,7 +96,7 @@ $('form').onsubmit = async e => {
     if (r) {
       keep(r.idToken, r.refreshToken, +r.expiresIn);
       if ((await db('GET', 'hails', { token })).denied) logout();   // a real login, but not on the driver list
-      else { word = ''; store.set('side', 'worker'); }           // from now on the first page leads here
+      else { word = ''; store.set('side', 'worker'); if (home) start(); }           // from now on the first page leads here
     }
   } catch { word = 'No signal'; if (token) logout(); }
   $('password').value = '';
@@ -122,7 +123,13 @@ async function see_switch() {
   $('money').setAttribute('aria-pressed', !!charging); $('money').classList.toggle('quiet', !charging); switching = setTimeout(see_switch, 30000);
 }
 
-/* ---------- 2. the ride ---------- */
+/* ---------- 2. sharing ----------
+   The page shares by itself: after the login, after a reload, after a break, until Stop. The house
+   marks where the chariot is stored. Near it nothing is shared, and until it has been pressed once,
+   sharing waits for Start, so the storage spot is never given away by a phone that wakes up there. */
+let home = null; try { home = JSON.parse(store.get('home')); } catch { /* none yet */ }
+const at_home = () => !!(home && here && metres(home, here) < HIDE);
+$('home').onclick = () => { if (home) home = null; else if (here) home = { ...here }; else return; store.set('home', home && JSON.stringify(home)); draw(); send(); };
 let riding = false, here = null, hereAt = 0, watch = null, nudge = 0, sender = 0, sentAt = 0, blocked = false, startedAt = 0, rough = false;
 
 const FIX = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
@@ -146,8 +153,9 @@ let early = () => {
   if (navigator.geolocation) navigator.geolocation.getCurrentPosition(() => {}, e => { if (e.code === 1 && !riding) { blocked = true; draw(); } }, FIX);
 };
 
+let doors = null;                                             // where Lux phones look, see lib/gryft.js
 async function start() {
-  riding = true; blocked = false; startedAt = Date.now(); store.set('riding', Date.now());
+  riding = true; blocked = false; startedAt = Date.now(); store.set('riding', 'on');
   if (navigator.geolocation) {
     locate();
     /* Standing still, some phones stop reporting. Ask afresh, or the chariot looks lost. */
@@ -165,8 +173,9 @@ let ending = false, going = null;
 /* Takes the chariot's location away, and what riders' pages sent during the ride. Waiting
    requests stay for the next Start: those riders may have paid. Pickup marks stay a day, with no
    place in them, for riders whose phone was in a pocket. */
+const unshare = async () => { await mine('DELETE', 'ride'); await mine('DELETE', 'chariot'); };
 async function clear() {
-  await mine('DELETE', 'ride');
+  await unshare();
   const all = (await mine('GET', 'hails')).value || {};
   for (const [id, h] of Object.entries(all)) if (!h.picked || Math.abs(Date.now() - h.at) > 86400000) await mine('DELETE', 'hails/' + id);
 }
@@ -178,7 +187,7 @@ async function stop() {
     try { await clear(); if (!late) break; await late; late = null; }   // a location was still on its way: clear once more after it
     catch { if (!refresh) break; await new Promise(r => setTimeout(r, 2000)); }
   }
-  ending = false; store.set('riding', null); draw();
+  ending = false; store.set('riding', 'off'); draw();
 }
 function send() {
   clearTimeout(sender);
@@ -187,10 +196,12 @@ function send() {
 }
 async function sending() {
   try {
-    if (here && Date.now() - hereAt < 15000) {          // never send an old fix as a new one
-      const r = await mine('PUT', 'ride', { body: { lat: +here.lat.toFixed(5), lng: +here.lng.toFixed(5), at: NOW } });
-      if (!r.denied) { sentAt = Date.now(); if (riding) store.set('riding', sentAt); if (r.value && r.value.at > 0) sentClock = r.value.at; }
-      if (!riding) await mine('DELETE', 'ride');               // Stop was pressed while it was on its way
+    if (at_home()) { await unshare(); sentAt = Date.now(); }
+    else if (here && Date.now() - hereAt < 15000) {          // never send an old fix as a new one
+      if (!doors) { const d = await mine('GET', 'doors'); if (!d.denied) doors = Object.entries(d.value || {}).filter(([, w]) => w === 'lux').map(([k]) => k); }
+      const body = { lat: +here.lat.toFixed(5), lng: +here.lng.toFixed(5), at: NOW }, [r] = await Promise.all(['ride', ...(doors || []).map(d => 'chariot/' + d)].map(p => mine('PUT', p, { body })));
+      if (!r.denied) { sentAt = Date.now(); if (r.value && r.value.at > 0) sentClock = r.value.at; }
+      if (!riding || at_home()) await unshare();               // Stop was pressed while it was on its way
     }
   } catch { /* the screen says No signal once sentAt gets old */ }
   if (!riding) return;
@@ -206,9 +217,9 @@ async function look() {
   clearTimeout(looker);
   if (!riding) return;
   try {
-    const [r, w] = await Promise.all([mine('GET', 'hails'), mine('GET', 'wait')]);
+    const [r, w, k] = await Promise.all([mine('GET', 'hails'), mine('GET', 'wait'), mine('GET', 'riders')]);
     if (!riding) return;
-    const all = r.value || {}, waits = Object.entries(w.value || {}).filter(([, q]) => q && q.r), newest = clock = Math.max(sentClock, ...Object.values(all).map(h => h.at || 0), ...waits.map(([, q]) => q.at || 0));
+    const all = r.value || {}, waits = Object.entries(w.value || {}).filter(([, q]) => q && q.r), krewe = Object.entries(k.value || {}).flatMap(([d, l]) => Object.entries(l || {}).map(([id, h]) => [id, h, 'riders/' + d + '/' + id])), newest = clock = Math.max(sentClock, ...krewe.map(([, h]) => h.at || 0), ...Object.values(all).map(h => h.at || 0), ...waits.map(([, q]) => q.at || 0));
     const today = Math.max(newest, sentClock ? 0 : Date.now());   // this phone's clock only until the database has told its own
     hails = {}; places = {};
     for (const [s, q] of waits) for (const [id, h] of Object.entries(q.r)) {
@@ -221,6 +232,8 @@ async function look() {
       if (newest - h.at > QUIET) mine('DELETE', 'hails/' + id).catch(() => {});
       else hails[id] = h;
     }
+    /* Krewe riders whose ride is on. One whose phone has been quiet for an hour is cleared away. */
+    for (const [id, h, path] of krewe) { if (h.picked ? newest - h.at > 86400000 : newest - h.at > GONE) mine('DELETE', path).catch(() => {}); else if (!h.picked) { hails[id] = { ...h, path }; places[id] = []; } }
     if (chosen && !hails[chosen]) chosen = null;
   } catch { /* try again on the next look */ }
   if (!riding) return;
@@ -237,7 +250,7 @@ async function tap(id) {
   if (id !== chosen) { chosen = id; tapped = now; draw(); return; }
   if (now - tapped < 500) return;                              // one press that the phone counted twice
   tapped = now;
-  try { if (!(await mine('PUT', 'hails/' + id, { body: { picked: true, at: NOW } })).denied) { for (const p of places[id] || []) mine('DELETE', p).catch(() => {}); delete hails[id]; if (chosen === id) chosen = null; } } catch { /* press again */ }
+  try { if (!(await mine('PUT', (hails[id] || {}).path || 'hails/' + id, { body: { picked: true, at: NOW } })).denied) { for (const p of places[id] || []) mine('DELETE', p).catch(() => {}); delete hails[id]; if (chosen === id) chosen = null; } } catch { /* press again */ }
   draw();
 }
 
@@ -249,6 +262,7 @@ async function awake() {
   catch { sleepy = true; }
   draw();
 }
+addEventListener('pointerdown', () => { if (riding) awake(); });      // an iPhone may want a touch before it keeps the screen on
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (riding) { awake(); send(); look(); } });
 
 /* ---------- 5. the screens ---------- */
@@ -284,7 +298,7 @@ function draw() {
   const lateFix = Date.now() - Math.max(hereAt, startedAt) > 30000, lateSend = Date.now() - Math.max(sentAt, startedAt) > 20000;
   const state = blocked || (rough && lateFix) ? 'Location off' : lateFix || lateSend ? 'No signal' : sleepy ? 'Screen may sleep' : 'Live';
   $('view').className = state === 'Live' ? '' : 'bad';
-  sign('state', state);
+  sign('state', state); $('home').setAttribute('aria-pressed', !!home); $('state').classList.toggle('home', at_home()); $('home').classList.toggle('on', !!home);
   const h = hails[chosen]; say('away', h && typeof h.lat === 'number' ? words(h) || nearest(h) : '');
   /* Typed places. Anyone can write one, so it is only ever shown as plain text. */
   const typed = Object.entries(hails).filter(([, h]) => typeof h.lat !== 'number'), key = JSON.stringify(typed.map(([id, h]) => [id, words(h), old(h), id === chosen]));
@@ -298,10 +312,9 @@ setInterval(() => { if (riding) { awake(); draw(); } }, 5000);     // awake: som
 $('start').onclick = () => { follow = true; start(); };
 $('stop').onclick = stop;
 draw();
-/* The page was reloaded, or the phone died and is back. A ride from the last half
-   hour carries on. Anything else, or a Stop that didn't get through, is cleared away
-   and waits for Start, so a phone switched on in storage doesn't give the place away. */
-if (refresh && store.get('riding')) { if (Math.abs(Date.now() - store.get('riding')) < AGAIN) start(); else stop(); }
+/* The page was reloaded, or the phone died and is back, or it's another day: it shares again by
+   itself, unless Stop was pressed. A Stop that didn't get through is finished. */
+if (refresh && store.get('riding') === 'ending') stop(); else if (refresh && (home ? store.get('riding') !== 'off' : store.get('riding') === 'on')) start();
 }
 </script>
 </body>

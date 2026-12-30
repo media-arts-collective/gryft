@@ -24,12 +24,13 @@ function pretendStripe() {
   s.paid = () => Object.values(s.all).filter(p => p.status === 'succeeded' && !p.refunded); s.approve = secret => { const p = Object.values(s.all).find(p => p.client_secret === secret); p.status = p.capture_method === 'manual' ? 'requires_capture' : 'succeeded'; p.charged = 1; };
   s.answer = (method, path, f = {}, h) => {
     const u = new URL(path, 'http://x/'), no = (c, e) => [c, { error: e }]; s.asked.push(method + ' ' + u.pathname);
-    if (s.off) return no(500, { type: 'api_error' }); if (!/^Bearer rk_(live|test)_good/.test(h.Authorization)) return no(401, { type: 'invalid_request_error', message: 'key' });
+    if (s.off) return no(500, { type: 'api_error' }); if (!/^Bearer [rs]k_(live|test)_good/.test(h.Authorization)) return no(401, { type: 'invalid_request_error', message: 'key' });
     if (method === 'post' && u.pathname === '/payment_intents') {
       const k = h['Idempotency-Key'], same = JSON.stringify(f); if (k && s.once[k]) return s.once[k][0] === same ? [200, show(s.all[s.once[k][1]])] : no(400, { type: 'idempotency_error' });
       const p = { id: id('pi'), client_secret: id('secret'), currency: f.currency, capture_method: f.capture_method, status: 'requires_payment_method', metadata: {}, charged: 0 }; write(p, f);
       s.all[p.id] = p; if (k) s.once[k] = [same, p.id]; return [200, show(p)];
     }
+    if (u.pathname === '/customers') return s.more ? [200, { data: [] }] : no(403, { type: 'invalid_request_error' });
     if (u.pathname === '/payment_intents') return [200, { data: Object.values(s.all).map(show), has_more: false }];
     if (u.pathname === '/payment_method_domains') { s.domain = f.domain_name; return [200, {}]; } if (u.pathname === '/charges') return [200, { data: [] }];
     if (u.pathname === '/refunds') { const p = s.all[f.payment_intent]; if (h['Idempotency-Key'] !== 'back-' + p.id) return no(400, {}); if (!p.refunded) { p.refunded = true; s.backs.push(p); } return [200, {}]; }

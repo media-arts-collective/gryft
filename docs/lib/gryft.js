@@ -7,7 +7,7 @@ const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentCol
 document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
 
 /* ---------- the data: plain web requests to the Firebase Realtime Database ----------
-   /ride        { lat, lng, at }          the chariot. There only while a ride is on.
+   /ride        { lat, lng, at }          the chariot, while the driver shares it. Only drivers read this one.
    /hails/<id>  { lat, lng, at }          one rider asking. Only the driver can list these.
                 { place, at }             the same, when the rider typed where they are.
                 { place, lat, lng, at }   the same, when the page knows the typed place.
@@ -15,6 +15,11 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
    /wait/<a-t>  { id, at, r: { <id>: { place, lat, lng } } }
                                           the same request, waiting with no page open. Twenty
                                           places. Only the driver can list these.
+   /chariot/<door>      { lat, lng, at }  the chariot, for Lux phones. The door is a name that only
+                                          somebody who opened such a link can work out, see door_of()
+   /riders/<door>/<id>  { lat, lng, at }  a krewe rider, from Ride until the ride ends. With place, the
+                                          words they typed. { picked: true, at } once the driver has them
+   /doors       { <door>: 'lux' }         the doors there are, or 'krewe'. Edited in the console only, read by drivers.
    /drivers     { <user id>: true }       who may drive. Edited in the console only.
    "at" is always the database's own clock. */
 const NOW = { '.sv': 'timestamp' };
@@ -38,6 +43,10 @@ async function db(method, path, { body, token, last } = {}) {
   if (!r.ok) throw new Error('database ' + r.status);
   return { value: await r.json() };
 }
+
+/* The name of the place in the database where the holder of a link may look. The link's code can't be
+   worked out from it, and it isn't the fingerprint that stands in config.js and the server. */
+const door_of = async code => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gryft place ' + code.trim()))), b => b.toString(16).padStart(2, '0')).join('');
 
 /* ---------- distance ---------- */
 function metres(a, b) {

@@ -7,7 +7,8 @@
 <meta name="theme-color" content="#ff3d9a">
 <link rel="icon" href="../lib/logo.svg">
 <link rel="stylesheet" href="../lib/leaflet.css">
-<link rel="stylesheet" href="../lib/gryft.css?9">
+<link rel="stylesheet" href="../lib/gryft.css?11">
+<style>#sign{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:40px;margin:6px 0 -12px;opacity:.6}#sign svg{height:20px}#sign svg+svg{height:8px}#terms h1{font-size:24px;line-height:1.15;margin-bottom:16px}</style>
 </head>
 <body>
 <main id="view">
@@ -26,7 +27,8 @@
   </div>
   <div id="map" hidden></div>
   <!-- The box sits at the top, where a phone's keyboard can't cover it. -->
-  <form class="card" id="to" hidden><input id="where" type="text" maxlength="80" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="search"><button class="go" id="go">Ride</button></form>
+  <form class="card" id="to" hidden><input id="where" type="text" maxlength="80" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="search"><button class="go" id="go">Ride</button><button id="sign" type="button"><svg viewBox="0 0 24 30" role="img" aria-label="Terms and conditions below. Ride agrees to them."><path d="M2 1H16L22 7V29H2Z" fill="#fff" stroke="#2a0a48" stroke-width="2" stroke-linejoin="round"/><path d="M6 9H18M6 13H18M6 17H18M6 21H18M6 25H13" stroke="#2a0a48" stroke-width="1.500"/></svg><svg viewBox="0 0 24 14" aria-hidden="true"><path d="M2 2L12 11L22 2" fill="none" stroke="#2a0a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>
+  <section id="terms" hidden><h1>Gryft terms and conditions</h1><p><strong>After you press Ride, the driver can see where you are until the ride ends.</strong></p></section>
 
   <section class="card" id="ride" hidden>
     <button class="go" id="hail" type="button">Cancel</button>
@@ -35,7 +37,7 @@
 
 <script src="../lib/leaflet.js"></script>
 <script src="../config.js?3"></script>
-<script src="../lib/gryft.js?5"></script>
+<script src="../lib/gryft.js?8"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/addresses.js"></script>
 <script src="../lib/city.js?1"></script>
@@ -74,7 +76,7 @@ const elsewhere = () => keeps && (kept() || {}).id !== askId;  // cancelled, or 
 const forget = () => { try { localStorage.removeItem(ASK); } catch { /* same */ } };
 if (location.hash === '#reset') {
   const k = kept(); if (k) leave(k.slot, k.id);
-  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'login', 'riding', 'home']) note('gryft.' + k, null);
+  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'door', 'login', 'riding', 'home']) note('gryft.' + k, null);
   history.replaceState(null, '', location.pathname);          // or the same address typed once more would do nothing
 }
 addEventListener('hashchange', () => { if (location.hash === '#reset') location.reload(); });
@@ -86,6 +88,7 @@ function choose(s) {
 }
 $('patron').onclick = () => choose('patron');
 $('worker').onclick = () => choose('worker');
+$('sign').onclick = () => { $('terms').hidden = false; }; $('terms').onclick = () => { $('terms').hidden = true; };          // the terms: a tap opens them, a tap puts them away
 
 /* Where the rider is, once the phone shares it: a dot on the map, and the nearest
    corner in the box. A corner or an address typed in the box moves the map and the dot
@@ -187,7 +190,7 @@ async function admit() {
   try {
     const f = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.trim()))), b => b.toString(16).padStart(2, '0')).join('');
     if (!(window.GRYFT.passes || []).includes(f)) return;
-    note('gryft.pass', f); if (!side) { side = 'patron'; note(KEY, side); }
+    note('gryft.pass', f); note('gryft.door', await door_of(code)); if (!side) { side = 'patron'; note(KEY, side); }
   } catch { /* a browser without it: the ride is charged, as for everyone */ }
 }
 /* A place from before a reload or a payment, back in the box. */
@@ -209,7 +212,8 @@ function put_back(p) { place = String(p || ''); $('where').value = place || (aut
    null while no ride is on. The database itself refuses to hand out a location
    older than five minutes, so a dead phone doesn't leave the chariot on the map. */
 async function getFeed() {
-  const r = await db('GET', 'ride');
+  const door = got('gryft.door'); if (!door) return null;       // a link opened before December 30, 2026: open it once more
+  const r = await db('GET', 'chariot/' + door);
   return r.denied ? null : r.value;
 }
 /* Fresh means that the time on it changed while we watched, or that it is recent
@@ -233,6 +237,7 @@ function draw() {
   $('view').className = on && !good ? 'lost' : '';
   $('where').readOnly = asked;
   say('go', asked ? 'Cancel' : 'Ride'); $('go').classList.toggle('quiet', asked);
+  $('sign').hidden = asked;
   $('go').disabled = !asked && (leaving || !DB);              // gray only on the way to the payment page, or with no database set up
   look(form && !on && !document.hidden && !(asked && spot));
   if (!form) return;
@@ -245,7 +250,7 @@ function draw() {
   if (dot && !mePin) mePin = L.marker(dot, { icon: pin(), interactive: false, keyboard: false }).addTo(map);
   if (dot) mePin.setLatLng(dot); else if (mePin) { mePin.remove(); mePin = null; }
   shade(on ? null : typed ? typed.line : !spot && near() && about);
-  if (!on) { was = false; chariot.forget(); around(); return; }
+  if (!on) { was = false; if (ride && good) chariot.move({ lat: ride.lat, lng: ride.lng }); else chariot.forget(); around(); return; }
   if (!was) { was = true; framed = ''; follow = true; map.setView(ride, 16, { animate: false }); }
   if (good) chariot.move({ lat: ride.lat, lng: ride.lng }); else chariot.forget();
   if (follow) frame();
@@ -267,14 +272,15 @@ function shade(what) {
    name. Moves only when that changes, so a map the rider dragged stays put. */
 const MARIGNY = L.latLngBounds([29.9590, -90.0605], [29.9715, -90.0470]);
 function around() {
-  const out = spot && !MARIGNY.contains(spot), rough = !spot && near() && about;
-  const key = typed ? typed.name + typed.lat : out ? spot.lat.toFixed(2) + spot.lng.toFixed(2) : rough ? 'about' + rough.lat.toFixed(2) + rough.lng.toFixed(2) : 'marigny';
+  const out = spot && !MARIGNY.contains(spot), cart = ride && good && !MARIGNY.contains(ride) && ride, rough = !spot && near() && about;
+  let key = typed ? typed.name + typed.lat : out ? spot.lat.toFixed(2) + spot.lng.toFixed(2) : rough ? 'about' + rough.lat.toFixed(2) + rough.lng.toFixed(2) : 'marigny'; if (cart && !typed) key += cart.lat.toFixed(2) + cart.lng.toFixed(2);
   if (key === framed) return;
   framed = key;
   if (typed && !typed.line) { map.setView(typed, 17, { animate: !calm }); return; }
   let all = L.latLngBounds(MARIGNY.getSouthWest(), MARIGNY.getNorthEast());
   if (typed) { const here = typed.line.filter(p => MARIGNY.contains(p)); all = L.latLngBounds(here.length > 1 ? here : typed.line); }
   else if (out) all.extend(spot); else if (rough) all.extend(L.latLng(rough).toBounds(rough.r * 2));
+  if (cart && !typed) all.extend(cart);
   map.fitBounds(all, { maxZoom: 17, paddingTopLeft: [16, 104], paddingBottomRight: [16, 48], animate: false });
 }
 function frame() {
@@ -396,12 +402,13 @@ let timer = 0, turn = 0, misses = 0, settled = false;
 async function tick() {
   const mine = ++turn;
   clearTimeout(timer);
-  if (!asked || document.hidden || side !== 'patron' || !DB) return;   // before a request there's nothing to look for
+  if (document.hidden || side !== 'patron' || !DB) return;
   try {
     const feed = await getFeed();
     if (mine !== turn) return;
     misses = 0; ride = feed; good = !!feed && fresh(feed);
-    if (!picked) { if (elsewhere()) { cancel(false); return; } keep(); }
+    if (asked && !picked) { if (elsewhere()) { cancel(false); return; } keep(); }
+    if (!asked) { draw(); timer = setTimeout(tick, POLL + Math.random() * 500); return; }      // nobody asked yet: only the chariot on the map
     if (feed) hail();
     else if (picked) { cancel(); return; }                    // picked up, and that ride is over
     else if (hailId || settled) stop();                       // the ride ended first: keep waiting for the next one
@@ -409,6 +416,7 @@ async function tick() {
   } catch {
     if (mine !== turn) return;
     if (ride && ++misses > 5) good = false;                   // our own signal is gone
+    if (!asked) { draw(); timer = setTimeout(tick, POLL); }
   }
   if (!asked) return;
   park(); draw();
