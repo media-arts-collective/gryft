@@ -6,19 +6,20 @@
      the database inside the page, so nothing reaches the real ones.
      #look=in, out, far, no, wait or about shows one case at phone size instead, or at
      computer size with &wide. &type=2405+port types that. So do lux and plus, the pay
-     screens, and switch, the page after the driver's login. &fill fills the window. -->
+     screens, mine, the page of someone who paid for Plus, and switch, the page after
+     the driver's login. &fill fills the window. -->
 <style>body{margin:12px;font:16px/1.4 sans-serif}iframe{width:390px;height:700px;border:1px solid #999}pre{white-space:pre-wrap}</style>
 <pre id="log">running</pre><div id="phones"></div>
 <script>
 const SITE = new URL('../docs/', location.href).href, sleep = ms => new Promise(r => setTimeout(r, ms));
 const PLACES = { in: [29.96335, -90.05795], out: [29.9635, -90.0385], far: [30.2241, -92.0198] };
-async function phone({ at = null, no = false, acc = 8, kept = {}, hash = '', page = '', wide = false, hails = null, pass = null, plus = 'https://pay.example.com/plus' } = {}) {
+async function phone({ at = null, no = false, acc = 8, kept = {}, hash = '', page = '', wide = false, hails = null, pass = null, search = '', plus = 'https://pay.example.com/plus' } = {}) {
   const f = document.createElement('iframe'); document.getElementById('phones').append(f); if (wide) f.style = 'width:1280px;height:720px'; const w = f.contentWindow;
-  const P = { at, no, acc, hails, old: false, tried: 0, ride: null, puts: [], pass, passed: 0, looked: 0, net: 'ok', watches: new Map(), asks: 0, errors: [] }; w.P = P;
+  const P = { at, no, acc, hails, old: false, tried: 0, ride: null, puts: [], pass, passed: 0, looked: 0, search, went: '', net: 'ok', watches: new Map(), asks: 0, errors: [] }; w.P = P;
   const fix = () => ({ coords: { latitude: P.at[0], longitude: P.at[1], accuracy: P.acc } });
   P.tell = () => { for (const [y, x] of P.watches.values()) if (P.no) x({ code: 1 }); else if (P.at) y(fix()); };
   const store = { ...kept }; P.store = store;
-  const src = (await (await fetch(SITE + page + 'index.html')).text()).replace('<head>', `<head><base href="${SITE + page}"><script>(${stub})()<\/script>`);
+  const src = (await (await fetch(SITE + page + 'index.html')).text()).replace(/location\.search/g, 'P.search').replace('location.href = link', 'P.went = link').replace('<head>', `<head><base href="${SITE + page}"><script>(${stub})()<\/script>`);
   P.stub = { fix, store, hash, plus };
   w.document.open(); w.document.write(src); w.document.close();
   await new Promise(r => { if (w.document.readyState === 'complete') r(); else w.addEventListener('load', r); });
@@ -78,6 +79,15 @@ async function all() {
       ok(n + ': no "Test" mark', !P.shown('#test')); P.$('#shut').click(); await sleep(200); ok(n + ': closes, and Ride is ready again', P.shown('#map') && !P.$('#go').disabled && !P.$('#where').readOnly); ok(n + ': no page errors', !P.errors.length, P.errors.join()); }),
     (async () => { const P = await phone({ kept: { 'gryft.side': 'patron' }, at: PLACES.in, pass: 'plus', plus: '' }); await sleep(400); go(P); await sleep(200); ok('Plus without a payment page: Lux, and the setting is not even read', P.$('#name').textContent === 'Gryft Lux' && P.$('#price').textContent === '$100' && P.looked === 0); })(),
     (async () => { const P = await phone({ kept: RIDER, at: PLACES.in, pass: 'plus' }); await sleep(400); go(P); await sleep(200); ok('already paid: no pay screen after a switch', !P.shown('#pay') && P.$('#go').textContent === 'Cancel'); })(),
+    /* Manage: only for a phone that paid for Plus, and there for good */
+    (async () => { const P = await phone({ kept: { 'gryft.side': 'patron' }, at: PLACES.in, pass: 'plus' }); await sleep(400); ok('Manage: not there before paying', !P.shown('#mine')); go(P); await sleep(300); P.$('#paid').click(); await sleep(100); ok('Plus: Pay opens its payment page', P.went === 'https://pay.example.com/plus', P.went);
+      const gone = await phone({ kept: P.store, at: PLACES.in }); await sleep(400); ok('left without paying: no Manage', !gone.shown('#mine')); go(gone); await sleep(300); ok('and Ride still asks for payment', gone.shown('#pay'));
+      const Q = await phone({ kept: P.store, at: PLACES.in, search: '?paid', pass: 'plus' }); await sleep(400); const m = Q.$('#mine').getBoundingClientRect(); ok('paid for Plus: Manage under Ride, on the screen', Q.shown('#mine') && m.top >= Q.$('#go').getBoundingClientRect().bottom && m.bottom <= Q.w.innerHeight && /^https:\/\/billing\.stripe\.com\//.test(Q.$('#mine').href) && inside(Q));
+      go(Q); await sleep(200); ok('waiting: Cancel, and no Manage beside it', Q.$('#go').textContent === 'Cancel' && !Q.shown('#mine')); go(Q); await sleep(200); ok('cancelled: Manage is back', Q.shown('#mine'));
+      for (const plus of ['https://pay.example.com/plus', '']) { const R = await phone({ kept: Q.store, at: PLACES.in, pass: 'lux', plus }); await sleep(400); ok('back on Lux' + (plus ? '' : ', Plus link taken out') + ': Manage stays, and nothing to pay', R.shown('#mine') && R.$('#mine').textContent === 'Manage'); go(R); await sleep(200); ok('and Ride goes through', !R.shown('#pay') && R.$('#go').textContent === 'Cancel'); }
+      const W = await phone({ kept: Q.store, at: PLACES.in, wide: true }); await sleep(500); const w = W.$('#mine').getBoundingClientRect(); ok('computer: Manage on the screen, map to the bottom', W.shown('#mine') && w.bottom <= W.w.innerHeight && Math.abs(W.map().bottom - W.w.innerHeight) < 2, W.map().bottom); ok('Manage: no page errors', ![P, gone, Q, W].some(p => p.errors.length)); })(),
+    (async () => { const P = await phone({ kept: { 'gryft.side': 'patron', 'gryft.plus': 'open' }, at: PLACES.in, pass: 'lux' }); await sleep(400); go(P); await sleep(300); P.$('#paid').click(); await sleep(100); const Q = await phone({ kept: P.store, at: PLACES.in, search: '?paid', pass: 'lux' }); await sleep(400); ok('looked at Plus, then paid for Lux: no Manage', /^https:\/\/buy\.stripe\.com\//.test(P.went) && !Q.shown('#mine')); go(Q); await sleep(200); ok('and Ride goes through', !Q.shown('#pay') && Q.$('#go').textContent === 'Cancel'); })(),
+    (async () => { const P = await phone({ kept: { 'gryft.side': 'patron' }, at: PLACES.in, search: '?paid=plus' }); await sleep(400); ok('back from Plus in another browser: Manage', P.shown('#mine')); const L = await phone({ kept: RIDER, at: PLACES.in, pass: 'plus' }); await sleep(400); ok('paid for Lux, switch on Plus: no Manage', !L.shown('#mine')); })(),
     (async () => { const P = await phone({ ...DRIVER, pass: 'lux' }); await sleep(300); const on = () => ['lux', 'plus'].filter(p => P.$('#' + p).getAttribute('aria-pressed') === 'true').join(); ok('switch: shows Lux after login', P.shown('#lux') && P.shown('#plus') && on() === 'lux', on());
       P.$('#lux').click(); await sleep(100); ok('switch: pressing the one that is on sends nothing', P.passed === 0); P.$('#plus').click(); await sleep(200); ok('switch: to Plus', P.pass === 'plus' && on() === 'plus', on()); P.$('#lux').click(); await sleep(200); ok('switch: and back to Lux', P.pass === 'lux' && on() === 'lux', on());
       P.net = 'denied'; P.$('#plus').click(); await sleep(200); ok('switch: refused, so it stays on Lux and shows the lock', on() === 'lux' && P.shown('#trouble') && P.$('#trouble').getAttribute('aria-label') === 'Wrong'); P.net = 'off'; P.$('#plus').click(); await sleep(200); ok('switch: no signal, so neither is on', on() === '' && P.$('#trouble').getAttribute('aria-label') === 'No signal', on());
@@ -101,5 +111,5 @@ async function all() {
   lines.push('done: ' + (bad ? bad + ' FAILED' : 'all ' + lines.length + ' passed')); document.getElementById('log').textContent = lines.join('\n');
 }
 const say = new URLSearchParams(location.hash.slice(1)), one = say.get('look');
-if (one) { document.getElementById('log').remove(); document.body.style.margin = 0; const pay = /^(lux|plus)$/.test(one); phone({ ...(one === 'switch' ? { ...DRIVER, pass: 'lux' } : { kept: pay ? { 'gryft.side': 'patron' } : RIDER, at: PLACES[one] || (pay || one === 'about' ? PLACES.in : null), acc: one === 'about' ? 600 : 8, no: one === 'no', pass: one }), wide: say.has('wide') }).then(async P => { P.f.style.border = 0; if (say.has('fill')) P.f.style = 'position:fixed;inset:0;width:100%;height:100%;border:0'; if (pay) { await sleep(500); go(P); } if (say.has('type')) { const b = P.$('#where'); b.focus(); b.value = say.get('type'); b.dispatchEvent(new P.w.Event('input')); } }); } else all();
+if (one) { document.getElementById('log').remove(); document.body.style.margin = 0; const pay = /^(lux|plus)$/.test(one); phone({ ...(one === 'switch' ? { ...DRIVER, pass: 'lux' } : { kept: pay ? { 'gryft.side': 'patron' } : one === 'mine' ? { ...RIDER, 'gryft.plus': '1' } : RIDER, at: PLACES[one] || (pay || one === 'about' || one === 'mine' ? PLACES.in : null), acc: one === 'about' ? 600 : 8, no: one === 'no', pass: one }), wide: say.has('wide') }).then(async P => { P.f.style.border = 0; if (say.has('fill')) P.f.style = 'position:fixed;inset:0;width:100%;height:100%;border:0'; if (pay) { await sleep(500); go(P); } if (say.has('type')) { const b = P.$('#where'); b.focus(); b.value = say.get('type'); b.dispatchEvent(new P.w.Event('input')); } }); } else all();
 </script>

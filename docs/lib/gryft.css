@@ -44,6 +44,7 @@ main{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:co
 #to{margin-top:-22px;padding-top:18px}
 #to input{position:fixed;z-index:2;top:14px;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;width:auto;max-width:440px;height:68px;margin:0 auto;padding:0 24px;border:0;border-radius:24px;font-weight:700;font-size:24px;text-overflow:ellipsis;box-shadow:0 4px 18px #2a0a4840}
 #to .go{margin-top:0}
+#to .small{height:44px;margin-bottom:-14px;padding:12px 20px;line-height:20px}
 #names{position:fixed;z-index:2;top:90px;top:calc(max(14px,env(safe-area-inset-top)) + 76px);left:14px;right:14px;max-width:440px;margin:0 auto;overflow:hidden;border-radius:24px;background:#fff;box-shadow:0 4px 18px #2a0a4840}
 #names button{display:block;width:100%;height:52px;padding:0 24px;font-weight:700;font-size:20px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #names button:hover,#names button:focus-visible{background:#efe9f5;outline-offset:-4px}
@@ -78,4 +79,4 @@ form input::placeholder{color:var(--quiet);opacity:1}
 .pin.old i{opacity:.45}
 .pin.on i{background:var(--pink);box-shadow:0 0 0 12px #ff3d9a55}
 .chariot{pointer-events:none}.chariot svg{overflow:visible;width:100%;height:100%}
-@media(min-width:760px){main{background:var(--pink)}.card{width:440px;align-self:center;border-radius:22px;margin:-60px 0 20px}#to{margin-top:-124px}}
+@media(min-width:760px){main{background:var(--pink)}.card{width:440px;align-self:center;border-radius:22px;margin:-60px 0 20px}#to{margin-top:-124px}#to.more{margin-top:-154px}}

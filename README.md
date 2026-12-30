@@ -56,9 +56,9 @@ The first press of Ride opens one of two passes. Gryft Lux is the season pass, o
 
 The driver page has the switch, Lux or Plus, on the screen after the login. It changes one setting in the database, `pass`, that every rider's page reads when Ride is pressed. Whoever is on the driver list can change it. Never set, unreadable or slower than two seconds means Lux. The setting needs the `pass` lines in `database.rules.json`.
 
-Prices and payment links are in `docs/config.js`, Lux under `pass` and Plus under `plus`. While the Plus link is empty, the switch can't go to Plus and everyone gets Lux. The links take real money. Both have to send people back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side. The prices shown are only text, so change both together.
+Prices and payment links are in `docs/config.js`, Lux under `pass` and Plus under `plus`. While the Plus link is empty, the switch can't go to Plus and everyone gets Lux. The links take real money. Both have to send people back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side. For Plus, `?paid=plus` is better: it brings Manage up even when paying ended in another browser. The prices shown are only text, so change both together.
 
-Plus's pay screen has a link to the payment company's page for canceling or changing a card. The phone's "paid" mark doesn't expire, so a phone that paid for Plus once keeps riding after the plan is canceled, and a phone that paid for either isn't asked again after a switch. It also won't see the pay screen again, so give people the page for canceling some other way too.
+Plus's pay screen has a link to the payment company's page for canceling or changing a card. The phone's "paid" mark doesn't expire, so a phone that paid for Plus once keeps riding after the plan is canceled, and a phone that paid for either isn't asked again after a switch. A phone that paid for Plus keeps the same link, Manage, under the Ride button, also after the switch goes back to Lux. It's a second mark on that phone, so someone with a new phone or a cleared browser needs the link from the payment company's receipts.
 
 To turn payment off, take the whole `pass` part out. With `test: true` and an empty `link`, it's a pretend prompt marked "Test" that charges nothing.
 
