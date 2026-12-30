@@ -25,6 +25,39 @@ To show it without walking: type both places, and open the address with `#fast` 
 
 **Real charging is built and switched off.** `server` in `docs/config.js` is empty, so every page is the prototype. `server/Code.gs`, `docs/refund/` and `tools/live.mjs` belong to it.
 
+## Real charging
+
+For the krewe only, and only while somebody has it switched on. A phone is charged when all of these are true, and the server checks each one:
+
+1. `OPEN` is `yes` in the server's settings.
+2. The driver page's `$` switch was pressed within the last hour. It goes off by itself.
+3. The phone has opened a krewe link. The server knows only the links' fingerprints.
+4. The rider ticked the terms, exactly the version the server knows. The tick is kept with its time, in the database and in Stripe.
+
+Everybody else gets the free walk: at once while it's off, and from Ride while it's on.
+
+Ride puts a hold on the card for the most a ride can cost: a cent or two, and each $5 fee once. At the end the ride and the fees are taken out of the hold, and the rest is let go. A ride with no fee costs nothing, because Stripe takes nothing under 50 cents. No card is kept. The loot box is a payment of its own, with a press on its amount. The refund page gives back everything that was paid for a ride.
+
+### Put the server in place
+
+1. On [script.google.com](https://script.google.com), signed in as the account that owns the Firebase project: a new project, with what `node tools/pack.mjs` prints as its code, which is `server/Code.gs` without the comments, and `server/appsscript.json` as its manifest (Project Settings has a box that shows it). It's there since December 30, 2026, as "Gryft server".
+2. Project Settings > Script properties: `TEST_KEY` and `TEST_PUBLIC`, Stripe's test pair, then `STRIPE_KEY` and `STRIPE_PUBLIC`, the live pair. The live secret key is a restricted one that can write PaymentIntents, Charges and Refunds, and Payment method domains, and do nothing else. No key goes anywhere but here.
+3. Run `start`, and allow what Google asks. The log says what works. Its first line, `code:` and twelve letters and digits, is the last line but one of `node test/server-local.mjs` when the code in Google is the code here.
+4. Deploy > New deployment > Web app, run as yourself, open to anyone. After a change to the code: Manage deployments > edit > New version, and the address stays.
+5. Publish `database.rules.json`, which has a line for the switch.
+
+### Try it with Stripe's test cards
+
+`test/pay.html` says how. It works while real charging is off, and no real money moves.
+
+### Switch it on, and off
+
+- `node tools/live.mjs <the server's address>` sets the pages to use the server. Then a pull request and `tools/publish.mjs`. `node tools/live.mjs off` goes back to the prototype.
+- `OPEN` = `yes` in the script's properties lets krewe phones be charged. Any other value stops it at once.
+- On the driver page, the name for the loot boxes, then `$`. Press again for off.
+- `owed` in the script says in its log what each charity is owed. `beat` runs every hour by itself, and lets go of the hold of a phone that went away.
+- A new version of the terms: `node tools/terms.mjs --paid <terms.json>`, which also tells the server's code. Then a new version of the deployment.
+
 Everything below is about the real thing, Lux and the driver, as it stood when it was the first page. Its page tests in `test/` go with that version, commit 306f95b.
 
 ## What's here

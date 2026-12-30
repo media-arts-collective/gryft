@@ -84,7 +84,8 @@ function door(q, at) {
   const s = db('get', 'switch'), on = at.base ? q.on !== false : !!s && Date.now() - s.at < SET.on * 1000;      // a test needs no switch
   return !on ? { on } : krewe(q) ? { on, krewe: true, ...price(at) } : { on };
 }
-const krewe = q => typeof q.krewe === 'string' && KREWE.includes(sha(q.krewe.trim()));
+/* In test mode the code is just the word trial, so that a real one is never typed into a test. */
+const krewe = q => typeof q.krewe === 'string' && (q.trial === true ? q.krewe === 'trial' : KREWE.includes(sha(q.krewe.trim())));
 /* The price is drawn when a krewe phone opens the page, and it's theirs for an hour. It comes back
    signed, so nothing is stored and no phone can make up its own. */
 const secret = () => prop('SECRET') || locked(() => { if (!prop('SECRET')) props().setProperty('SECRET', sha(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid())); return prop('SECRET'); });
@@ -254,7 +255,7 @@ function owed() {
   for (;;) {
     const l = stripe(at, 'get', 'payment_intents?limit=100&expand[]=data.latest_charge' + after);
     for (const p of l.data) if (p.metadata.for === 'loot' && settled(p)) {
-      const s = sum[p.metadata.to] ||= { boxes: 0, owed: 0, fee: 0, drivers: {} }, d = p.metadata.driver || '-';
+      const s = sum[p.metadata.to] || (sum[p.metadata.to] = { boxes: 0, owed: 0, fee: 0, drivers: {} }), d = p.metadata.driver || '-';
       s.boxes++; s.owed += +p.metadata.to_cents; s.fee += +p.metadata.nomac_fee_cents; s.drivers[d] = (s.drivers[d] || 0) + +p.metadata.to_cents;
     }
     if (!l.has_more) break; after = '&starting_after=' + l.data[l.data.length - 1].id;
@@ -275,6 +276,7 @@ function beat() {
    Google asks for its permissions here. Then it says, in the log, what works. No key is shown. */
 function start() {
   const say = (n, f) => { let r; try { r = f() || 'works'; } catch (x) { r = 'NO: ' + x.message; } console.log(n + ': ' + r); };
+  say('code', mark);
   say('database', () => { db('put', 'trial/start', { at: NOW }); if (!db('get', 'trial/start/at')) throw new Error('nothing came back'); db('delete', 'trial/start'); });
   say('every hour', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyHours(1).create(); });
   for (const [n, k, p, t] of [['Stripe test mode', 'TEST_KEY', 'TEST_PUBLIC', true], ['Stripe live', 'STRIPE_KEY', 'STRIPE_PUBLIC', false]]) say(n, () => {
@@ -284,4 +286,9 @@ function start() {
     stripe(at, 'get', 'payment_intents?limit=1'); stripe(at, 'get', 'charges?limit=1');
     stripe(at, 'post', 'payment_method_domains', { domain_name: SITE });      // for Apple Pay and Google Pay on the site
   });
+}
+/* A fingerprint of all of the above, whatever the spaces. */
+function mark() {
+  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, ready, db, door, krewe, secret, sign, drawTail, price, hold, stripe, settled, look, charge, allow, ride, end, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, mark];
+  return sha((all.map(String).join('') + JSON.stringify([SET, DB, SITE, KREWE, HALFDAY, NOW]) + ID).replace(/\s+/g, '')).slice(0, 12);
 }
