@@ -17,24 +17,18 @@
 {
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; }, sleep = ms => new Promise(r => setTimeout(r, ms));
 /* s and w: the corner that a list's places are counted from. */
-const FROM = [
-  { id: 'jefferson', script: true, s: 29.665, w: -90.32, url: 'https://webmap.jeffparish.net/arcgis/rest/services/JPFeatures2025/MapServer/5/query', where: '1=1', fields: 'OBJECTID,PREDIR,STREET_NAME,ST_TYPE,SUFDIR,FRADDL,TOADDL,FRADDR,TOADDR',
-    read: a => [[a.PREDIR, a.STREET_NAME, a.ST_TYPE, a.SUFDIR].filter(x => x && x.trim()).join(' '), a.FRADDL, a.TOADDL, a.FRADDR, a.TOADDR] },
-  { id: 'bernard', s: 29.7, w: -90.02, url: 'https://maps.nola.gov/server/rest/services/Basemap/Vector_Basemap/FeatureServer/8/query', where: "Parish_FIPS='087'", fields: 'OBJECTID,FULL_NAME,LFROMADD,LTOADD,RFROMADD,RTOADD',
-    read: a => [a.FULL_NAME, a.LFROMADD, a.LTOADD, a.RFROMADD, a.RTOADD] },
-  { id: 'orleans', s: 29.86, w: -90.15, url: 'https://maps.nola.gov/server/rest/services/Streets/Transportation/MapServer/4/query', where: '1=1', fields: 'OBJECTID,FULLNAMEABV,FULLNAME,FROMLEFT,TOLEFT,FROMRIGHT,TORIGHT',
-    read: a => [a.FULLNAMEABV || a.FULLNAME, a.FROMLEFT, a.TOLEFT, a.FROMRIGHT, a.TORIGHT], gaps: true }];
-/* These map servers answer other sites' pages with a script that calls a function, if they're asked for one. */
-const by_script = u => new Promise((done, no) => { const s = document.createElement('script'), t = setTimeout(() => no(new Error('no answer')), 90000); window.told = d => { clearTimeout(t); s.remove(); done(d); }; s.onerror = () => no(new Error('the script did not load')); s.src = u + '&callback=told'; document.head.append(s); });
+const URL_ = 'https://maps.dotd.la.gov/road/rest/services/Roads_and_Highways_OpenData/FeatureServer/49/query', FIELDS = 'OBJECTID,FullName,FromAddr_L,ToAddr_L,FromAddr_R,ToAddr_R,ToDate';
+const FROM = [{ id: 'jefferson', s: 29.665, w: -90.32, where: "County_L IN ('Jefferson','Jefferson Parish')" }, { id: 'bernard', s: 29.7, w: -90.02, where: "County_L='St. Bernard'" }, { id: 'orleans', s: 29.86, w: -90.15, where: "County_L='Orleans'", gaps: true }];
+const read = a => a.ToDate ? [''] : [a.FullName, a.FromAddr_L, a.ToAddr_L, a.FromAddr_R, a.ToAddr_R];
 async function ask(f, last) {
-  const u = f.url + '?' + new URLSearchParams({ where: `(${f.where}) AND OBJECTID>${last}`, outFields: f.fields, orderByFields: 'OBJECTID', returnGeometry: true, outSR: 4326, geometryPrecision: 5, resultRecordCount: 2000, f: 'json' });
+  const u = URL_ + '?' + new URLSearchParams({ where: `${f.where} AND OBJECTID>${last} AND (FromAddr_L>0 OR FromAddr_R>0)`, outFields: FIELDS, orderByFields: 'OBJECTID', returnGeometry: true, outSR: 4326, geometryPrecision: 5, resultRecordCount: 5000, f: 'json' });
   const box = await caches.open('around'), had = await box.match(u); if (had) return had.json();
-  const d = f.script ? await by_script(u) : await (await fetch(u, { signal: AbortSignal.timeout(90000) })).json(); if (!d.features) throw new Error(f.id + ': ' + JSON.stringify(d).slice(0, 300));
+  const d = await (await fetch(u, { signal: AbortSignal.timeout(90000) })).json(); if (!d.features) throw new Error(f.id + ': ' + JSON.stringify(d).slice(0, 300));
   await box.put(u, new Response(JSON.stringify(d))); await sleep(1500); return d;
 }
-async function pieces(f) { const out = []; for (let last = 0; ;) { say(`${f.id}: ${out.length} pieces`); const d = await ask(f, last); if (!d.features.length) return out; for (const x of d.features) { last = Math.max(last, x.attributes.OBJECTID); if (x.geometry && x.geometry.paths) out.push([f.read(x.attributes), x.geometry.paths]); } } }
+async function pieces(f) { const out = []; for (let last = 0; ;) { say(`${f.id}: ${out.length} pieces`); const d = await ask(f, last); if (!d.features.length) return out; for (const x of d.features) { last = Math.max(last, x.attributes.OBJECTID); if (x.geometry && x.geometry.paths) out.push([read(x.attributes), x.geometry.paths]); } } }
 const END = { street: 'St', avenue: 'Ave', boulevard: 'Blvd', drive: 'Dr', road: 'Rd', place: 'Pl', alley: 'Aly', court: 'Ct', lane: 'Ln', highway: 'Hwy', parkway: 'Pkwy', circle: 'Cir', terrace: 'Ter' }, FRONT = { saint: 'St', north: 'N', south: 'S', east: 'E', west: 'W' };
-const name_of = t => { const w = (t || '').trim().replace(/\s+/g, ' ').toLowerCase().split(' '); return w.map((x, i) => i && i === w.length - 1 && END[x] || !i && w.length > 1 && FRONT[x] || x.replace(/^(mc|[a-z]')?([a-z])/, (_, a, b) => (a ? a[0].toUpperCase() + a.slice(1) : '') + b.toUpperCase()).replace(/-([a-z])/g, (_, b) => '-' + b.toUpperCase())).join(' '); };
+const name_of = t => { const w = (t || '').replace(/\./g, '').trim().replace(/\s+/g, ' ').toLowerCase().split(' '); return w.map((x, i) => i && i === w.length - 1 && END[x] || !i && w.length > 1 && FRONT[x] || x.replace(/^(mc|[a-z]')?([a-z])/, (_, a, b) => (a ? a[0].toUpperCase() + a.slice(1) : '') + b.toUpperCase()).replace(/-([a-z])/g, (_, b) => '-' + b.toUpperCase())).join(' '); };
 const M = 111320, K = M * Math.cos(29.93 * Math.PI / 180), dist = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
 /* A block's two ends, and any bend between them, each with its number: the middle of the two sides. */
 function spots([, a, b, c, d], paths, f) {
