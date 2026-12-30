@@ -6,7 +6,7 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 
 **The pickup box fills itself in** with the nearest address, worked out on the phone from the lists in `docs/lib/`, all over New Orleans (`docs/lib/here.js`). A rough position gives the nearest corner, or the block. Too rough, turned down, or out of town: the box stays empty and its dot is crossed out. An empty box asks again when it's tapped, and so does Ride. Rides start only between the French Quarter and the Industrial Canal, where the streets are known to be safe to walk, so an address anywhere else turns red on Ride.
 
-**The price goes by how many are waiting** (`docs/lib/surge.js`, numbers in `docs/config.js`): a cent or two, about $5 from 3, about $10 from 6, with a little noise, and an ending like a gas station's or a repeating bar. Nobody really waits, so the number waiting is made up from the clock, the same on every phone. Nothing on the page says why the price moves.
+**The price goes by how many are waiting** (`docs/lib/surge.js`, numbers in `docs/config.js`): a cent or two, about $5 from 3, about $10 from 6, with a little noise, and an ending like a gas station's or a repeating bar. The number waiting is made up from the clock, the same on every phone, and for charged rides the krewe riders who really wait are added. Nothing on the page says why the price moves.
 
 **The linter.** `node tools/lint.mjs` counts the words people see, the pages, and the buttons with words. More than a tenth of the 36 words there were on December 30, 2026, a fourth page or a second button, and it fails. `node tools/publish.mjs <pull request>` runs it on what would go live, and merges only if it passes. Publish no other way.
 
@@ -23,11 +23,23 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 To show it without walking, on either page: open the address with `#fast` at the end, and type where to. The dot walks by itself, fifteen times as fast. On the first page `#surge` does the same, and until Ride is pressed the price climbs and falls with 0 to 8 people waiting. `#reset` starts over.
 
 - The numbers are in `docs/config.js`: the prices, the two fees, how long standing still takes.
-- The terms are in `docs/lib/terms.js`, made by `tools/terms.mjs`.
+- The terms are in `docs/lib/terms.js`, and the krewe's in `docs/lib/terms-paid.js`. `tools/terms.mjs` makes both.
 - `docs/lib/walks.js` has the streets between the corners, and the interstate, rail tracks and water that no walk crosses, except over the tracks at Press Street on the sidewalks of St Claude and Chartres. `docs/lib/walk.js` finds the way. Walks go from the French Quarter to the Industrial Canal and back to about North Broad, two miles at most.
 - Tests: `test/scam.html` in a browser for both pages and the pickup box, `test/charge.html` for charging with a pretend Stripe, `node test/server-local.mjs` for the server, `node test/here-local.mjs` for the nearest address, and `node test/walk-local.mjs` for thousands of walks. `test/look.html` shows a page from a pretend place.
 
 **Real charging is built and switched off.** `server` in `docs/config.js` is empty, so every page is the prototype. `server/Code.gs`, `docs/refund/` and `tools/live.mjs` belong to it.
+
+## Real rides
+
+For the krewe only, and only with `rides: true` in `docs/config.js` (`node tools/live.mjs rides on`, or `rides off`, then publish). It has nothing to do with charging: either can be on without the other. A phone that opened the krewe link:
+
+- sees the real chariot whenever the driver's page shares it, before a ride too. The made up one only wanders during a ride, and only while nobody shares.
+- sends where it is, or the place they typed, from Ride until the ride ends. Only the driver sees it, as a rider on the map. Two presses there: picked up, and the ride ends with neither $5 fee.
+- shows the krewe's terms.
+
+Any other phone, `/free`, `#fast` and `#surge` ask and send nothing. The database checks the link itself: the place for the chariot and the riders has a name worked out from the link's code (`door_of` in `docs/lib/gryft.js`), and only names that stand under `doors` in the database work. Put them there by hand, as `true`, and take one out to shut that link. Lux links work the same way, and a phone has to open its Lux link once more after this change.
+
+The driver's page shares by itself once it's logged in, unless Stop was pressed. The house on it, pressed once where the chariot is stored, keeps the place off every map within 300 metres of there. Until it has been pressed, sharing waits for Start. A web page shares only while it's open and the screen is on.
 
 ## Real charging
 
@@ -38,9 +50,9 @@ For the krewe only, and only while somebody has it switched on. A phone is charg
 3. The phone has opened a krewe link. The server knows only the links' fingerprints.
 4. The rider ticked the terms, exactly the version the server knows. The tick is kept with its time, in the database and in Stripe.
 
-Everybody else gets the pretend ride on the same page, and so does the krewe while it's off. Only a real charge shows a card form. Its price comes from the server, a cent or two, and never from the made up number waiting.
+Everybody else gets the pretend ride on the same page, and so does the krewe while it's off. Only a real charge shows a card form. Its price comes from the server, by the number waiting, and the price on the screen when Ride is pressed is the one that counts.
 
-Ride puts a hold on the card for the most a ride can cost: a cent or two, and each $5 fee once. At the end the ride and the fees are taken out of the hold, and the rest is let go. A ride with no fee costs nothing, because Stripe takes nothing under 50 cents. No card is kept. The loot box is a payment of its own, with a press on its amount. The refund page gives back everything that was paid for a ride.
+Ride puts a hold on the card for the most a ride can cost: that price, and each $5 fee once. At the end the ride and the fees are taken out of the hold, and the rest is let go. Less than 50 cents costs nothing, because Stripe doesn't take it. No card is kept. The loot box is a payment of its own, with a press on its amount. The refund page gives back everything that was paid for a ride.
 
 ### Put the server in place
 
@@ -165,7 +177,7 @@ If the rider edits the box, the driver gets the words, up to 40 characters, with
 - The chariot shows only during a ride. A location older than 5 minutes is withheld.
 - Only a listed driver can see riders, and only while their request is open. A phone in a pocket sends nothing, so after a minute its dot is faded, and after 10 minutes it's back at the spot where Ride was pressed.
 - Locations worse than 200 metres are ignored, because they put people in the wrong place. The driver page then shows the crossed pin, and the ride page shades the area and waits for words. On a phone, that's usually precise location switched off.
-- Nothing hides the place where the chariot is stored. Press Start away from it, and Stop before getting back.
+- The house on the driver's page hides the place where the chariot is stored. Until it has been pressed there once, press Start away from it.
 - The `pass` setting in `database.rules.json` isn't used any more.
 - If the driver phone dies, the page carries on by itself when it's opened within 30 minutes. Later than that it waits for Start.
 - The free plan allows 100 phones connected at once (Firebase's pricing page, Dec 28, 2026).
