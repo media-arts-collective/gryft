@@ -2,13 +2,25 @@
 
 A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-This version passes a rehearsal with stand-in phones in a real browser: lost signal, dead phones, closed pages, locked screens, refused and rough locations. It hasn't been tried on real phones.
+**The first page is a prototype, and it charges nobody.** It asks where you are and where you're going, shows a promo price, has you tick the terms, and says that the driver is on the way. The chariot on its map isn't real and never arrives. The pickup spot walks you to where you're going, one safe street corner at a time. Cancel and standing still each add a pretend $5. Then comes a pretend loot box. The page sends nothing: its first lines forbid the browser any connection, and what you type stays on the phone.
 
-| Page | Address once it's live |
+**Gryft Lux is the real thing.** A phone that opened a Lux link calls the real chariot, any time, and sees where it is once it's out.
+
+| Page | Address |
 |---|---|
-| Rider or worker, two pictures (goes in the QR code) | `gryft.kreweofvaporwave.com` |
+| The prototype | `gryft.kreweofvaporwave.com` |
+| Lux, for marked phones. Every other phone is sent to the prototype | `gryft.kreweofvaporwave.com/lux/` |
 | Driver, with a login | `gryft.kreweofvaporwave.com/driver/` |
-| Tipping, a joke, no real money | `gryft.kreweofvaporwave.com/tip/` |
+| The loot box, no real money | `gryft.kreweofvaporwave.com/tip/` |
+
+To show it without walking: type both places, and open the address with `#fast` at the end. `#reset` starts over.
+
+- The numbers are in `docs/config.js`: the prices, the two fees, how long standing still takes.
+- The terms are in `docs/lib/terms.js`, made by `tools/terms.mjs`.
+- `docs/lib/walks.js` has the streets between the corners, and the interstate, rail tracks and water that no walk crosses. `docs/lib/walk.js` finds the way. Walks go from the French Quarter to the Industrial Canal and back to about North Broad, two miles at most.
+- Tests: `test/scam.html` in a browser for the whole prototype, and `node test/walk-local.mjs` for thousands of walks.
+
+Everything below is about the real thing, Lux and the driver, as it stood when it was the first page. Its page tests in `test/` go with that version, commit 306f95b.
 
 ## What's here
 

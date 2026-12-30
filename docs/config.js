@@ -9,18 +9,20 @@ window.GRYFT = {
   database: 'https://gryft-afb35-default-rtdb.firebaseio.com',   // https://something.firebaseio.com or ...firebasedatabase.app
   webKey: 'AIzaSyCg9ETL7UsXwATeHdzJqUQYeMYsLIhCkzw',     // used by the driver page only
 
-  /* The payment for one ride, $10: a payment company's https page. The price is on
-     that page and nowhere on this site, so a new price is a new link here. It has to
-     send people back to https://gryft.kreweofvaporwave.com/?paid after they pay.
-     Empty, and nobody is asked to pay. Never put a secret key or a card number here:
-     everyone can read this file. */
-  pay: 'https://buy.stripe.com/14A00lcf37fm6V330e9IQ04',
+  /* The first page, the prototype, charges nobody and sends nothing anywhere.
+     The price that is crossed out, and the promo price, in cents: one of these, at random. */
+  price: { was: 1000, now: [1, 2] },
+  /* The two fees, in cents, once each at most: for Cancel, and for not walking. Not walking is
+     standing still for `still` seconds, with the page open and the phone's location shared. */
+  fees: { cancel: 500, still: 500 }, still: 120,
+  /* The end of the card number that looks saved already. It's made up. */
+  card: '4242',
 
-  /* Phones that ride free: whoever bought the season pass, and guests. Each has one
+  /* Gryft Lux: phones that get the real thing, in lux/. Whoever bought the season pass, and guests. Each has one
      private link, the site's address with ?pass= and a long random code. These are
      fingerprints (SHA-256) of the codes, which can't be turned back into them. Never put
-     a code or a link itself in this repository: anyone who has it rides free.
-     Take a line out, and every phone that used that link pays again. */
+     a code or a link itself in this repository: anyone who has it can call the chariot.
+     Take a line out, and every phone that used that link gets the first page again. */
   passes: [
     '750085cb3e95334f78433df10954888019b8a62bfcc2fc5bb7d5dd8980ee88fb',     // buyers
     '8574ec3555e49e72bb0605d4dbdbf904a271331c6883b4e9996455c89042e676',     // guests

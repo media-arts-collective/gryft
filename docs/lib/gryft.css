@@ -22,6 +22,17 @@ main{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:co
 .row>span{flex:1 1 auto}
 .go{display:block;width:100%;min-height:64px;margin-top:18px;border-radius:32px;background:var(--deep);color:#fff;font-weight:800;font-size:26px;text-align:center}
 .go.quiet{background:#efe9f5;color:var(--ink)}
+.bar{display:inline-block;line-height:.78;border-top:.07em solid}
+.frac{font-size:.42em;vertical-align:1.05em;line-height:0;margin-left:.08em}
+#price{margin-bottom:12px;font-weight:800;font-size:34px;line-height:1.15;text-align:center;font-variant-numeric:tabular-nums}
+#ride .eta{margin-bottom:14px}.eta{margin-bottom:12px;font-weight:800;font-size:26px;text-align:center}
+#walk{color:#d1126f}
+#terms{position:fixed;inset:0;z-index:5;overflow-y:auto;padding:28px 22px max(28px,env(safe-area-inset-bottom));background:#fff}
+#terms ol{margin:0 0 24px;padding-left:1.6em;font-size:15px}#terms li{margin-bottom:12px}#terms .real{font-weight:800}
+#terms label{display:flex;align-items:center;gap:16px;min-height:56px;font-weight:700;font-size:20px}#terms #tick{flex:none;width:34px;height:34px;margin:0;accent-color:var(--deep)}
+#bill{margin-bottom:16px}
+#no{margin-bottom:14px;color:#d3124a;font-weight:700;text-align:center}
+.paying{max-height:calc(100dvh - 96px);overflow-y:auto}
 .go:active{transform:scale(.98)}.go:disabled{background:#ddd7e4;color:#8d809c}
 .full{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--pink);color:#fff}
 .full svg{width:60%;max-width:280px;max-height:80%}
@@ -34,6 +45,9 @@ main{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:co
 #to{margin-top:-22px;padding-top:18px}
 #to input{position:fixed;z-index:2;top:14px;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;width:auto;max-width:440px;height:68px;margin:0 auto;padding:0 24px;border:0;border-radius:24px;font-weight:700;font-size:24px;text-overflow:ellipsis;box-shadow:0 4px 18px #2a0a4840}
 #to .go,#idle .go,#ride .go{margin-top:0}
+#to.two #dest{top:92px;top:calc(max(14px,env(safe-area-inset-top)) + 78px)}
+#to input.no{box-shadow:0 0 0 4px #e8264f,0 4px 18px #2a0a4840;animation:no .3s}@keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#map .trail{fill:none;stroke:var(--pink);stroke-width:9;stroke-opacity:.75;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 16}
 #map .way{fill:none;stroke:var(--ink);stroke-width:16;stroke-opacity:.35;stroke-linecap:round}
 #map .area{fill:var(--teal);fill-opacity:.2;stroke:var(--teal);stroke-width:3}
 #asks{max-height:30vh;overflow-y:auto}
@@ -41,8 +55,8 @@ main{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:co
 #asks button::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;background:var(--ink)}
 #asks button.old{opacity:.6}#asks button.on::before{background:var(--pink)}
 #away{overflow-wrap:anywhere}
-form input{display:block;width:100%;height:60px;margin-bottom:12px;padding:0 20px;border:2px solid #cbbfd6;border-radius:18px;background:#fff;font-size:20px}
-form input::placeholder{color:var(--quiet);opacity:1}
+form input,#name{display:block;width:100%;height:60px;margin-bottom:12px;padding:0 20px;border:2px solid #cbbfd6;border-radius:18px;background:#fff;font-size:20px}
+form input::placeholder,#name::placeholder{color:var(--quiet);opacity:1}
 .live{display:flex;align-items:center;gap:10px}
 .live::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--teal)}
 .live:has(svg)::before{display:none}
@@ -53,6 +67,8 @@ form input::placeholder{color:var(--quiet);opacity:1}
 .pin i{display:block;width:26px;height:26px;border-radius:50%;background:var(--teal);border:4px solid #fff;box-shadow:0 0 0 10px #12b5b840}
 .pin.hail i{background:var(--ink);box-shadow:0 0 0 10px #2a0a4838}
 .pin.old i{opacity:.45}
+.pin.end i{background:var(--ink);border-radius:6px;box-shadow:0 0 0 8px #2a0a4830}
+.pin.goal i{background:var(--pink);animation:goal 1.2s ease-in-out infinite alternate}@keyframes goal{from{box-shadow:0 0 0 6px #ff3d9a66}to{box-shadow:0 0 0 18px #ff3d9a33}}
 .pin.on i{background:var(--pink);box-shadow:0 0 0 12px #ff3d9a55}
 .chariot{pointer-events:none}.chariot svg{overflow:visible;width:100%;height:100%}
 @media(min-width:760px){main{background:var(--pink)}.card{width:440px;align-self:center;border-radius:22px;margin:-60px 0 20px}#to{margin-top:-124px}}
