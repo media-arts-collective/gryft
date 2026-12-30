@@ -170,3 +170,5 @@ const TERMS = {"v":"draft 2, nobody is charged","title":"Gryft terms and conditi
 {"n":"18.4","t":"The button that you are about to press is asking about the sentences in bold. It is not asking about the moon. If you press it, you are saying that you know that no ride is coming, and that you would like to not have it anyway. The bold sentences are all together at the top of the page, holding still, which is more than we can say for the pickup spot.","b":[],"i":[]},
 {"n":"18.5","t":"The horse has started to read over your shoulder. Please act naturally.","b":[],"i":[]},
 {"n":"18.6","t":"The horse is a horse.","b":[],"i":[]}]}]};
+/* The first page has a box to tick. free/ has none: pressing Ride agrees. */
+const ticked = T => JSON.parse(JSON.stringify(T).replace('The button that you are about to press', 'The box that you are about to tick').replace('If you press it,', 'If you tick it,'));

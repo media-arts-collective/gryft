@@ -82,8 +82,8 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 <script src="lib/places.js?2"></script>
 <script src="lib/here.js?1"></script>
 <script src="lib/surge.js"></script>
-<script src="lib/terms.js?2"></script>
-<script src="lib/terms-paid.js?3"></script>
+<script src="lib/terms.js?3"></script>
+<script src="lib/terms-paid.js?4"></script>
 <script src="lib/till.js?2"></script>
 <script>
 'use strict';
@@ -200,7 +200,7 @@ function el(tag, text, bold = []) {
   return e;
 }
 let terms = TERMS;
-function draw_terms(T) { if (T !== terms) $('tick').checked = false; terms = T; if (T === TERMS) T = JSON.parse(JSON.stringify(T).replace('The button that you are about to press', 'The box that you are about to tick').replace('If you press it,', 'If you tick it,')); else if (!deal) T = uncharged(T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
+function draw_terms(T) { if (T !== terms) $('tick').checked = false; terms = T; if (T === TERMS) T = ticked(T); else if (!deal) T = uncharged(T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
   $('named').textContent = T.title; $('says').replaceChildren(...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last)); }
 draw_terms(TERMS);
 
