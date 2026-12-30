@@ -325,7 +325,7 @@ let sweeper = 0;
 async function sweep() {
   clearTimeout(sweeper);
   for (const [s, id] of parse(GONE, [])) {
-    try { await db('DELETE', spot_of(s, id)); } catch { sweeper = setTimeout(sweep, 5000); return; }
+    try { await db('DELETE', spot_of(s, id)); await was_picked(id); await db('DELETE', 'hails/' + id); } catch { sweeper = setTimeout(sweep, 5000); return; }
     const left = parse(GONE, []).filter(g => g[1] !== id || g[0] !== s); note(GONE, left.length ? JSON.stringify(left) : null);
   }
 }
