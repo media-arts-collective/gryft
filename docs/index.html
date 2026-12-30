@@ -459,7 +459,7 @@ async function pulse() {
     if (id !== hailId) { drop(id); return; }                  // cancelled while it was on its way
     if (elsewhere()) { cancel(false); return; }               // the same, in another tab
     if (!r.denied) { sent = true; keep(); }
-    else if (!sent && !slot && ++refused > 1 && ride) { cancel(); return; }   // still refused with a ride on, so don't look as if it went. Once can be a ride that just ended
+    else if (!sent && !slot && !window.GRYFT.server && ++refused > 1 && ride) { cancel(); return; }   // still refused with a ride on, so don't look as if it went. Once can be a ride that just ended. With a server set up but away, the database refuses for a quarter of an hour, and park() keeps trying
   } catch { if (id !== hailId) { drop(id); return; } }        // no signal: try again on the next beat. Cancelled meanwhile: it may have arrived all the same
   if (id === hailId) beat = setTimeout(pulse, BEAT);
 }

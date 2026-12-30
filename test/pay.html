@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Paying, in Stripe's test mode</title>
+<!-- The real pages and the real server, with Stripe's test cards and no real money. The script
+     needs TEST_KEY and TEST_PUBLIC in its settings, see README.md. It keeps what it does under
+     /trial in the database, away from the drivers.
+     pay.html is the ride page as if eight people were waiting, about $10. pay.html?0 has nobody
+     waiting, about a cent. pay.html?tip is the loot box. Cards: 4242 4242 4242 4242 is fine,
+     4000 0000 0000 0002 is refused, 4000 0025 0000 3155 has the bank ask first. Any later
+     date, any three digits, any zip code. -->
+<script>
+const real = window.fetch, asked = location.search.slice(1), page = asked === 'tip' ? 'tip/' : '', base = new URL('../docs/' + page, location.href).href;
+window.fetch = (u, o) => /script\.google/.test(u) ? real(u, { ...o, body: JSON.stringify({ ...JSON.parse(o.body), trial: true, waiting: /^\d+$/.test(asked) ? +asked : 8 }) }) : real(u, o);
+real(base + 'index.html').then(r => r.text()).then(t => { document.open(); document.write(t.replace('<head>', `<head><base href="${base}">`)); document.close(); });
+</script>

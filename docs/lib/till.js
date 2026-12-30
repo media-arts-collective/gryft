@@ -4,7 +4,7 @@
 /* One question to the server. Throws when it is away, switched off, or not set up. */
 async function server(what, more = {}, ms = 25000) {
   if (!window.GRYFT.server) throw new Error('no server');
-  const r = await fetch(window.GRYFT.server, { method: 'POST', body: JSON.stringify({ do: what, trial: window.GRYFT.trial, ...more }), signal: within(ms) });
+  const r = await fetch(window.GRYFT.server, { method: 'POST', body: JSON.stringify({ do: what, ...more }), signal: within(ms) });
   if (!r.ok) throw new Error('server ' + r.status);
   const a = await r.json();
   if (!a || a.off || a.error) throw new Error('server ' + (a && a.error || 'off'));

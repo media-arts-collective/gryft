@@ -127,7 +127,7 @@ function drawPrice(waiting) {
 }
 const drawTail = () => SET.tails[Math.floor(dice() * SET.tails.length)] || '';
 function price(q, at) {
-  const cents = drawPrice(open(db('get', at.base + 'wait')).length), tail = drawTail(), until = Date.now() + SET.held * 1000;
+  const cents = drawPrice(at.base && q.waiting >= 0 ? q.waiting : open(db('get', at.base + 'wait')).length), tail = drawTail(), until = Date.now() + SET.held * 1000;
   return { price: cents, tail, until, sig: sign(at, cents, tail, until), key: at.pub, push: at.base ? undefined : pushKey() };
 }
 
@@ -330,7 +330,7 @@ function beat() {
   const at = { base: '', key: prop('STRIPE_KEY'), pub: prop('STRIPE_PUBLIC') };
   if (ready(at, false)) { stripe(at, 'get', 'payment_intents?limit=1'); db('put', 'server', { at: NOW }); }     // no answer from Stripe: no time, so the site goes back to the link
   else if (db('get', 'server')) db('delete', 'server');
-  if (at.key) overdue('');
+  if (at.key) overdue(''); if (prop('TEST_KEY')) overdue('trial/');
   for (const [s, q] of Object.entries(db('get', 'wait') || {})) if (!q.r || Date.now() - q.at > HALFDAY) locked(() => { const n = db('get', 'wait/' + s); if (n && (!n.r || Date.now() - n.at > HALFDAY)) db('delete', 'wait/' + s); });
   const c = CacheService.getScriptCache(); if (c.get('swept')) return;
   c.put('swept', '1', 21600);

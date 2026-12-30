@@ -16,6 +16,11 @@ window.GRYFT = {
      everyone can read this file. */
   pay: 'https://buy.stripe.com/14A00lcf37fm6V330e9IQ04',
 
+  /* The server: a Google Apps Script on the krewe's account, whose code is server/Code.gs. While
+     it answers, it sets the prices, and people pay and tip in the page. Switched off, away or
+     empty, and Ride opens the page above, as before. The address is no secret, and holds none. */
+  server: 'https://script.google.com/macros/s/AKfycbxsBQrJV3qB850zoEQr_t6hSo0j1ntXD9X_C4P8biPvW9r4nZQCqCC9HKz3wcNNY2Ax/exec',
+
   /* Phones that ride free: whoever bought the season pass, and guests. Each has one
      private link, the site's address with ?pass= and a long random code. These are
      fingerprints (SHA-256) of the codes, which can't be turned back into them. Never put

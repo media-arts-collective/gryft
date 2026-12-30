@@ -34,7 +34,7 @@ function stub() {
   Object.defineProperty(window, 'localStorage', { value: { getItem: k => P.stub.store[k] ?? null, setItem: (k, v) => { P.stub.store[k] = String(v); }, removeItem: k => { delete P.stub.store[k]; } } });
   history.pushState = history.replaceState = () => {}; history.back = () => setTimeout(() => dispatchEvent(new PopStateEvent('popstate')));   // a frame shares its history with this page
   const real = window.fetch; window.onerror = m => { P.errors.push(m); };
-  window.fetch = async (u, o = {}) => { u = String(u); if (/googleapis/.test(u)) return { status: 200, ok: true, json: async () => ({ id_token: 'x', refresh_token: 'x', expires_in: '3600', idToken: 'x', refreshToken: 'x', expiresIn: '3600' }) }; if (!/firebase/.test(u)) return real(u, o); const p = new URL(u).pathname; let v = null;
+  window.fetch = async (u, o = {}) => { u = String(u); if (/googleapis/.test(u)) return { status: 200, ok: true, json: async () => ({ id_token: 'x', refresh_token: 'x', expires_in: '3600', idToken: 'x', refreshToken: 'x', expiresIn: '3600' }) }; if (/script\.google/.test(u)) throw new TypeError('away'); if (!/firebase/.test(u)) return real(u, o); const p = new URL(u).pathname; let v = null;
     const no = { status: 401, ok: false }, id = (p.match(/^\/hails\/(\w+)\.json$/) || [])[1], yes = v => ({ status: 200, ok: true, json: async () => v });
     if (p === '/ride.json') { if (o.method === 'PUT') { v = JSON.parse(o.body); P.puts.push(v); return yes({ ...v, at: Date.now() }); } if (o.method === 'DELETE') return yes(null); return yes(P.out ? { lat: 29.9640, lng: -90.0600, ...P.ride, at: Date.now() } : null); }
     if (p === '/wait.json') return yes(P.waits);

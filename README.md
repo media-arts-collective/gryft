@@ -2,21 +2,22 @@
 
 A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-This version passes a rehearsal with stand-in phones in a real browser: lost signal, dead phones, closed pages, locked screens, refused and rough locations. It hasn't been tried on real phones.
+This version passes a rehearsal with stand-in phones in a real browser: lost signal, dead phones, closed pages, locked screens, refused and rough locations. It hasn't been tried on real phones. The same goes for the server, against a pretend Stripe.
 
 | Page | Address once it's live |
 |---|---|
 | Rider or worker, two pictures (goes in the QR code) | `gryft.kreweofvaporwave.com` |
 | Driver, with a login | `gryft.kreweofvaporwave.com/driver/` |
-| Tipping, a joke, no real money | `gryft.kreweofvaporwave.com/tip/` |
+| Tipping, with a loot box | `gryft.kreweofvaporwave.com/tip/` |
 
 ## What's here
 
 - `docs/` is the whole website. Plain HTML and JavaScript, no build step.
 - `docs/config.js` is the only file to fill in.
 - `docs/lib/corners.js` lists 1,265 street corners and `docs/lib/addresses.js` the house numbers on 148 streets, both around the Marigny. `docs/lib/city.js` has the house numbers on every street in New Orleans, a little less exactly, and the names of bars, hotels and parks from the French Quarter to Bywater. All of it is from OpenStreetMap. `docs/lib/places.js` finds a typed place in them. `tools/places.html` and `tools/city.html` make the lists again. After changing one, raise the number after its name in the pages, because browsers keep the old file for ten minutes.
+- `server/` is the small server that takes the payments.
 - `database.rules.json` decides who can read and write locations.
-- `test/` has the tests. Two run in any browser with nothing to install: serve the repository and open `test/where.html`, every page with a pretend phone and database, or `test/rehearse.html`, a driver and riders with bad signal, dead phones and closed pages. `node test/rules-local.mjs` tests the rules against a stand-in for the database. `test/run.sh` runs the rest against Google's own emulator and needs the Firebase command line tools and a headless Chromium: it was changed for one button a page and $10 a ride on December 29, 2026 and hasn't been run since.
+- `test/` has the tests. `node test/server-local.mjs` runs the server's own code with stand-ins for Google and Stripe, and `test/pay.html` is the real thing in Stripe's test mode. Two more run in any browser with nothing to install: serve the repository and open `test/where.html`, every page with a pretend phone and database, or `test/rehearse.html`, a driver and riders with bad signal, dead phones and closed pages. `node test/rules-local.mjs` tests the rules against a stand-in for the database. `test/run.sh` runs the rest against Google's own emulator and needs the Firebase command line tools and a headless Chromium: it was changed for one button a page and $10 a ride on December 29, 2026 and hasn't been run since.
 
 ## Set it up
 
@@ -52,22 +53,46 @@ The driver page still has one kind of login, for whoever carries the chariot's p
 
 ### One button on each page
 
-Rider: the location box and Ride, then Cancel, then Tip after a pickup. Driver: the login, Start, Stop. No menus and no links but the map's credit. Back is the phone's own. The first page is the one with two choices.
+Rider: the location box and Ride, which becomes the amount while the card form is open, then Cancel, then Tip after a pickup. Driver: the login, Start with a field for a name, Stop. No menus and no links but the map's credit. Back is the phone's own. The first page is the one with two choices.
+
+### The server
+
+`server/Code.gs` is a Google Apps Script web app on the krewe's Google account. It costs nothing and needs no card. It sets the price of a ride, takes payments through Stripe inside the page, checks each one before a request goes out, gives money back, draws the loot boxes and alerts the driver's phone.
+
+1. At [script.google.com](https://script.google.com), make a project, paste in `server/Code.gs`, and in Project Settings show `appsscript.json` and paste that in too.
+2. Project Settings > Script properties: add `STRIPE_KEY`, `STRIPE_PUBLIC`, `TEST_KEY` and `TEST_PUBLIC`. The file's first lines say which is which. The secret ones never go anywhere else. The live one is a restricted key: write for PaymentIntents and Charges and Refunds, read for Checkout Sessions and Confirmation Tokens, nothing more.
+3. Pick `start` next to Run, press Run, and allow what Google asks. The log says what works.
+4. Deploy > New deployment > Web app, run as yourself, open to anyone. Its address goes in `docs/config.js`, under `server`. For a later change, Deploy > Manage deployments > the pencil > New version keeps the address.
+5. Triggers > Add trigger: `beat`, time-driven, every 5 minutes.
+6. In Stripe, Settings > Payment method domains: add the site's domain, or Apple Pay and Google Pay don't show. Cards work without it.
+7. Test with `test/pay.html`. Then set the property `OPEN` to `yes`. Taking it away switches the site back to the payment link.
+
+Every number that may change is under `SET`, at the top of the file: the price steps, their noise, how a price ends, the loot box's limits and odds, who the loot is for, and NOMAC's fee.
+
+`beat` writes the time into the database, under `/server`. While that is fresh, the rules take new requests from the server only, so nobody can make one up. When it's 15 minutes old, phones may write their own again, and Ride goes through the payment link.
 
 ### The payment
 
-Each ride costs $10, paid when it's asked for. Ride opens the payment company's page, and there is no page of ours before it. The link is in `docs/config.js`, under `pay`, and takes real money. The price is on that page only. After paying, people come back to `https://gryft.kreweofvaporwave.com/?paid`, which is set on the payment company's side, and the request goes out by itself with the place they had set.
+- The price is on the ride page: about a cent with fewer than 3 waiting, about $5 from 3, about $10 from 6. It's that phone's for an hour. A card is charged the whole cents, rounded down. Stripe charges nothing under 50 cents, so a cheaper ride is free. At most 10 free ones can wait, and at most 10 start in ten minutes, so the other 10 places are there for people who paid.
+- The card form is Stripe's own, in a frame of theirs. No card number reaches this site or the server.
+- It's charged at once, not at the pickup. After that the page shows a pickup time, which gets later faster than time goes by. Before it, next to the price, the page says that pickup isn't guaranteed.
+- Cancel before the pickup, or no pickup in 12 hours, and the server gives the money back. Stripe keeps its own fee for a payment that is given back.
+- If an answer gets lost, the page asks the server how it went. A ride can't be charged twice.
+- A phone with the season pass rides free. The pass is sold away from this site, for $100. Its payment page sends buyers back to a private link, `/?pass=` and a long code, which marks the phone. Guests have a link of their own. `docs/config.js` and `server/Code.gs` hold only fingerprints of the codes, and the server wants the code itself. Never put a code or such a link in this repository. It works any number of times, on any phone. iPhones clear what a website keeps after 7 days in use without a tap on that site, so buyers need the link again on ride days.
 
-- Ride works all the time, also with no chariot out, once there's a place in the box. So somebody can pay on a day when nobody drives. The payment stays on their phone for another day, and refunds are made by hand on the payment company's side.
-- One payment is one ride. The driver's pickup uses it up. After a cancel, or when nobody comes, it stays on that phone, and the next Ride skips the payment. 
-- It's kept in that phone's browser only. Another phone, another browser or cleared website data doesn't have it. Refunds are made on the payment company's side.
-- Coming back to `?paid` twice adds nothing. It counts after a press of Ride, or the first time ever in that browser. If the payment company can put its own number in the address, `?paid=cs_...`, each number counts exactly once.
-- There is no server, so nothing checks the payment. Somebody who types the address after a press of Ride rides free. The payment company's own list says who paid.
-- A phone with the season pass skips the payment every time, and a pickup uses nothing up. The pass is sold away from this site, for $100. Its payment page sends buyers back to a private link, `/?pass=` and a long code, and opening that link is what marks the phone. Guests have a link of their own. `docs/config.js` holds only fingerprints of the codes, under `passes`. Never put a code or such a link in this repository.
-- The pass is kept in that phone's browser, like a paid ride. On a new phone, or in another browser, open the link again. iPhones clear what a website keeps after 7 days in use without a tap on that site, so buyers need the link again on ride days. It works any number of times, on any phone, so whoever gets it from a buyer rides free too.
-- Phones that paid the $100 season pass before December 30, 2026, or opened `?paid` back then, still skip the payment. `#reset` clears that.
+With the server away, Ride opens the payment link in `docs/config.js`, under `pay`, for $10. People come back to `/?paid`, and the request goes out by itself. Nothing checks that, and money is given back by hand on Stripe's side. With an empty `pay`, nobody is asked to pay.
 
-With an empty `pay`, nobody is asked to pay. To test without paying: press Ride, and when the payment page opens, go to `/?paid`.
+### The loot box
+
+After a pickup, Tip draws an amount from $5 to $20, mostly near $20. A press on the amount lets the rider type their own, up to $100. It's a donation: 90 in 100 boxes to Media Arts Collective, 5 to the Lafitte Greenway Partnership and 5 to the Autism Society of Greater New Orleans, in the name of the driver, less a twelfth for NOMAC. The rider sees all of that before paying, and then the box opens. Closing the form and opening it again doesn't draw again. With the server away, the box is a pretend one and nothing is charged.
+
+The driver's name is the field above Start on the driver page, kept on that phone.
+
+Every payment is tagged in Stripe: `for`, `to`, `wish`, `to_cents`, `nomac_fee_cents`, `driver` and `ride`. To see what each charity is owed, open the script, pick `owed` next to Run, and press Run. The log has the sums, by charity and driver.
+
+### Alerts
+
+When the driver presses Start, the phone asks once whether Gryft may send notifications. Then each new request sounds on that phone, also when it's locked, until Stop. The alert says only "Ride". An iPhone allows it only from the home screen: open the driver page in Safari, Share > Add to Home Screen, open it from there and log in once more.
 
 ### Requests
 
@@ -77,7 +102,7 @@ Every request waits in the database, driver or no driver, so the driver gets it 
 - After 12 hours the driver page doesn't show it. The driver page deletes it during the next ride, and until then the next new request may take its place. Rules can't delete anything by themselves, so with no new request and no ride, an old one stays in the database, where only the driver login can read it. A rider who still has the page open is put in again.
 - The database has 20 places for waiting requests, `/wait/a` to `/wait/t`, because rules can't count. With all of them taken, the rider's page holds the request, tries again every minute, and sends it during a ride while the page is on the screen.
 - Only the driver login can list requests. A rider's page reads and deletes its own by a long random name that nobody else knows. Nobody can change a request or take its place until it ends or is 12 hours old.
-- Nobody logs in to ask for a ride, so a stranger with some skill can fill all 20 places with made-up requests. Real riders then fall back to the paragraph above, and the driver has to clear the made-up ones, two presses each. The database can't check that anybody paid, either.
+- Nobody logs in to ask for a ride, so a stranger with some skill can fill all 20 places with made-up requests. That is only while the server is away: otherwise nobody but the server can add one.
 
 The phone keeps the open request for 12 hours, or 10 minutes if it could only be sent during a ride. A shared location is kept with it only until the database has it. A reload, or closing the page and opening it again, carries on with it. A Cancel with no signal is finished the next time the page has one.
 
