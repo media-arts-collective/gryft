@@ -1,0 +1,11 @@
+# The word linter, on every pull request and every push to main. See tools/lint.mjs.
+name: lint
+on: { pull_request: {}, push: { branches: [main] } }
+permissions: { contents: read }
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/lint.mjs
+      - run: node test/walk-local.mjs

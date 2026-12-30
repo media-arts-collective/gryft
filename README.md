@@ -2,7 +2,9 @@
 
 A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-**The first page is a prototype, and it charges nobody.** It asks where you are and where you're going, shows a promo price, has you tick the terms, and says that the driver is on the way. The chariot on its map isn't real and never arrives. The pickup spot walks you to where you're going, one safe street corner at a time. Cancel and standing still each add a pretend $5. Then comes a pretend loot box. The page sends nothing: its first lines forbid the browser any connection, and what you type stays on the phone.
+**The site is a prototype, and it charges nobody.** One word, one press, three pages. Page 1 asks where you are and where you're going, with a promo price and Ride. The terms run on below Ride, so pressing it agrees. On page 2 a driver is on the way: the chariot on its map isn't real and never arrives, the clock runs later, and the pickup spot walks you to where you're going, one safe street corner at a time. Standing still and the X each add a pretend $5. Page 3 is a pretend loot box that opens by itself. The pages send nothing: their first lines forbid the browser any connection, and what you type stays on the phone.
+
+**The linter.** `node tools/lint.mjs` counts the words people see, the pages, and the buttons with words. More than a tenth of the 36 words there were on December 30, 2026, a fourth page or a second button, and it fails. `node tools/publish.mjs <pull request>` runs it on what would go live, and merges only if it passes. Publish no other way.
 
 **Gryft Lux is the real thing.** A phone that opened a Lux link calls the real chariot, any time, and sees where it is once it's out.
 

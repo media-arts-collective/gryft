@@ -21,10 +21,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #stage{position:relative;flex:1;min-height:0;display:block;width:100%}
 #stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #sheet{position:relative;z-index:2;width:100%;max-width:480px;margin:0 auto;background:#fff;border-radius:28px 28px 0 0;padding:18px 18px 22px;display:grid;gap:16px;transition:transform .35s cubic-bezier(.3,0,.2,1)}
-#tip{height:64px;border-radius:32px;background:var(--teal);color:#fff;font-size:26px}
-#tip:active{transform:scale(.97)}#tip:disabled{background:#ddd7e4;color:#8d809c}
 [hidden]{display:none!important}
-#gift{display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:baseline;font-size:19px;line-height:1.15}
+#gift{display:grid;grid-template-columns:40px auto;justify-content:center;gap:10px 18px;align-items:center;font-size:22px;line-height:1.15;text-align:right}
 #gift .top{grid-column:1/-1;font-size:44px;text-align:center}#gift .top input{width:5.5em;font:inherit;text-align:center;border:0;border-bottom:4px solid var(--teal);background:none;color:inherit;padding:0;border-radius:0;user-select:text;-webkit-user-select:text}#gift .for{grid-column:1/-1;text-align:center;overflow-wrap:anywhere}#gift .top~*{font-variant-numeric:tabular-nums}
 .bar{display:inline-block;line-height:.78;border-top:.07em solid}.frac{font-size:.42em;vertical-align:1.05em;line-height:0;margin-left:.08em}
 #no{color:#d3124a;font-size:18px;text-align:center;line-height:1.2}
@@ -52,13 +50,14 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 @keyframes bob{from{transform:none}to{transform:translateY(7px)}}
 @keyframes flap{from{transform:rotate(9deg)}to{transform:rotate(-13deg)}}
 @keyframes fly{from{transform:translateY(0)}to{transform:translateY(-14px)}}
-@media(max-height:620px){#tip{height:52px}#sheet{gap:12px;padding-block:14px}}
+#gift svg{height:30px;max-width:40px;justify-self:center}#gift .left{font-size:26px}
+@media(max-height:620px){#sheet{gap:12px;padding-block:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="mark" fill-rule="evenodd" d="M42.21 34.58L42.00 31.18L41.37 27.83L40.31 24.55L38.83 21.38L36.94 18.33L34.62 15.44L31.90 12.72L28.77 10.20L25.22 7.91L21.27 5.86L16.92 4.10L12.16 2.64L7.00 1.50L7.34 2.75L8.10 5.03L8.97 7.04L9.94 8.81L10.46 9.62L11.56 11.08L12.75 12.36L14.00 13.50L6.50 13.00L7.06 14.14L7.66 15.21L8.31 16.21L9.00 17.14L9.73 18.00L10.50 18.81L11.31 19.56L12.16 20.26L13.97 21.51L15.92 22.58L18.00 23.50L12.00 24.50L13.16 26.28L14.50 27.98L16.01 29.58L17.69 31.07L19.52 32.45L21.50 33.70L23.62 34.81L25.89 35.78L28.28 36.60L30.80 37.25L33.44 37.72L36.19 38.01L39.05 38.11L42.00 38.00ZM46.60 16.67L45.52 18.01L44.53 19.50L43.67 21.01L42.03 24.36L43.04 27.51L43.67 30.86L43.91 34.47L43.66 38.38L43.57 38.65L43.28 39.12L42.86 39.47L42.60 39.59L42.06 39.70L39.11 39.81L36.14 39.71L33.26 39.41L30.38 38.89L27.74 38.21L25.34 37.39L22.96 36.38L20.59 35.13L18.61 33.88L17.91 33.36L17.06 33.76L16.19 34.30L15.33 35.01L14.62 34.70L13.70 34.41L12.53 34.19L11.41 34.13L10.35 34.22L9.38 34.41L8.49 34.68L6.37 35.46L5.30 35.76L4.81 35.82L4.32 35.82L3.26 35.70L2.55 35.82L1.92 36.16L1.42 36.68L1.23 36.99L1.02 37.68L1.00 38.04L1.12 38.75L1.27 39.08L1.70 39.65L2.29 40.07L2.98 40.28L3.83 40.40L4.94 40.42L6.23 40.27L7.12 40.05L9.89 39.06L10.94 38.78L11.42 38.73L11.91 38.75L12.46 38.84L13.09 39.04L13.44 39.20L13.43 39.80L13.57 40.93L13.93 42.19L8.76 48.01L8.47 48.39L8.24 48.82L8.09 49.27L8.01 49.75L8.01 50.23L8.08 50.71L8.24 51.16L12.24 60.66L12.45 61.08L12.73 61.46L13.06 61.79L13.45 62.07L13.87 62.28L14.32 62.42L14.78 62.49L15.25 62.49L15.72 62.41L16.16 62.26L16.58 62.05L16.96 61.77L17.29 61.44L17.57 61.05L17.78 60.63L17.92 60.18L17.99 59.72L17.99 59.25L17.91 58.78L17.76 58.34L14.50 50.58L19.13 45.37L20.25 45.35L22.98 45.17L25.00 45.10L41.03 45.60L42.13 45.55L43.19 45.40L44.20 45.15L45.11 44.83L45.69 44.55L53.08 46.90L51.19 51.95L51.06 52.40L51.00 52.87L51.02 53.34L51.11 53.80L51.27 54.24L51.50 54.65L51.79 55.02L52.13 55.35L52.52 55.61L52.95 55.81L53.40 55.94L53.87 56.00L54.34 55.98L54.80 55.89L55.24 55.73L55.65 55.50L56.02 55.21L56.35 54.87L56.61 54.48L56.81 54.05L59.81 46.05L59.94 45.59L60.00 45.10L59.98 44.62L59.87 44.14L59.70 43.69L59.45 43.27L59.14 42.90L58.77 42.58L58.36 42.33L57.91 42.14L50.30 39.72L50.80 38.59L51.23 37.40L51.58 36.14L53.08 30.10L53.72 28.15L54.33 26.70L57.85 27.58L58.60 27.72L59.30 27.76L59.93 27.70L60.56 27.54L61.11 27.31L61.69 26.95L62.16 26.52L62.56 26.02L62.87 25.44L63.08 24.81L63.19 24.12L63.19 23.34L63.08 22.57L62.86 21.79L62.71 21.56L54.49 13.84L52.04 8.74L51.90 8.55L51.70 8.43L51.46 8.40L51.23 8.46L51.05 8.61L50.95 8.76L48.99 14.63L47.77 15.53Z"/></defs></svg>
-<main id="app">
+<main id="app" data-page="loot">
   <svg id="decor" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <circle cx="200" cy="250" r="150" fill="#fff" opacity=".38"/>
     <g id="col" fill="#fff" opacity=".6"><path d="M-34 96h108v16h-108zM-24 112h88l-10 18h-68zM-14 130h68v570h-68z"/><path d="M2 140v560M20 140v560M38 140v560" stroke="#d9a9cf" stroke-width="5" opacity=".55"/></g>
@@ -68,7 +67,6 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   <div id="stage"></div>
   <section id="sheet">
     <div id="gift" hidden></div>
-    <button id="tip">Tip</button>
   </section>
   <button id="over" aria-label="Open the box" hidden><span id="rays"></span><span id="in"><span id="box"></span><span id="loot" hidden></span></span></button>
 </main>
@@ -181,9 +179,10 @@ function box(tier) {
 // ---------- the tip flow ----------
 // To join this to another screen: open the page at #pink, #teal or #violet to pick the driver,
 // and listen for the "gryft:tip" event, which carries { driver, amount, loot }.
-// The driver's look is drawn by chance: Tip is the only button. The amount and who it's for are
-// drawn here, a press on the amount lets the rider type another, and Tip opens the box. All of
-// it is pretend: nobody is charged, nobody gets anything, and the page sends nothing.
+// Page 3. Nobody has to press anything: the amount shows, the box drops, opens, and the horse
+// gets what's in it. Then the first page again. A press on the amount lets the rider type
+// another. No words: a picture says who it's for. All of it is pretend: nobody is charged,
+// nobody gets anything, and the page sends nothing.
 const TIERS = [                                               // from: cents, for a paid box
   { amount: 1, from: 0, loot: ['carrot', 'apple', 'kingcake'], rays: ['#ffd9a8', '#ffc37a'] },
   { amount: 5, from: 1200, loot: ['shades', 'beads', 'cone'], rays: ['#a6f0ea', '#6fdcd4'] },
@@ -216,25 +215,31 @@ function draws(tier) { // goes through every item in a box before any repeats
 const play = (el, frames, opt) => el.animate && !calm ? el.animate(frames, opt).finished.catch(() => {}) : Promise.resolve();
 
 /* $5 to $20, mostly near $20. Typed: $5 to $100. NOMAC's part of it is a twelfth. */
-const LEAST = 500, MOST = 2000, LEAN = 4, TOP = 10000, PART = 1 / 12, SHOWN = '8.33';
-const GIVES = [['Media Arts Collective', 90], ['Lafitte Greenway Partnership', 5], ['Autism Society of Greater New Orleans', 5]];
+const LEAST = 500, MOST = 2000, LEAN = 4, TOP = 10000, PART = 1 / 12;
+/* Who it's for, in 100 draws, with a picture for each: the krewe's horse for Media Arts Collective,
+   a tree for the Lafitte Greenway Partnership, headphones for the Autism Society of Greater New Orleans. */
+const HORSE = '<svg viewBox="0 0 64 64" role="img" aria-label="Media Arts Collective"><use href="#mark" fill="#ff3d9a"/></svg>', TREE = '<svg viewBox="0 0 40 44" role="img" aria-label="Lafitte Greenway Partnership"><path d="M17 26h6v16h-6z" fill="#8a5636"/><circle cx="20" cy="14" r="13" fill="#25a244"/><circle cx="10" cy="20" r="8" fill="#1f8a39"/><circle cx="30" cy="20" r="8" fill="#1f8a39"/></svg>', PHONES = '<svg viewBox="0 0 40 40" role="img" aria-label="Autism Society of Greater New Orleans"><path d="M5 26V20A15 15 0 0 1 35 20V26" fill="none" stroke="#5a3fc0" stroke-width="4"/><rect x="2" y="22" width="9" height="15" rx="4" fill="#5a3fc0"/><rect x="29" y="22" width="9" height="15" rx="4" fill="#5a3fc0"/></svg>';
+const SCISSORS = '<svg viewBox="0 0 44 34" role="img" aria-label="NOMAC, 8.33%"><path d="M14 11L42 26M14 23L42 8" stroke="#d3124a" stroke-width="4" stroke-linecap="round"/><circle cx="8" cy="8" r="6" fill="none" stroke="#d3124a" stroke-width="4"/><circle cx="8" cy="26" r="6" fill="none" stroke="#d3124a" stroke-width="4"/></svg>';
+const GIVES = [[HORSE, 90], [TREE, 5], [PHONES, 5]];
 const dollars = c => '$' + (c / 100).toFixed(2);
 /* After the cents, a small raised fraction, or a bar over the last digit. */
 function price_in(el, cents, tail) { const t = dollars(cents); if (!tail) { el.textContent = t; return; } const bar = tail === 'bar', e = document.createElement(bar ? 'span' : 'sup'); e.className = bar ? 'bar' : 'frac'; e.textContent = bar ? t.slice(-1) : tail.replace('/', '\u2044'); el.replaceChildren(bar ? t.slice(0, -1) : t, e); }
 let bill = null;
 function draw_bill() { let n = Math.random() * 100, to = GIVES[0][0]; for (const [t, odds] of GIVES) { if (n < odds) { to = t; break; } n -= odds; } bill = { cents: MOST - Math.floor((MOST - LEAST + 1) * Math.random() ** LEAN), tail: Math.random() < .5 ? '9/100' : 'bar', to }; gift(); }
 function gift() {
-  const cell = (t, cls) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; return e; }, fee = Math.round(bill.cents * PART);
-  const top = cell('', 'top'), n = cell('NOMAC '); price_in(top, bill.cents, bill.tail); top.onclick = () => type_in(top); n.append(SHOWN.slice(0, -1), cell(SHOWN.slice(-1), 'bar'), '%');
-  $('gift').replaceChildren(top, cell('Donation', 'for'), n, cell(dollars(fee)), cell(bill.to), cell(dollars(bill.cents - fee))); $('gift').hidden = false; $('tip').textContent = 'Tip';
+  const cell = (t, cls) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; return e; }, picture = p => { const e = document.createElement('template'); e.innerHTML = p; return e.content.firstChild; }, fee = Math.round(bill.cents * PART);
+  const top = cell('', 'top'); price_in(top, bill.cents, bill.tail); top.onclick = () => type_in(top);
+  $('gift').replaceChildren(top, picture(SCISSORS), cell('\u2212' + dollars(fee)), picture(bill.to), cell(dollars(bill.cents - fee), 'left')); $('gift').hidden = false;
 }
 function type_in(top) {
-  if (S.phase !== 'ready' || top.firstElementChild?.tagName === 'INPUT') return;
+  if (S.phase !== 'ready' || top.firstElementChild?.tagName === 'INPUT') return; clearTimeout(soon);
   const i = document.createElement('input'); i.inputMode = 'decimal'; i.maxLength = 7; i.setAttribute('aria-label', 'Amount'); i.value = (bill.cents / 100).toFixed(2);
   top.replaceChildren(i); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') i.blur(); };
-  i.onblur = () => { const want = Math.round(parseFloat(i.value.replace(',', '.').replace(/[^\d.]/g, '')) * 100); if (want > 0 && want !== bill.cents) { bill.cents = Math.max(LEAST, Math.min(TOP, want)); bill.tail = ''; } gift(); };
+  i.onblur = () => { const want = Math.round(parseFloat(i.value.replace(',', '.').replace(/[^\d.]/g, '')) * 100); if (want > 0 && want !== bill.cents) { bill.cents = Math.max(LEAST, Math.min(TOP, want)); bill.tail = ''; } gift(); wait_a_bit(); };
 }
-function press() { if (S.phase === 'ready' && bill) tip(bill.cents); }
+/* Long enough to read three numbers. Not while the phone is locked. */
+let soon = 0; const LOOK_AT_IT = 3500, ENJOY = 9000;
+function wait_a_bit() { clearTimeout(soon); soon = setTimeout(() => { if (document.hidden) wait_a_bit(); else if (S.phase === 'ready' && bill) tip(bill.cents); }, LOOK_AT_IT); }
 async function tip(cents) {
   if (S.phase !== 'ready') return;
   S.phase = 'drop'; S.hits = 0; S.tier = cents ? TIERS.findLastIndex(t => cents >= t.from) : any(TIERS.length); S.item = draws(S.tier);
@@ -293,7 +298,7 @@ async function give() {
   }
   document.dispatchEvent(new CustomEvent('gryft:tip', { detail: { driver: LOOK[S.who].id, amount: TIERS[S.tier].amount, loot: S.item } }));
   over.hidden = true; over.style.background = ''; app.classList.remove('busy'); bust.classList.remove('chew');
-  S.phase = 'ready'; draw_bill(); $('tip').focus({ preventScroll: true });
+  S.phase = 'over'; soon = setTimeout(() => { location.href = '../'; }, ENJOY);
 }
 function bits(n, power) {
   if (calm || !over.animate) return;
@@ -322,12 +327,11 @@ const crunch = () => { for (let i = 0; i < 4; i++) tone(180 + Math.random() * 50
 const fanfare = t => [0, 4, 7, 12, 16, 19, 24].slice(0, 4 + t * 1.5).forEach((s, i) => tone(392 * 2 ** (s / 12), i * .075, .45, 'triangle', .2));
 const neigh = () => { for (let i = 0; i < 9; i++) tone(1250 - i * 85, i * .07, .075, 'sawtooth', .07, 1000 - i * 85); };
 
-$('tip').onclick = press;
 over.onclick = () => S.phase === 'loot' ? give() : hit();
 
 const fromHash = () => { const i = LOOK.findIndex(l => '#' + l.id === location.hash); if (i >= 0 && S.phase === 'ready') { S.who = i; draw(); } };
 addEventListener('hashchange', fromHash);
-const start = d => { if (d?.worn) Object.assign(S, { who: d.who, tier: d.tier, worn: d.worn }); draw(); draw_bill(); if (!d?.worn) fromHash(); };
+const start = d => { if (d?.worn) Object.assign(S, { who: d.who, tier: d.tier, worn: d.worn }); draw(); draw_bill(); wait_a_bit(); if (!d?.worn) fromHash(); };
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ who: S.who, tier: S.tier, worn: S.worn }));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
