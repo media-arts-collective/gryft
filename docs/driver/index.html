@@ -92,7 +92,7 @@ $('form').onsubmit = async e => {
     if (r) {
       keep(r.idToken, r.refreshToken, +r.expiresIn);
       if ((await db('GET', 'hails', { token })).denied) logout();   // a real login, but not on the driver list
-      else word = '';
+      else { word = ''; store.set('side', 'worker'); }           // from now on the first page leads here
     }
   } catch { word = 'No signal'; if (token) logout(); }
   $('password').value = '';
