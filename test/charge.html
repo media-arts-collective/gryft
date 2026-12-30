@@ -54,5 +54,5 @@ async function all() {
   ]).catch(e => ok('ran to the end', false, e.stack));
   lines.push(bad ? bad + ' FAILED' : 'all ' + lines.length + ' passed'); document.getElementById('log').textContent = lines.join('\n');
 }
-all();
+setTimeout(all, 3000);
 </script>
