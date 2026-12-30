@@ -12,10 +12,11 @@ const ask = async (what, q) => { for (let i = 0; ; i++) try { return await (awai
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''), spot = m => ({ lat: 29.9634, lng: -90.058 + m / 96460 });
 /* Along Royal, in metres: the rider starts at 0, the destination is at 1000. */
 async function book(card, { car = -1000, ago = 0, ...more } = {}) { const d = await ask('door', {}), id = newId(), r = await ask('ride', { id, agreed: d.terms, price: d.price, tail: d.tail, until: d.until, sig: d.sig, cents: d.price, token: card, from: spot(0), goal: spot(1000), ago: ago * 1000, ...(car !== null && { car: spot(car) }), ...more }); return { id, d, r }; }
-/* steps: [rider, chariot or null, seconds since the start], every 8 seconds in between. */
+/* steps: [rider, chariot or null, seconds since the start], with places in between. All in one go, sixty at most, as the page does it. */
 async function walk(b, ago, steps) {
-  const l = []; let [m, c, t] = [0, steps[0][1], 0]; for (const [x, y, s] of steps) { const n = Math.max(1, Math.round((s - t) / 8)); for (let i = 1; i <= n; i++) { const p = spot(m + (x - m) * i / n), q = y === null ? null : spot(c === null ? y : c + (y - c) * i / n); l.push([p.lat, p.lng, 8, Math.max(0, (ago - t - (s - t) * i / n) * 1000), q && q.lat, q && q.lng]); } [m, c, t] = [x, y, s]; }
-  let v; for (let i = 0; i < l.length; i += 60) { v = await ask('at', { id: b.id, trail: l.slice(i, i + 60), ...(c !== null && { car: spot(c) }) }); if (v.over) break; } return v;
+  const l = [], every = Math.max(8, steps[steps.length - 1][2] / 50); let [m, c, t] = [0, steps[0][1], 0];
+  for (const [x, y, s] of steps) { const n = Math.max(1, Math.round((s - t) / every)); for (let i = 1; i <= n; i++) { const p = spot(m + (x - m) * i / n), q = y === null ? null : spot(c === null ? y : c + (y - c) * i / n); l.push([p.lat, p.lng, 8, Math.max(0, (ago - t - (s - t) * i / n) * 1000), q && q.lat, q && q.lng]); } [m, c, t] = [x, y, s]; }
+  if (l.length > 60) throw new Error('too many places'); return ask('at', { id: b.id, trail: l, ...(c !== null && { car: spot(c) }) });
 }
 const all = [
   async () => { const d = await ask('door', {}); ok('the door: a test is on, with a price and the test key', d.krewe && /^pk_test_/.test(d.key) && d.price >= 0, { price: d.price, free: d.free, terms: d.terms }); },
@@ -27,7 +28,7 @@ const all = [
   async () => { const b = await book('pm_card_visa', { ago: 1000 }), v = await walk(b, 1000, [[1000, -1000, 900], [1000, -1000, 940]]); ok('walked there alone: free, and the hold is let go', v.over === 'there' && v.paid === 0 && v.cost === 0, v); },
   async () => { const b = await book('pm_card_visa', { ago: 3800 }), v = await walk(b, 3800, [[0, -1000, 3790]]); ok('an hour with a chariot out and nothing reached: the full price', v.over === 'hour' && v.paid === b.d.price, [b.d.price, v]); },
   async () => { const b = await book('pm_card_visa', { car: null, ago: 3700 }), v = await walk(b, 3700, [[0, null, 3690]]), e = await ask('end', { id: b.id }); ok('an hour with no chariot: the hold is let go, and the X costs nothing', v.state === 'wait' && v.cancel === 0 && e.paid === 0 && e.cost === 0, [v, e]); },
-  async () => { const b = await book('pm_card_visa', { ago: 900 }); await walk(b, 900, [[-200, -1000, 150]]); const l = [spot(-400), spot(-600)].map((p, i) => [p.lat, p.lng, 8, 300000 - i * 100000]), v = await ask('at', { id: b.id, trail: l, car: spot(-1000) }); ok('a lost signal: the places sent later count, and nothing is taken for it', v.state === 'come' && v.price < b.d.price && !v.over, v); await ask('refund', { ids: [b.id] }); },
+  async () => { const b = await book('pm_card_visa', { ago: 900 }), l = [[0, 890], [-100, 800], [-400, 300], [-600, 60]].map(([m, sec]) => { const p = spot(m); return [p.lat, p.lng, 8, sec * 1000]; }), v = await ask('at', { id: b.id, trail: l, car: spot(-1000) }); ok('a lost signal: the places sent later count, and nothing is taken for it', v.state === 'come' && v.price < b.d.price && !v.over, v); await ask('refund', { ids: [b.id] }); },
 ];
 async function tips(b) {
   const id = newId(), t = await ask('tip', { id, ride: b.id }); ok('the loot box says who gets it before anyone pays', t.pay >= 500 && t.pay <= 2000 && t.says.length === 3, t); const p = await ask('tip', { id, ride: b.id, token: 'pm_card_visa', cents: t.pay }), q = await ask('tip', { id, ride: b.id }); ok('paid, once', p.ok && p.cents === t.pay && q.ok, [p, q]);
