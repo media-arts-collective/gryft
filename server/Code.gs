@@ -276,6 +276,7 @@ function beat() {
    Google asks for its permissions here. Then it says, in the log, what works. No key is shown. */
 function start() {
   const say = (n, f) => { let r; try { r = f() || 'works'; } catch (x) { r = 'NO: ' + x.message; } console.log(n + ': ' + r); };
+  say('code', () => mark());                                  // the same as node test/server-local.mjs says, or something was lost on the way here
   say('database', () => { db('put', 'trial/start', { at: NOW }); if (!db('get', 'trial/start/at')) throw new Error('nothing came back'); db('delete', 'trial/start'); });
   say('every hour', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyHours(1).create(); });
   for (const [n, k, p, t] of [['Stripe test mode', 'TEST_KEY', 'TEST_PUBLIC', true], ['Stripe live', 'STRIPE_KEY', 'STRIPE_PUBLIC', false]]) say(n, () => {
@@ -285,4 +286,9 @@ function start() {
     stripe(at, 'get', 'payment_intents?limit=1'); stripe(at, 'get', 'charges?limit=1');
     stripe(at, 'post', 'payment_method_domains', { domain_name: SITE });      // for Apple Pay and Google Pay on the site
   });
+}
+/* A fingerprint of all of the above, whatever the spaces. */
+function mark() {
+  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, ready, db, door, krewe, secret, sign, drawTail, price, hold, stripe, settled, look, charge, allow, ride, end, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, mark];
+  return sha((all.map(String).join('') + JSON.stringify([SET, DB, SITE, KREWE, HALFDAY, NOW]) + ID).replace(/\s+/g, '')).slice(0, 12);
 }
