@@ -68,7 +68,7 @@ function thin(raw, slack) {
       kept++; (on[name] ??= []).push(p);
       if (location.hash === '#check') { const o = await finally_find(mid[0] + ' ' + name, spot); const d = !o || o.line ? 9e9 : metres(o, spot); far.push(d); if (d > 150) bad.push(`${mid[0]} ${name} (${f.id}): ${o ? o.name + ' ' + Math.round(d) : 'nothing'}`); }
     }
-    const lines = []; let points = 0; for (const name of Object.keys(on).sort()) for (const g of groups(on[name])) { const p = thin(g, 30); if (p) { points += p.length; lines.push(name + '|' + p.map(q => two(Math.round(q[1] / M * 1e4)) + two(Math.round(q[2] / K * 1e4)) + q[0].toString(36)).join(' ')); } }
+    const lines = []; let points = 0; for (const name of Object.keys(on).sort()) for (const g of groups(on[name])) { const p = thin(g, 45); if (p) { points += p.length; lines.push(name + '|' + p.map(q => two(Math.round(q[1] / M * 1e4)) + two(Math.round(q[2] / K * 1e4)) + q[0].toString(36)).join(' ')); } }
     lists.push(lines.join('\n')); told.push(`${f.id}: ${n} blocks, ${kept} used, ${lines.length} streets, ${points} kept, ${lists[lists.length - 1].length} characters`);
   }
   if (location.hash === '#check') { const c = m => far.filter(d => d < m).length; say(`done: of ${far.length} blocks, ${c(60)} within 60 metres, ${c(150)} within 150, ${far.filter(d => d >= 9e9).length} not found`); $('out').textContent = bad.filter((_, i) => i % Math.ceil(bad.length / 60) === 0).join('\n'); return; }

@@ -84,7 +84,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 <script src="lib/walk.js?4"></script>
 <script src="lib/addresses.js"></script>
 <script src="lib/city.js?1"></script>
-<script src="lib/places.js?3"></script>
+<script src="lib/places.js?4"></script>
 <script src="lib/here.js?3"></script>
 <script src="lib/surge.js?1"></script>
 <script src="lib/terms.js?3"></script>
@@ -154,17 +154,17 @@ let ride = null, trip = null, aim = null, car = null, clock = 0, strideAt = 0, a
 const me = pickup($('where'), { busy: () => !!ride, changed: () => draw() });
 /* What the page can't do anything with is shown in red, without a word. */
 function mark(e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); e.focus(); }
-const here = () => me.filled();
+const here = () => me.filled(), again = () => { if (!ride) read(false); };      // again: places.js has fetched the towns around the city
 function read(tidy) {
   clearTimeout(late);
-  const w = $('where'), d = $('dest'), a = w.value.trim() && !here() ? find(w.value.trim()) : null, b = d.value.trim() ? find(d.value.trim()) : null;
+  const w = $('where'), d = $('dest'), a = w.value.trim() && !here() ? find(w.value.trim(), again) : null, b = d.value.trim() ? find(d.value.trim(), again) : null;
   typed = a; going = b && !b.line ? b : null;
   if (tidy && typed && !typed.line) w.value = typed.name; if (tidy && going) d.value = going.name;
   draw();
 }
 for (const e of [$('where'), $('dest')]) {
   e.onfocus = () => e.select(); e.oninput = () => { e.classList.remove('no'); clearTimeout(late); late = setTimeout(read, 200, false); };
-  e.onkeydown = k => { if (k.key !== 'Enter') return; k.preventDefault(); read(true); e.blur(); }; e.addEventListener('blur', () => { me.fill(); read(false); });
+  e.onkeydown = k => { if (k.key !== 'Enter') return; k.preventDefault(); read(true); e.blur(); }; e.addEventListener('blur', () => { me.fill(); read(false); farther(); });
 }
 /* The server itself takes places in and around New Orleans only: place() in server/Code.gs. Past that a paid ride can't begin. */
 const served = p => p.lat > 29.8 && p.lat < 30.2 && p.lng > -90.4 && p.lng < -89.8;
@@ -172,6 +172,7 @@ const start = () => here() ? me.place.sharp ? me.spot : me.place : typed && !typ
 $('to').onsubmit = async e => {
   e.preventDefault(); if (ride || mode === 'waiting' || (bank && bank.busy)) return; read(true);
   if (asked) return; if (!$('where').value.trim()) { asked = true; const found = await me.ask(); asked = false; if (ride || (found && mode === 'krewe')) return; read(false); }      // on this press, for a phone that wants one
+  if (farther()) { asked = true; await farther(); asked = false; if (ride || mode === 'krewe') return; read(true); }      // the place is still being looked up. Apple Pay opens only right after a press, so a krewe phone presses again
   const s = start();
   /* Anywhere they like, near or far. Where there's no safe way on foot the page just shows none. */
   if (!s || (mode === 'krewe' && !served(s))) { mark($('where')); return; }

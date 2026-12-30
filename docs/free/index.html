@@ -101,7 +101,7 @@ window.GRYFT = { price: { was: 1000, now: [1, 2] }, fees: { cancel: 500, still: 
 <script src="../lib/walk.js?4"></script>
 <script src="../lib/addresses.js"></script>
 <script src="../lib/city.js?1"></script>
-<script src="../lib/places.js?3"></script>
+<script src="../lib/places.js?4"></script>
 <script src="../lib/here.js?3"></script>
 <script src="../lib/terms.js?2"></script>
 <script>
@@ -129,22 +129,23 @@ let ride = null, trip = null, aim = null, clock = 0, strideAt = 0, asked = false
 const me = pickup($('where'), { busy: () => !!ride, changed: () => draw() });
 /* What the page can't do anything with is shown in red, without a word. */
 function mark(e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); e.focus(); }
-const here = () => me.filled();
+const here = () => me.filled(), again = () => { if (!ride) read(false); };      // again: places.js has fetched the towns around the city
 function read(tidy) {
   clearTimeout(late);
-  const w = $('where'), d = $('dest'), a = w.value.trim() && !here() ? find(w.value.trim()) : null, b = d.value.trim() ? find(d.value.trim()) : null;
+  const w = $('where'), d = $('dest'), a = w.value.trim() && !here() ? find(w.value.trim(), again) : null, b = d.value.trim() ? find(d.value.trim(), again) : null;
   typed = a; going = b && !b.line ? b : null;
   if (tidy && typed && !typed.line) w.value = typed.name; if (tidy && going) d.value = going.name;
   draw();
 }
 for (const e of [$('where'), $('dest')]) {
   e.onfocus = () => e.select(); e.oninput = () => { e.classList.remove('no'); clearTimeout(late); late = setTimeout(read, 200, false); };
-  e.onkeydown = k => { if (k.key !== 'Enter') return; k.preventDefault(); read(true); e.blur(); }; e.addEventListener('blur', () => { me.fill(); read(false); });
+  e.onkeydown = k => { if (k.key !== 'Enter') return; k.preventDefault(); read(true); e.blur(); }; e.addEventListener('blur', () => { me.fill(); read(false); farther(); });
 }
 const start = () => here() ? me.place.sharp ? me.spot : me.place : typed && !typed.line ? typed : null;
 $('to').onsubmit = async e => {
   e.preventDefault(); if (ride) return; read(true);
   if (asked) return; if (!$('where').value.trim()) { asked = true; await me.ask(); asked = false; if (ride) return; read(false); }      // on this press, for a phone that wants one
+  if (farther()) { asked = true; await farther(); asked = false; if (ride) return; read(true); }      // the place is still being looked up
   const s = start();
   /* Anywhere they like, near or far. Where there's no safe way on foot the page just shows none. */
   if (!s) { mark($('where')); return; }
