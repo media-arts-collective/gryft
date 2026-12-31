@@ -2,14 +2,14 @@
 
 A member opens `gryft.kreweofvaporwave.com/lux/`, types their email and presses Send. If they are in good standing, they get a mail with a link of their own. The link marks the phone that opens it. A marked phone sees the real chariot any time, and rides free.
 
-Somebody who isn't in good standing goes on to the $100 page instead (`dues` in `docs/config.js`). So whoever types an email can tell from that whether it's in good standing. That's the krewe's choice. The page says nothing more, such as a name.
+Somebody who isn't in good standing goes on to `/pedal/#dues` instead: Pay your dues, and the button that opens the email to pedal. The code and its log call that the dues page. Until December 30, 2026 it was the $100 page, which is still on, but nothing leads there. So whoever types an email can tell from that whether it's in good standing. That's the krewe's choice. The page says nothing more, such as a name.
 
 Their email is kept, so the krewe knows who asked: see [The emails that aren't on the list](#the-emails-that-arent-on-the-list). The terms on that page say so.
 
 Nobody is sent there by mistake. It takes a list that was read well within the last hour, with somebody in good standing on it, where every email can be read, and no line that leaves this email open: a word other than yes or no, an empty box, a day that can't be read, or two lines that disagree. In every other case, and on any error, the box turns red and they can try again.
 
-- **A member whose line has no email** can't be told from a stranger, and is sent to the $100 page. The log of `start` says how many there are.
-- **Somebody who paid** comes back marked, by the shared link that the $100 page returns to. That lasts as long as the phone remembers. Put their email on the list soon, or the page asks them to pay again once the phone has forgotten.
+- **A member whose line has no email** can't be told from a stranger, and is sent to pedal. The log of `start` says how many there are.
+- **Somebody who paid** comes back marked, by the shared link that the $100 page returns to. That lasts as long as the phone remembers. Put their email on the list soon, or the page sends them to pedal once the phone has forgotten.
 
 ## The list
 
@@ -25,11 +25,11 @@ One private Google Sheet that the krewe keeps, in the account that owns the Fire
 
 ## The emails that aren't on the list
 
-Whoever types an email that is sent on to the $100 page is kept in the same private sheet, on a page of its own, `Not on the list`: the email, and when it was typed last. The script makes that page, and fills it every ten minutes.
+Whoever types an email that isn't in good standing is kept in the same private sheet, on a page of its own, `Not on the list`: the email, and when it was typed last. The script makes that page, and fills it every ten minutes.
 
 - One line for each email. A link that was mailed, an email the script isn't sure about, and anything that isn't a plain email are never kept.
 - Fifty new ones in ten minutes at most, and a thousand lines in all. More aren't kept.
-- Whether it's kept or not, and whatever goes wrong, they go on to the $100 page.
+- Whether it's kept or not, and whatever goes wrong, they go on to pedal.
 - Delete a line, or all but the headings, whenever you like. Columns may be moved and added.
 - `save_on` starts it and `save_off` stops it, in the list of functions. It's off to begin with, and only goes on once the terms at `/lux/in/` say that we keep it.
 

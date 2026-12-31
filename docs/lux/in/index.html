@@ -11,8 +11,8 @@
 <link rel="icon" href="../../lib/logo.svg">
 <link rel="stylesheet" href="../../lib/gryft.css?11">
 <!-- The way in to Lux. A member types their email, and gets a link by mail. The link opens this same page,
-     which marks the phone and goes on to the map. Somebody who isn't in good standing goes on to the
-     dues page, and only when the server is sure of it. Then there is no mail. See server/lux/. -->
+     which marks the phone and goes on to the map. Somebody who isn't in good standing goes on to
+     pedal/, and only when the server is sure of it. Then there is no mail. See server/lux/. -->
 <style>
 .full>div{display:contents}.full>[hidden]{display:none}
 .full.wait svg{animation:wait 1.2s ease-in-out infinite alternate}@keyframes wait{to{opacity:.35}}
@@ -35,10 +35,9 @@
 <script>
 'use strict';
 {
-const DUES = /^https:\/\/buy\.stripe\.com\/\w+$/.test(window.GRYFT.dues) ? window.GRYFT.dues : '';
 const link = (location.hash.match(/^#me=([0-9a-f]{52})$/) || [])[1] || '';
 addEventListener('hashchange', () => location.reload());       // a link opened in a tab that has this page open
-addEventListener('pageshow', e => { if (e.persisted) location.reload(); });       // Back from the dues page
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });       // Back from pedal/
 const wait = on => $('top').classList.toggle('wait', on), form = () => { wait(false); $('in').hidden = false; };
 /* The link: this phone's own code, and the door. With no signal it tries again until there is an answer. */
 async function open() {
@@ -59,7 +58,7 @@ $('in').onsubmit = async e => {
   $('send').disabled = true; $('email').readOnly = true; $('sent').hidden = true; $('logo').hidden = false; wait(true);
   try {
     const a = await lux_ask('mail', { email });
-    if (a.dues === true && DUES) { location.assign(DUES); return; }
+    if (a.dues === true) { location.assign('../../pedal/#dues'); return; }
     if (a.ok) { $('sent').hidden = false; $('logo').hidden = true; $('email').blur(); } else wrong();
   } catch { wrong(); }
   wait(false); $('send').disabled = false; $('email').readOnly = false;
