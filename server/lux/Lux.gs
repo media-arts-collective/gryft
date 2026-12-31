@@ -147,7 +147,7 @@ function put_down() {
   for (const k of asks) {
     const [email, when] = JSON.parse(all[k]), e = box(email); let row = at[e];
     if (!row && last <= SET.most) { row = at[e] = ++last; sheet.getRange(row, E + 1).setValue(email); }
-    if (row) sheet.getRange(row, T + 1).setValue(new Date(when)).setNumberFormat('yyyy-mm-dd hh:mm'); else console.log(SET.kept + ' is full, so an email was not kept.');
+    if (row) sheet.getRange(row, T + 1).setValue(Utilities.formatDate(new Date(when), 'America/Chicago', 'yyyy-MM-dd HH:mm')).setNumberFormat('yyyy-mm-dd hh:mm'); else console.log(SET.kept + ' is full, so an email was not kept.');
   }
   SpreadsheetApp.flush();
   locked(() => { for (const k of asks) if (prop(k) === all[k]) props().deleteProperty(k); });       // typed again meanwhile: it stays for the next time
