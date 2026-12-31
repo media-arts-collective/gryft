@@ -108,12 +108,11 @@ $('form').onsubmit = async e => {
 
 /* ---------- the switch: whether krewe phones are charged on the first page ----------
    Shown only when a server is set up in config.js. A press puts the time and the driver's name under
-   /switch, and an hour later it is off by itself. Another press takes it away. The server can put
-   it on for one longer window, and then says until when. The name is what loot
-   boxes are given in, and it saves itself on this phone.
-   The price can reach $100. Then the server sells no more rides, and the same button says so, in
+   /switch, and it stays on until another press takes it away. While it's off every ride costs $0. The
+   name is what loot boxes are given in, and it saves itself on this phone.
+   The price can reach $100. Then every ride costs $0 as well, and the same button says so, in
    red. One press clears /market, the price starts over, and it is the $ again. */
-const HOUR = 3600000; let charging = 0, switching = 0, full = false;
+let charging = 0, switching = 0, full = false;
 const driver_name = () => (store.get('name') || '').replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
 if (window.GRYFT.server) {
   $('name').hidden = $('money').hidden = false; $('name').value = driver_name();
@@ -123,7 +122,7 @@ if (window.GRYFT.server) {
 async function see_switch() {
   clearTimeout(switching); switching = 0; if (!window.GRYFT.server || !refresh) return;
   const price = mine('GET', 'market').catch(() => ({ denied: true }));   // no answer, or rules from before /market: as it was
-  try { const s = (await mine('GET', 'switch')).value; charging = s && (Date.now() - s.at < HOUR || s.until > Date.now()) ? s.at : 0; } catch { /* as it was */ }
+  try { const s = (await mine('GET', 'switch')).value; charging = s ? 1 : 0; } catch { /* as it was */ }
   const m = await price; if (!m.denied) full = !!m.value && m.value.stop === true;
   const b = $('money'); say('money', full ? '$100' : '$'); b.setAttribute('aria-label', full ? 'Start the price over' : 'Charge the krewe'); b.classList.toggle('sign', full); b.classList.toggle('quiet', full || !charging);
   if (full) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', !!charging);
@@ -276,7 +275,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) retur
 let map = null, chariot = null, pins = {}, endPin = null, follow = true;
 const old = h => clock - h.at > FADE;                        // both by the database's clock
 const words = h => String(h.place || '').slice(0, 40);
-/* Where the chosen rider wants to go: its words, and its spot if their page knew it. Krewe riders and older requests have none. */
+/* Where the chosen rider wants to go: its words, and its spot if their page knew it. A phone that paid sends none. */
 const goal = () => { const t = (hails[chosen] || {}).to; return t && t.name ? t : null; }, goal_at = () => { const t = goal(); return t && typeof t.lat === 'number' ? t : null; };
 /* Keeps the chariot in view, and any rider within a 25 minute pull. */
 function frame() {
