@@ -32,14 +32,14 @@
 <script src="../../config.js?9"></script>
 <script src="../../lib/gryft.js?8"></script>
 <script src="../../lib/lux.js?1"></script>
-<script src="../../lib/portal.js?3"></script>
+<script src="../../lib/portal.js?4"></script>
 <script>
 'use strict';
 {
 const link = (location.hash.match(/^#me=([0-9a-f]{52})$/) || [])[1] || '';
 addEventListener('hashchange', () => location.reload());       // a link opened in a tab that has this page open
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });       // Back from pedal/
-const wait = on => $('top').classList.toggle('wait', on), form = () => { wait(false); $('in').hidden = false; };
+const wait = on => $('top').classList.toggle('wait', on), form = () => { wait(false); $('in').hidden = false; window.portal?.fetch(); };
 /* The link: this phone's own code, and the door. With no signal it tries again until there is an answer. */
 async function open() {
   wait(true);

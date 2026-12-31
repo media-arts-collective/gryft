@@ -1,21 +1,28 @@
 /* Gryft Lux: the way in. A member who opens Lux sees the winged horse run over the sky and
    leave a rainbow behind it. The rainbow is a door. It opens, they step through, and they come out on the
-   live map. On the way in it plays too, when their email is accepted, and opens on the page that is there. No words, no sound, nothing fetched.
+   live map. On the way in it plays too, when their email is accepted, and opens on the page that is there. No words, no sound.
 
    portal.next()    on the way in: the next Lux page in this tab plays it, once.
    portal.start(o)  on the Lux page: plays it with {}, or with nothing if it's due, and with false it doesn't.
                     { here: true } plays it on this page, and leaves next() for the page it's meant for.
                     In a tab that nobody looks at yet it waits until somebody does. The map loads and works underneath all along.
+   portal.fetch()   gets the moving picture below early, on a phone that is going to need it.
    portal.on        true until it's over. portal.over(f) calls f then, or now if nothing plays.
 
    It can't get in the way: a tap or a key ends it, and so does a page out of sight, a lost graphics chip,
-   an error, a phone too slow to draw it, and in any case a timer. With reduced motion it's a slow fade
-   and nothing moves. The picture's brightness goes up and down once, so nothing flashes: that is
-   measured by test/portal.html. A phone without WebGL gets a simpler rainbow, drawn flat. */
+   an error, a phone too slow to draw it, and in any case a timer. The picture's brightness goes up and down
+   once, so nothing flashes: that is measured by test/portal.html.
+   Where the graphics chip can't draw it, and with reduced motion, the same horse and door play as a
+   picture on a card in the middle, and the screen around it only fades. The picture is door.webp:
+   this scene, 25 times a second, see-through where the map shows. tools/door.mjs makes it, again after
+   any change to the scene. It's fetched only then, and if it doesn't come the card gets a simpler
+   rainbow, drawn flat. */
 'use strict';
 window.portal = (() => {
-  const KEY = 'gryft.portal', END = 5.3, CLEAR = 4.45, HOLD = 3000, LAST = 11000;             // seconds of the picture. CLEAR: the map can be touched. HOLD: ms it waits for the page. LAST: ms on the wall clock, whatever happens
+  const KEY = 'gryft.portal', END = 5.3, CLEAR = 4.45, HOLD = 3000, LAST = 11000, COME = 4000; // seconds of the picture. CLEAR: the map can be touched. HOLD: ms it waits for the page. LAST: ms on the wall clock, whatever happens. COME: ms the moving picture gets to arrive
   const HORSE = (document.querySelector('[data-mark] path') || {}).outerHTML || (typeof MARK === 'string' ? MARK : '');
+  const FILM = ((document.currentScript || {}).src || '').replace(/portal\.js.*/, '') + 'door.webp?1'; let shows = 0;
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let on = false, waiting = [];
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
   const seg = (t, a, b) => clamp((t - a) / (b - a)), soft = k => k * k * (3 - 2 * k), softer = k => k * k * k * (k * (6 * k - 15) + 10);
@@ -156,7 +163,7 @@ void main(){vec2 p=vec2(9.);float s=0.,a=0.;c=vec4(0.);
     } };
   }
 
-  /* ---------- drawn flat, for a phone without one: the same door in the same time ---------- */
+  /* ---------- drawn flat, for when that can't be and the picture doesn't come: the same door in the same time ---------- */
   function flat(canvas) {
     const g = canvas.getContext('2d'); if (!g) return null;
     const path = r => { g.beginPath(); g.moveTo(-r, EYE); g.lineTo(-r, -MID); g.arc(0, -MID, r, Math.PI, 0); g.lineTo(r, EYE); }, hue = i => `hsl(${[338, 24, 46, 150, 186, 226, 276][i]} 95% 66%)`;
@@ -176,12 +183,12 @@ void main(){vec2 p=vec2(9.);float s=0.,a=0.;c=vec4(0.);
 
   const sheet = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; return c; };
   function play(o) {
-    const box = document.createElement('div'), calm = o.calm ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const box = document.createElement('div'), calm = o.calm ?? still();
     box.id = 'portal'; box.setAttribute('aria-hidden', 'true');
     box.style.cssText = 'position:fixed;inset:0;z-index:3000;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#ff3d9a;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none';
     /* The same picture in the same place as on the page before, until the first frame is there. */
     const d = (HORSE.match(/ d="([^"]+)"/) || [])[1] || ''; box.innerHTML = `<svg viewBox="0 0 64 64" style="width:60%;max-width:280px;max-height:80%"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;
-    let canvas = sheet(); on = true; document.body.append(box);
+    let canvas = sheet(), host = box, back = null; on = true; document.body.append(box);
     let over = false, frame = 0, last = 0, t = 0, r = 0, started = 0, scale = 1, slow = 0, stuck = 0, tried = false, late = 0, seen = [], leaving = false; const born = performance.now(), stop = setTimeout(finish, LAST);
     function finish() {
       if (over) return; over = true; on = false; clearTimeout(stop); cancelAnimationFrame(frame);
@@ -192,42 +199,51 @@ void main(){vec2 p=vec2(9.);float s=0.,a=0.;c=vec4(0.);
     function skip(e) { if (e) { e.preventDefault(); e.stopPropagation(); } if (leaving || over) return; leaving = true; box.style.pointerEvents = 'none'; box.style.transition = 'opacity .25s linear'; box.style.opacity = '0'; setTimeout(finish, 260); }
     function hide() { if (document.hidden) finish(); }
     box.addEventListener('click', skip); addEventListener('keydown', skip, true); document.addEventListener('visibilitychange', hide); addEventListener('pagehide', finish);
-    if (calm) {                                               // nothing moves: the pink gives way to a still rainbow, and that to the map
-      const glow = document.createElement('div'); glow.style.cssText = 'position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out;background:radial-gradient(circle at 50% 50%,#fff8f0 0 12%,#ffd9ee 24%,#d9c6ff 38%,#bfe0ff 52%,#c4f5e3 66%,#fff0bf 80%,#ffd0c4 94%,#ffc0dd 110%)';
-      box.append(glow); requestAnimationFrame(() => requestAnimationFrame(() => { glow.style.opacity = '1'; }));
-      setTimeout(() => { box.style.pointerEvents = 'none'; box.style.transition = 'opacity 1.1s ease-in-out'; box.style.opacity = '0'; }, 1150); setTimeout(finish, 2300); return;
+    /* The moving picture, on a card. The pink around it gives way slowly, as its door opens on the map. */
+    function picture() {
+      if (over) return; back = document.createElement('div'); back.style.cssText = 'position:absolute;inset:0;background:#ff3d9a;transition:opacity 1s ease-in-out';
+      host = document.createElement('div'); host.style.cssText = 'position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;border-radius:24px;aspect-ratio:3/5;width:min(86vw,51.6vh,468px)';
+      host.append(...box.childNodes); box.append(back, host); box.style.background = 'none';
+      const img = new Image(); let late = setTimeout(plain, COME); img.alt = ''; img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+      function plain() { late = 0; img.onload = img.onerror = null; img.src = ''; if (over || leaving) return; art = flat(canvas = sheet()); is_flat = true; if (!art) { skip(); return; } frame = requestAnimationFrame(step); }
+      img.onerror = () => { clearTimeout(late); plain(); };
+      img.onload = () => { clearTimeout(late); if (over || leaving || !late) return; host.replaceChildren(img); setTimeout(() => { back.style.opacity = '0'; }, 3000); setTimeout(() => { box.style.pointerEvents = 'none'; }, 1000 * (CLEAR + SLOW - 1.15)); setTimeout(finish, 1000 * (END + SLOW - 1)); };
+      img.src = FILM + (shows++ ? '&' + shows : '');            // a second time on one page: from its start again
     }
-    let art = null; try { art = o.flat ? null : painter(canvas, o.any); } catch { /* the flat one, then */ } let is_flat = !art; if (!art) art = flat(canvas); if (!art) { skip(); return; }
+    let art = null, is_flat = !!o.flat; if (calm && !o.flat && o.at === undefined) { picture(); return; }
+    try { art = o.flat ? flat(canvas) : painter(canvas, o.any); } catch { /* the picture, then */ } if (!art) { if (o.flat) skip(); else picture(); return; }
     canvas.addEventListener('webglcontextlost', () => skip());
-    const fit = () => {                                       // no more dots than the phone can draw in time
-      const w = box.clientWidth, h = box.clientHeight, sharp = Math.min(devicePixelRatio || 1, 2, Math.sqrt(1.1e6 / (w * h))) * scale, W2 = Math.max(1, Math.round(w * sharp)), H2 = Math.max(1, Math.round(h * sharp));
+    function fit() {                                          // no more dots than the phone can draw in time
+      const w = host.clientWidth, h = host.clientHeight, sharp = Math.min(devicePixelRatio || 1, 2, Math.sqrt(1.1e6 / (w * h))) * scale, W2 = Math.max(1, Math.round(w * sharp)), H2 = Math.max(1, Math.round(h * sharp));
       if (canvas.width !== W2 || canvas.height !== H2) { canvas.width = W2; canvas.height = H2; }
       return { unit: Math.min(w / 2, h / 2 / 1.16) * W2 / w, big: Math.min(.6 * w, 280, .8 * h) / Math.min(w / 2, h / 2 / 1.16) };
-    };
-    const step = now => {
+    }
+    function step(now) {
       if (over) return; frame = requestAnimationFrame(step);
       try {
         if (art.lost()) { skip(); return; }
-        if (!art.ready()) return;
-        /* How long the busiest picture takes, before any is shown. Too long for the graphics chip, or there is none and the processor plays it: the flat one. */
-        if (!tried) { tried = true; if (art.done) { let ms = 0; for (const k of [0, 1]) { const { unit, big } = fit(), t0 = performance.now(); art.draw(scene(2.7 + k / 9, big), unit); art.done(); ms = performance.now() - t0; } if (ms > 90 && !o.any) { canvas.remove(); canvas = sheet(); art = flat(canvas); is_flat = true; if (!art) { skip(); return; } } else if (!o.fixed) scale = clamp(Math.sqrt(16 / ms), .55, 1); } return; }
+        if (leaving && !tried || !art.ready()) return;
+        /* How long the busiest picture takes, before any is shown. Too long for the graphics chip, or there is none and the processor plays it: the picture. */
+        if (!tried) { tried = true; if (art.done) { let ms = 0; for (const k of [0, 1]) { const { unit, big } = fit(), t0 = performance.now(); art.draw(scene(2.7 + k / 9, big), unit); art.done(); ms = performance.now() - t0; } if (ms > 90 && !o.any) { cancelAnimationFrame(frame); picture(); return; } else if (!o.fixed) scale = clamp(Math.sqrt(16 / ms), .55, 1); } return; }
         const gap = last ? now - last : 16; last = now;
         /* It starts once the page has read its lists and drawn the map, or without them after three seconds. */
-        if (!started) { const { unit, big } = fit(); art.draw(scene(0, big), unit); if (!canvas.isConnected) { box.append(canvas); box.style.background = 'none'; box.firstChild.remove(); } if (gap > 60 || document.readyState === 'loading') { if (performance.now() - born < HOLD) return; } started = now; return; }
+        if (!started) { const { unit, big } = fit(); art.draw(scene(0, big), unit); if (!canvas.isConnected) { host.replaceChildren(canvas); box.style.background = 'none'; } if (gap > 60 || document.readyState === 'loading') { if (performance.now() - born < HOLD) return; } started = now; return; }
         { const k = late > 700 ? gap : Math.min(gap, 50); late += gap - k; r += k / 1000; t = film(r); }       // a stumble holds the picture still, and it doesn't jump. All of them together cost less than a second
         if (gap > 400 && ++stuck > 3 && !o.fixed) { skip(); return; }                      // hopeless
         seen.push(gap); if (seen.length === 8) { const mid = seen.sort((a, b) => a - b)[4]; seen = []; if (mid > 22 && scale > .4 && !o.fixed) scale = Math.max(.4, scale * (mid > 40 ? .6 : .78)); else if (mid > 140 && ++slow > 1 && !o.fixed) { skip(); return; } }
         if (t >= END || (is_flat && t >= CLEAR)) { finish(); return; }
+        if (back && t > 2.6) back.style.opacity = '0';
         if (t >= CLEAR - .15) box.style.pointerEvents = 'none';
         const { unit, big } = fit(); art.draw(scene(t, big), unit);
       } catch (e) { console.error(e); finish(); }
-    };
+    }
     if (o.at !== undefined) { const wait = () => { if (!art.ready()) { setTimeout(wait, 20); return; } box.append(canvas); box.style.background = 'none'; box.firstChild.remove(); portal.show = t => { const { unit, big } = fit(); art.draw(scene(film(t), big), unit); }; portal.show(o.at); }; clearTimeout(stop); on = false; wait(); return; }   // the test's: one still picture
     frame = requestAnimationFrame(step);
   }
 
   return {
     get on() { return on; },
+    fetch() { if (still()) new Image().src = FILM; },
     next() { try { sessionStorage.setItem(KEY, '1'); } catch { /* no storage: straight to the map */ } },
     start(o) {
       try {
