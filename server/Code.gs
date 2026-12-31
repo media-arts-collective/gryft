@@ -53,14 +53,14 @@ const SET = {
     { to: 'Autism Society of Greater New Orleans', odds: 5, on: true, wish: 'sensory friendly art' },
   ],
   fee: { part: 1 / 12, shown: '8.33', bar: true },            // NOMAC's part of it, and how that is written. null, and there is none
-  /* The price study, for the economics paper. Only riders who ticked its own box, exactly these words
-     (says, the name in docs/lib/study.js), and only while on. A coin then decides whether the hold
-     stays or the ride is free: in blocks of block rides, half of each, in random order. from and to: the
-     Carnival days in New Orleans whose rides count, in blocks of their own. Before from, the coin falls
-     for practice, and nothing is noted down. After to, there is no coin. ready: the ethics review is
-     settled and the plan is fixed. Until then nothing is noted on any day. gap in metres, price in cents:
-     what a ride has to have for the coin. */
-  study: { on: true, ready: false, says: 'study df2313b2cccac185', from: '2027-02-05', to: '2027-02-09', block: 4, gap: 100, price: 100 },
+  /* The price study, for the economics paper. A coin decides after Ride whether the hold stays or the
+     ride is free: in blocks of block rides, half of each, in random order. Riders are told in the terms,
+     so it falls only while the terms are the ones that say so: terms is their name, and empty there are
+     none, and no coin. ready: the plan is fixed and the ethics review is settled. Then the rides from
+     from to to, the Carnival days in New Orleans, count and are noted. practice: the coin also falls on
+     that one night, and nothing is noted. On any other day there is no coin. gap in metres, price in
+     cents: what a ride has to have for it. */
+  study: { terms: '', ready: false, practice: false, night: '2027-01-20', from: '2027-02-05', to: '2027-02-09', block: 4, gap: 100, price: 100 },
   least: 50,                   // Stripe takes nothing smaller, so a ride for less costs nothing
   tries: 30,                   // refused cards in ten minutes, all phones together, against people testing stolen ones
 };
@@ -131,7 +131,7 @@ const sign = (at, cents, tail, until) => sha([secret(), at.base, cents, tail, un
 const drawTail = () => SET.tails[Math.floor(dice() * SET.tails.length)] || '';
 function price(at, m) {
   const cents = Math.round(m.cents), tail = drawTail(), until = Date.now() + SET.held * 1000;
-  return { price: cents, tail, until, sig: sign(at, cents, tail, until), ...(cents < SET.least && { free: true }), ...(SET.study.on && today() <= SET.study.to && { study: SET.study.says }), terms: SET.terms, key: at.pub };
+  return { price: cents, tail, until, sig: sign(at, cents, tail, until), ...(cents < SET.least && { free: true }), terms: SET.terms, key: at.pub };
 }
 
 /* ---------- Stripe ---------- */
@@ -188,7 +188,7 @@ function ride(q, at) {
   if (!ID.test(q.id)) return { error: 'id' };
   const path = at.base + 'fares/' + q.id, rec = db('get', path) || {};
   if (rec.over) return { used: true };
-  if (rec.held) return { ok: true, tail: rec.tail, ...coded(rec), ...view(rec, chariot(q.car, at)) };
+  if (rec.held) return { ok: true, tail: rec.tail, ...view(rec, chariot(q.car, at)) };
   const d = door(q, at); if (!d.krewe) return { shut: true };
   if (q.agreed !== SET.terms) return { terms: SET.terms };
   const from = place(q.from), goal = place(q.goal); if (!from || !goal) return { error: 'where' };
@@ -201,9 +201,9 @@ function ride(q, at) {
   const n = { held: true, booked: NOW, run, ...(!at.base && { door: sha('gryft place ' + q.krewe.trim()) }) };
   /* Asked twice at once, it's still one booking. The coin falls in here too, once for each ride. */
   const had = locked(() => { const f = db('get', path) || {}; if (f.held || f.over) return f; const c = coin(q, at, rec.price, run); if (c) { n.study = c; if (c.free) run.loose = true; } db('patch', path, n); db('put', at.base + 'due/' + q.id, NOW); dearer(at, q.id); return null; });
-  if (had) return had.over ? { used: true } : { ok: true, tail: rec.tail, ...coded(had), ...view(had, car) };
+  if (had) return had.over ? { used: true } : { ok: true, tail: rec.tail, ...view(had, car) };
   if (run.loose) try { let_go(at, q.id, db('get', path)); db('patch', path, { loose: true }); } catch (x) { console.error(x && x.stack || x); }      // if Stripe is away, where() lets it go
-  return { ok: true, tail: rec.tail, ...coded(n), ...view({ ...rec, ...n }, car) };
+  return { ok: true, tail: rec.tail, ...view({ ...rec, ...n }, car) };
 }
 
 /* ---------- the price study ----------
@@ -211,11 +211,11 @@ function ride(q, at) {
    that a ride is in is known before the coin falls. A free ride stays in the line, since the chariot
    is just as busy with it. */
 const today = () => Utilities.formatDate(new Date(Date.now()), 'America/Chicago', 'yyyy-MM-dd');
-const coded = rec => rec.study && rec.study.code ? { code: rec.study.code } : {};      // the phone keeps it, to take the ride out again
 function coin(q, at, cents, run) {
-  const S = SET.study, day = at.base && /^\d{4}-\d\d-\d\d$/.test(q.day) ? q.day : today(), gap = run.c ? span(run.a, run.c) : 0;
-  if (!S.on || q.joined !== S.says || day > S.to || run.typed || !run.c || gap < S.gap || cents < S.price) return null;
-  const counts = day >= S.from && (S.ready || !!(at.base && q.ready)), path = at.base + 'study/' + (counts ? 'coins' : 'practice'), left = db('get', path) || Array.from({ length: S.block }, (_, i) => i < S.block / 2 ? 'free' : 'held');
+  const S = SET.study, day = at.base && /^\d{4}-\d\d-\d\d$/.test(q.day) ? q.day : today(), gap = run.c ? span(run.a, run.c) : 0, open = S.terms && S.terms === SET.terms, test = !!at.base && q.coin === true;
+  const counts = day >= S.from && day <= S.to && (test || (open && S.ready)), tries = day === S.night && (test || (open && S.practice));
+  if ((!counts && !tries) || run.typed || !run.c || gap < S.gap || cents < S.price) return null;
+  const path = at.base + 'study/' + (counts ? 'coins' : 'practice'), left = db('get', path) || Array.from({ length: S.block }, (_, i) => i < S.block / 2 ? 'free' : 'held');
   const free = left.splice(Math.floor(dice() * left.length), 1)[0] === 'free'; db('put', path, left.length ? left : null);
   if (!counts) return { free };
   const line = Object.keys(db('get', at.base + 'market/line') || {}).length;
@@ -232,8 +232,6 @@ function noted(at, rec, paid) {
 }
 /* For whoever writes the paper: run it, and the log has the table. */
 function study() { const l = Object.entries(db('get', 'study/rides') || {}); console.log(['code,event,coin,price,line,gap,walked,end,kept', ...l.map(([c, r]) => [c, r.event, r.coin, r.price, r.line, r.gap, r.walked, r.end, r.kept].join(','))].join('\n')); return l.length; }
-/* A rider wants out: put their code here in the editor, run it, and take the code out again. */
-function forget(code = '') { if (!/^[0-9a-f]{8}$/.test(code || '')) return false; db('delete', 'study/rides/' + code); return true; }
 
 /* ---------- what it costs ----------
    Half of the price is for the chariot coming to get the rider, half for taking them there, and they
@@ -478,6 +476,6 @@ function day() {
 function tidy() { db('delete', 'trial'); console.log('done'); }
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, live, ready, db, lit, door, krewe, market, dearer, leaves, cheaper, secret, sign, drawTail, price, stripe, settled, look, holding, charge, allow, ride, span, share, half, now_owes, falls, finish, meet, step, place, chariot, picked, view, where, end, close, let_go, settle, today, coded, coin, noted, study, forget, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, rehearse, locks, day, tidy, mark];
+  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, live, ready, db, lit, door, krewe, market, dearer, leaves, cheaper, secret, sign, drawTail, price, stripe, settled, look, holding, charge, allow, ride, span, share, half, now_owes, falls, finish, meet, step, place, chariot, picked, view, where, end, close, let_go, settle, today, coin, noted, study, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, rehearse, locks, day, tidy, mark];
   return sha((all.map(String).join('') + JSON.stringify([SET, DB, SITE, KREWE, HALFDAY, NOW, CARDS]) + ID).replace(/\s+/g, '')).slice(0, 12);
 }

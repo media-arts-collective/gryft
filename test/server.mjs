@@ -68,7 +68,7 @@ export function makeServer(code, db, settings = {}) {
     Utilities: { formatDate: (d, z) => new Intl.DateTimeFormat('en-CA', { timeZone: z }).format(d), DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 }, getUuid: uuid, computeDigest: (a, t) => sha256(new TextEncoder().encode(t)), base64EncodeWebSafe: b => btoa(String.fromCharCode(...b.map(x => (x + 256) % 256))).replace(/\+/g, '-').replace(/\//g, '_'), newBlob: t => ({ getBytes: () => utf(t) }) },
     Date: class extends Date { static now() { return Math.round(now()) + me.later; } }, console: { log: (...a) => me.log.push(a.join(' ')), error: (...a) => me.log.push('ERROR ' + a.join(' ')) },
   };
-  const f = new Function(...Object.keys(world), code + '\nreturn { doPost, doGet, beat, start, day, owed, overdue, drawLoot, tidy, study, forget, SET };')(...Object.values(world));
+  const f = new Function(...Object.keys(world), code + '\nreturn { doPost, doGet, beat, start, day, owed, overdue, drawLoot, tidy, study, SET };')(...Object.values(world));
   Object.assign(me, f); me.ask = q => JSON.parse(f.doPost({ postData: { contents: typeof q === 'string' ? q : JSON.stringify(q) } }));
   me.post = body => ({ status: 200, value: me.ask(body) });
   return me;
