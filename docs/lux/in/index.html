@@ -16,6 +16,7 @@
 <style>
 .full>div{display:contents}.full>[hidden]{display:none}
 .full.wait svg{animation:wait 1.2s ease-in-out infinite alternate}@keyframes wait{to{opacity:.35}}
+#toc{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;margin:4px 0 -12px;font-weight:500;font-size:17px;color:var(--quiet)}#toc svg{width:13px}#terms h1{font-size:24px;line-height:1.15;margin-bottom:16px}
 #in input{border:2px solid #cbbfd6}#in input.no{border-color:#d3124a;animation:no .3s}@keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 @media(min-width:760px){.card{margin:0 0 20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -24,7 +25,9 @@
 <body>
 <main id="view">
   <div class="full" id="top"><div id="logo" data-mark></div><div id="sent" role="img" aria-label="Check your email" hidden><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="5" y="5" width="110" height="80" rx="12" fill="none" stroke="currentColor" stroke-width="8"/><path d="M10 14L60 54L110 14" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
-  <form class="card" id="in" novalidate hidden><input id="email" type="email" maxlength="254" placeholder="Email" aria-label="Email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="go" id="send">Send</button></form>
+  <form class="card" id="in" novalidate hidden><input id="email" type="email" maxlength="254" placeholder="Email" aria-label="Email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="go" id="send">Send</button><button id="toc" type="button" aria-controls="terms">Terms<svg viewBox="0 0 24 14" aria-hidden="true"><path d="M2 2L12 11L22 2" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>
+  <!-- The same terms as on the map, ../index.html. -->
+  <section id="terms" hidden><h1>Gryft terms and conditions</h1><p><strong>We keep your email.</strong></p><p><strong>After you press Ride, the driver can see where you are until the ride ends.</strong></p></section>
 </main>
 <script src="../../config.js?9"></script>
 <script src="../../lib/gryft.js?8"></script>
@@ -47,6 +50,7 @@ async function open() {
     location.replace('../');
   } catch { setTimeout(open, 5000); }
 }
+$('toc').onclick = () => { $('terms').hidden = false; }; $('terms').onclick = () => { $('terms').hidden = true; };
 const wrong = () => { const e = $('email'); e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); e.focus(); };
 $('email').oninput = () => { $('email').classList.remove('no'); $('sent').hidden = true; $('logo').hidden = false; };
 $('in').onsubmit = async e => {
