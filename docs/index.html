@@ -388,9 +388,13 @@ function stroll(on, now) {
    It stands still at the start, and again every 400 metres, is told, and walks on.
      A dot that walks by itself in a paid ride: never. */
 const STILL = 60, PLAYS = FAST > 1 ? [3, 8] : [20, 35]; let stood = null, threat = false;
-function plays(sec) {                                         // how long the dot walks this time, in seconds
-  if (paid() || trip.later) return sec; const r = ride.rest ||= { on: 0, s: 0 };
-  if (r.on > 0) { r.on -= sec * STRIDE; return sec; } r.s += Math.min(5, sec); threat = r.s >= PLAYS[0]; if (r.s < PLAYS[1]) return 0; ride.rest = { on: 400, s: 0 }; threat = false; return 0;
+function plays(sec) {                                         // how much of this time the dot walks, in seconds
+  if (paid() || trip.later) return sec; const r = ride.rest ||= { on: 0, s: 0 }; let go = 0;
+  while (sec > 0) {
+    if (r.on > 0) { const t = Math.min(sec, r.on / STRIDE); go += t; sec -= t; r.on = r.on - t * STRIDE < .01 ? 0 : r.on - t * STRIDE; continue; }
+    const t = Math.min(sec, PLAYS[1] - r.s); r.s += t; sec -= t; if (r.s >= PLAYS[1]) { r.on = 400; r.s = 0; }
+  }
+  threat = r.on <= 0 && r.s >= PLAYS[0]; return go;
 }
 function stands(sec, now, state) {
   const f = me.fix, known = f && f.acc <= FINE && now - f.at < 45000; if (now - (f ? f.at : 0) > 20000 && now - woke > 30000) { woke = now; me.want(false); me.want(true); }      // some phones say nothing while they stand still
