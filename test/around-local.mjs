@@ -40,11 +40,13 @@ ok('and the list is fetched once', P.asked === 1);
 /* Two scripts of one page can't give two things the same name: the second one wouldn't run at all. All
    of a page's scripts in one block have the same rule, and node checks it without running them. */
 for (const file of ['index.html', 'free/index.html', 'lux/index.html', 'driver/index.html']) {
-  const at = new URL('../docs/' + file, import.meta.url), parts = [...fs.readFileSync(at, 'utf8').matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g)].map(m => m[1] ? fs.readFileSync(new URL(m[1], at), 'utf8') : m[2]); let wrong = '';
+  /* lux/ is the first page with three more files. */
+  const mine = file === 'lux/index.html', at = new URL('../docs/' + (mine ? 'index.html' : file), import.meta.url), parts = [...(mine ? ['portal.js', 'lux.js', 'hail.js'].map(lib) : []), ...[...fs.readFileSync(at, 'utf8').matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g)].map(m => m[1] ? fs.readFileSync(new URL(m[1], at), 'utf8') : m[2])]; let wrong = '';
   try { new vm.Script("'use strict';{" + [...parts, lib('around.js')].join('\n;\n') + '\n}'); } catch (e) { wrong = e.message; }
   ok(file + ': no name twice', parts.length > 2 && !wrong, wrong);
 }
 /* The rainbow door is for Lux members only: no other page has it, or fetches its picture, and the way in gets the picture only once an email is accepted. */
 { const files = fs.readdirSync(new URL('../docs/', import.meta.url), { recursive: true }).map(String).filter(f => /\.(html|js|css)$/.test(f)), who = files.filter(f => /portal\.js|door\.webp/.test(fs.readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8')));
   ok('the rainbow door: on Lux pages only', who.sort().join() === 'lib/portal.js,lux/in/index.html,lux/index.html', who.join()); ok('and its picture is asked for only as it plays', !/door\.webp/.test(['index.html', 'lux/index.html', 'lux/in/index.html'].map(f => fs.readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8')).join()) && lib('portal.js').split('= FILM').length === 2); }
+{ const L = fs.readFileSync(new URL('../docs/lux/index.html', import.meta.url), 'utf8'), P = fs.readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), f = new Function('page', 'return (' + L.match(/const lux = (page => page[\s\S]*?);\n/)[1] + ')(page)'), out = f(P); ok('lux/ opens the first page, marked, with its three files', out.includes('class="lux waiting"') && out.includes('<base href="../">') && ['portal', 'lux', 'hail'].every(n => new RegExp('<script src="lib/' + n + '\\.js').test(out)) && out.length - P.length < 300, out.length - P.length); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exitCode = bad ? 1 : 0;

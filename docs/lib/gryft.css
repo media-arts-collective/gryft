@@ -36,16 +36,9 @@ main{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:co
 .go:active{transform:scale(.98)}.go:disabled{background:#ddd7e4;color:#8d809c}
 .full{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--pink);color:#fff}
 .full svg{width:60%;max-width:280px;max-height:80%}
-#choose{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-#choose button{flex:1 1 0;width:100%;border-radius:0;min-height:0;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:var(--pink)}
-#choose #worker{background:var(--deep)}
-#choose svg{height:86%;max-width:90%;overflow:visible}
-#choose button:focus-visible{outline-offset:-8px}
-@media(min-aspect-ratio:1/1){#choose{flex-direction:row}}
 #to{margin-top:-22px;padding-top:18px}
 #to input{position:fixed;z-index:2;top:14px;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;width:auto;max-width:440px;height:68px;margin:0 auto;padding:0 24px;border:0;border-radius:24px;font-weight:700;font-size:24px;text-overflow:ellipsis;box-shadow:0 4px 18px #2a0a4840}
 #to .go,#idle .go,#ride .go{margin-top:0}
-#to.two #dest{top:92px;top:calc(max(14px,env(safe-area-inset-top)) + 78px)}
 #to input.no{box-shadow:0 0 0 4px #e8264f,0 4px 18px #2a0a4840;animation:no .3s}@keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 #map .trail{fill:none;stroke:var(--pink);stroke-width:9;stroke-opacity:.75;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 16}
 #map .way{fill:none;stroke:var(--ink);stroke-width:16;stroke-opacity:.35;stroke-linecap:round}
