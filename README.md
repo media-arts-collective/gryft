@@ -17,7 +17,7 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 | The ride app | `gryft.kreweofvaporwave.com` |
 | The joke, for anyone: every price pretend, nothing sent, and no way to the other pages. The address stays put: it's in the code projected on the wall. `#fast` at the end plays it fifteen times as fast | `gryft.kreweofvaporwave.com/free` |
 | Lux, for marked phones. Every other phone is sent to the first page | `gryft.kreweofvaporwave.com/lux/` |
-| Opens a ready-written email to the krewe, for people who want to pedal. The page itself sends nothing | `gryft.kreweofvaporwave.com/pedal` |
+| Opens a ready-written email, for people who want to pedal. The page itself sends nothing | `gryft.kreweofvaporwave.com/pedal` |
 | Driver, with a login | `gryft.kreweofvaporwave.com/driver/` |
 | The loot box, no real money | `gryft.kreweofvaporwave.com/tip/` |
 
