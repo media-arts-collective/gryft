@@ -89,7 +89,7 @@ async function all() {
       const Q = await phone({ page: '', at: [38.9189, -119.9870], acc: 9000, map: true }); ok('map, a computer that knows only the town: its name', await till(() => box(Q)) && box(Q) === 'South Lake Tahoe', box(Q)); Q.type('#dest', 'royal & frenchmen'); Q.$('#go').click(); await sleep(400); ok('and Ride works from there', !!Q.ride() && Q.ride().typed, JSON.stringify(Q.ride())); ok('map, far away: no errors', !P.errors.length && !Q.errors.length && !P.sent.length && !Q.sent.length, P.errors + Q.errors + P.sent + Q.sent);
       const N = await phone({ page: '', map: true }); N.type('#where', '2000 toulouse'); ok('map, New Orleans: a number that no list has', await till(() => N.$('.pin'), 150), box(N)); const R = await phone({ page: '', at: [36.1672, -115.1485], acc: 65, map: true }); ok('map, 65 m rough: a corner, not a house number', await till(() => box(R)) && / & /.test(box(R)), box(R)); })()
   ]).catch(e => ok('ran to the end', false, e.stack));
-  lines.push(bad ? bad + ' FAILED' : 'all ' + lines.length + ' passed'); document.getElementById('log').textContent = lines.join('\n');
+  lines.push(bad ? bad + ' FAILED' : 'all ' + lines.length + ' passed'); document.getElementById('log').textContent = lines.filter(l => location.search !== '?bad' || !l.startsWith('ok ')).join('\n'); if (location.search === '?bad') document.getElementById('phones').remove();
 }
 setTimeout(all, 3000);
 </script>
