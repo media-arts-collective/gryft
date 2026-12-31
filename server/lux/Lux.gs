@@ -25,6 +25,7 @@ const SET = {
   tab: 'Good standing',        // the sheet's page with the list
   /* What its headings may be called, whatever the capitals. */
   heads: { email: ['email', 'e-mail', 'email address'], good: ['good standing', 'good standing?', 'in good standing', 'in good standing?'], until: ['good until', 'until', 'valid until'] },
+  also: '',                    // TEMPORARY, December 30, 2026: any email with this in it is in good standing too. Empty here, because this file is public: see README.md
   link: 86400,                 // seconds that a mailed link works, on any number of phones
   links: 5,                    // links per email that work at one time. With so many out, no more are mailed
   phones: 5,                   // phones per email, so a member with two on the list has ten. One more, and the one that was last used longest ago is out
@@ -50,6 +51,7 @@ function start() {
   say('list', () => {
     const l = read(); return 'works, ' + l.good.length + ' in good standing' + (l.odd.length ? '. Lines that can\'t be read: ' + l.odd.join(', ') : '') + (l.bare ? '. With no email, so sent to the dues page: ' + l.bare : '') + (l.blind || !l.good.length ? '. Nobody is sent to the dues page until that is put right' : '');
   });
+  say('others let in', () => SET.also ? 'on, ' + Object.keys(db('get', 'lux/also') || {}).length + ' came' : 'off');
   say('database', () => { beat(); if (!db('get', 'lux/door/name')) throw new Error('nothing came back'); });
   say('every ten minutes', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyMinutes(10).create(); });
   say('emails not on the list', () => { put_down(); const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SET.kept); return 'SAVE is ' + (prop('SAVE') === 'yes' ? 'on' : 'off') + ', ' + (s ? Math.max(0, s.getLastRow() - 1) : 0) + ' kept'; });
@@ -83,6 +85,7 @@ const answer = v => ContentService.createTextOutput(JSON.stringify(v)).setMimeTy
 
 /* ---------- the database, as its owner ----------
    /lux/good/<name>    true                       on the list, as it was read last
+   /lux/also/<name>    true                       let in by SET.also, not by the list. Counts only while that is filled in
    /lux/unsure/<name>  true                       on a line that can't be read, or on two that disagree
    /lux/list           { at, blind }              when it was read, and how many lines have an email that can't be read
    /lux/people/<name>  { links: { <fingerprint>: when }, phones: { <fingerprint>: last used } }
@@ -94,7 +97,7 @@ function db(method, path, body) {
   if (r.getResponseCode() !== 200) throw new Error('database ' + r.getResponseCode() + ' ' + method + ' ' + path.split('/')[0]);
   return JSON.parse(r.getContentText());
 }
-const good = n => db('get', 'lux/good/' + n) === true;
+const good = n => db('get', 'lux/good/' + n) === true || (!!SET.also && db('get', 'lux/also/' + n) === true);
 const person = n => db('get', 'lux/people/' + n) || {};
 
 /* ---------- a typed email ----------
@@ -103,6 +106,7 @@ const person = n => db('get', 'lux/people/' + n) || {};
 function mail(q) {
   const email = clean(q.email); if (!email || !allow('asks', SET.asks)) return { no: true };
   const n = name(email); if (!allow(n, SET.each)) return { no: true };
+  if (SET.also && box(email).includes(SET.also)) db('patch', 'lux/also', { [n]: true });       // by the mailbox, so a + and the word behind anybody's Gmail name is no way in
   if (good(n)) return send(email, n);
   if (!dues(n)) return { no: true };
   save(email, n); return { dues: true };
@@ -218,6 +222,7 @@ function beat() {
   try { put_down(); } catch (x) { console.error('Emails that wait to be put down: ' + x.message); }
   const l = read(), now = {}, unsure = {}; for (const e of l.good) now[name(e)] = true; for (const e of l.unsure) unsure[name(e)] = true;
   db('patch', 'lux', { good: now, unsure, list: { at: NOW, blind: l.blind } });
+  if (SET.also) for (const n of Object.keys(db('get', 'lux/also') || {})) now[n] = true;       // after the list is written, which stays the list alone
   const d = db('get', 'lux/door'), has = Object.keys(db('get', 'lux/has') || {});
   if (!d || db('get', 'doors/' + d.name) !== 'lux' || has.some(n => !now[n])) turn();
   else if (Date.now() - d.at > SET.door * 1000 && Date.now() - (db('get', 'ride/at') || 0) > 300000) turn();

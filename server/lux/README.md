@@ -23,6 +23,8 @@ One private Google Sheet that the krewe keeps, in the account that owns the Fire
 - Whoever can edit the sheet can also edit the script in it. Share it with nobody, or to look at only.
 - It never goes in this repository, which is public.
 
+For now, the script that runs also lets in any email with a certain word in it, on the list or not. That is one line in `SET`, `also:`. It's empty in this repository, which is public, and filled in by hand in Google's editor. So the live script's code mark differs from the one that `node test/lux-local.mjs` prints. To end it, empty the line there, or paste this repository's version, then run `start` and deploy a new version. Within ten minutes, whoever only came in by it is out.
+
 ## The emails that aren't on the list
 
 Whoever types an email that isn't in good standing is kept in the same private sheet, on a page of its own, `Not on the list`: the email, and when it was typed last, in New Orleans time. The script makes that page, and fills it every ten minutes.
