@@ -57,10 +57,11 @@ export function database(rulesText) {
 }
 
 /* ---- a phone: storage that outlives the page, a signal, a location, a screen that locks ----
+   how: 'reload', or 'navigate' for a page that was just opened, on which Lux plays its rainbow door
    net: 'ok' | 'off' (fails at once) | 'hang' (never answers) | 'lost' (arrives, but the answer doesn't) */
 export const PASS = { code: 'for-tests-only-0123456789', print: '994e72db0ef214b22e6a7e05c2fcf9c9e7b50560a02d5028910d00e9f33052db' };     // works in the tests only
 export class Phone {
-  constructor(site, db, geo, o = {}) { Object.assign(this, { site, db, geo, net: 'ok', locked: false, perm: true, store: new Map(), tab: new Map(), errors: [], went: null, lateBy: 0, wakeOk: true, locks: [], search: '', hash: '', pay: false, card: 'ok', said: [], bell: 'default', passes: [PASS.print], ...o }); }
+  constructor(site, db, geo, o = {}) { Object.assign(this, { site, db, geo, net: 'ok', locked: false, perm: true, store: new Map(), tab: new Map(), errors: [], went: null, lateBy: 0, wakeOk: true, locks: [], search: '', hash: '', pay: false, card: 'ok', said: [], bell: 'default', passes: [PASS.print], how: 'reload', ...o }); }
   /* The page is written into a frame, so the stand-ins are there before its own code. Going to another page only
      sets `went`. No map pictures are loaded: they would be thousands. pay: false is a site with no payment set up. */
   async open(p = '') {
@@ -85,7 +86,7 @@ export class Phone {
     w.clearTimeout = w.clearInterval = id => { ct(live.get(id)); live.delete(id); };
     w.setInterval = (f, ms) => { const id = ++n; const go = () => live.set(id, st(() => run(() => { if (live.has(id)) { go(); f(); } }), ms / FAST)); go(); return id; };
     page.end = () => { page.dead = true; for (const t of live.values()) ct(t); };
-    w.Date.now = () => Math.round(now() + me.lateBy); const p0 = now(); w.performance.now = () => now() - p0;
+    w.Date.now = () => Math.round(now() + me.lateBy); const p0 = now(); w.performance.now = () => now() - p0; w.performance.getEntriesByType = () => [{ type: me.how }];
     Object.defineProperty(w, 'localStorage', { configurable: true, value: { getItem: k => me.store.get(k) ?? null, setItem: (k, v) => { if (!page.dead) me.store.set(k, String(v)); }, removeItem: k => { if (!page.dead) me.store.delete(k); } } });
     Object.defineProperty(w, 'sessionStorage', { configurable: true, value: { getItem: k => me.tab.get(k) ?? null, setItem: (k, v) => { if (!page.dead) me.tab.set(k, String(v)); }, removeItem: k => { if (!page.dead) me.tab.delete(k); } } });       // each phone has a tab of its own
     /* Stripe's form: press pays with `card`, one of the cards in server.mjs, or 'closed' for an Apple Pay sheet that was shut. */
@@ -128,7 +129,7 @@ export class Phone {
   type(q, t) { this.$(q).value = t; }
   // rider
   get rider() { if (this.shown('#choose')) return 'choose'; const lost = this.$('#view').className === 'lost'; if (this.shown('#ride')) return this.$('#hail').textContent + (lost ? ' gray' : ' map'); return this.$('#go').textContent + ' form'; }
-  async ride(where) { if (!this.frame) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); await when(() => !this.$('#go').disabled); this.tap('#go'); }
+  async ride(where, to = 'Royal & Piety') { if (!this.frame) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); if (this.$('#dest') && !this.$('#dest').value) this.type('#dest', to); await when(() => !this.$('#go').disabled); this.tap('#go'); }
   // driver
   get driver() { for (const p of ['login', 'idle', 'riding']) if (this.shown('#' + p)) return p === 'riding' ? this.$('#state').getAttribute('aria-label') : p; }
   async pickup(q = '.pin.hail') { this.$(q).click(); await sleep(1); this.$(q).click(); }         // two presses on the rider
