@@ -18,6 +18,7 @@
                 mail_off set it, so nobody has to open that page
      SAVE       yes, and those emails are kept. save_on and save_off set it
      ask ...    such an email, for the ten minutes at most until it's on that page
+     sent       the day, and how many links were mailed on it
      SECRET     made by the script itself. Take it out, and everybody has to ask for a new link */
 'use strict';
 
@@ -27,12 +28,14 @@ const SET = {
   heads: { email: ['email', 'e-mail', 'email address'], good: ['good standing', 'good standing?', 'in good standing', 'in good standing?'], until: ['good until', 'until', 'valid until'] },
   also: '',                    // TEMPORARY, December 30, 2026: any email with this in it is in good standing too. Empty here, because this file is public: see README.md
   link: 86400,                 // seconds that a mailed link works, on any number of phones
-  links: 5,                    // links per email that work at one time. With so many out, no more are mailed
+  links: 8,                    // links per email that work at one time. With so many out, no more are mailed
   phones: 5,                   // phones per email, so a member with two on the list has ten. One more, and the one that was last used longest ago is out
   door: 86400,                 // the door gets a new name after this long too, while no chariot is out
   asks: 200,                   // emails typed in ten minutes, everybody together. More, and everyone is told to try later
   each: 10,                    // the same, for one email
   sure: 3600,                  // seconds since the list was last read well. Any longer, and nobody is sent to the dues page
+  from: 'gryft@kreweofvaporwave.com',       // who the mail is from. The account's Gmail settings have it under Send mail as. Without that, Google sends from the account itself
+  day: 300,                    // links mailed in a day, everybody together. Google's own count doesn't see the ones from Gmail
   spare: 200,                  // mails a day that stay free for the account's other mail
   kept: 'Not on the list',     // the sheet's page with the emails that were sent on to the dues page. The script makes it
   saves: 50,                   // new ones in ten minutes, everybody together. More aren't kept, and go to the dues page all the same
@@ -114,15 +117,24 @@ function mail(q) {
 /* A mail that was only a link, with a long code in it, went to spam on December 30, 2026. So it says what
    it is, who asked and who it's from. */
 function send(email, n) {
-  const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return { ok: true };       // five are in there already
+  const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return { ok: true };       // that many are in there already
   if (prop('MAIL') !== 'yes') { console.log('MAIL is off, so a link was not mailed.'); return { no: true }; }
-  if (MailApp.getRemainingDailyQuota() <= SET.spare) throw new Error('no mails left for today');
+  if (MailApp.getRemainingDailyQuota() <= SET.spare || !daily()) throw new Error('no mails left for today');
   const code = n + random().slice(0, 32);
   db('patch', 'lux/people/' + n + '/links', { [sha(code)]: NOW });
   const at = PAGE + '#me=' + code, words = l => ['Hi,', 'Here is the Gryft Lux link you asked for:', l, 'It works for 24 hours. If you didn\'t ask for it, you can ignore this email.', 'Krewe of Vaporwave'];
-  try { MailApp.sendEmail({ to: email, name: 'Gryft', subject: 'Your Gryft Lux link', body: words(at).join('\n\n'), htmlBody: words('<a href="' + at + '">Open Gryft Lux</a>').map(x => '<p>' + x + '</p>').join('') }); } catch (x) { db('delete', 'lux/people/' + n + '/links/' + sha(code)); throw x; }
+  try { post({ to: email, name: 'Gryft', subject: 'Your Gryft Lux link', body: words(at).join('\n\n'), htmlBody: words('<a href="' + at + '">Open Gryft Lux</a>').map(x => '<p>' + x + '</p>').join('') }); } catch (x) { db('delete', 'lux/people/' + n + '/links/' + sha(code)); throw x; }
   return { ok: true };
 }
+/* From Gryft's own address, by Gmail, which this script may only send with. If Gmail refuses, it goes the old way,
+   from the account's own address, so a link always gets out. */
+function post(m) {
+  const part = (type, t) => ['--lux', 'Content-Type: text/' + type + '; charset=UTF-8', '', t];
+  const raw = ['From: ' + m.name + ' <' + SET.from + '>', 'To: ' + m.to, 'Subject: ' + m.subject, 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="lux"', '', ...part('plain', m.body), ...part('html', m.htmlBody), '--lux--', ''].join('\r\n');
+  try { Gmail.Users.Messages.send({ raw: Utilities.base64EncodeWebSafe(raw, Utilities.Charset.UTF_8) }, 'me'); }
+  catch (x) { console.error('Not from its own address, so from the account: ' + String(x.message).replace(/\S+@\S+/g, '(an email)')); MailApp.sendEmail(m); }
+}
+const daily = () => locked(() => { const d = Utilities.formatDate(new Date(Date.now()), 'America/Chicago', 'yyyy-MM-dd'), [was, n] = prop('sent').split(' '), had = was === d ? +n : 0; if (had >= SET.day) return false; props().setProperty('sent', d + ' ' + (had + 1)); return true; });
 /* Nobody is asked for money by mistake: the list was read well within the hour, somebody is on it,
    every email on it can be read, and no line leaves this one open. An error anywhere is a no too. */
 function dues(n) {
@@ -241,6 +253,6 @@ function save_on() { props().setProperty('SAVE', 'yes'); console.log('SAVE is on
 function save_off() { props().setProperty('SAVE', 'no'); console.log('SAVE is off'); }
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, random, locked, secret, name, who, box, clean, doGet, doPost, answer, db, good, person, mail, send, dues, save, put_down, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, save_on, save_off, mark];
+  const all = [props, prop, hex, sha, random, locked, secret, name, who, box, clean, doGet, doPost, answer, db, good, person, mail, send, post, daily, dues, save, put_down, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, save_on, save_off, mark];
   return sha((all.map(String).join('') + JSON.stringify([SET, DB, PAGE, NOW, DAY, ASK]) + CODE + PLAIN).replace(/\s+/g, '')).slice(0, 12);
 }
