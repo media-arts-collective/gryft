@@ -52,10 +52,12 @@ function around(me, near, far, car) {
    way there as a line, and how long is left. null: there is no safe way, or with later not yet. */
 function walking(W, kept) {
   const s = { left: W.total || Infinity, spot: null, ms: 0, ...kept }; if (s.left === null) s.left = Infinity;
-  let at = 0, seen = [], way = null, later = false;
+  let at = 0, seen = [], way = null, later = false, from = null;      // from: where the rider was at the last plan
+  /* Somebody who takes another street: further than this many metres from the line, and a new way is planned from where they are. */
+  const OFF = 60, astray = me => !!from && !!way && metres(me, from) > OFF && [...way].every((p, i) => { const a = i ? way[i - 1] : from, x = (p.lng - a.lng) * 96400, y = (p.lat - a.lat) * 111320, u = (me.lng - a.lng) * 96400, v = (me.lat - a.lat) * 111320, l = x * x + y * y, t = l ? Math.max(0, Math.min(1, (u * x + v * y) / l)) : 0; return Math.hypot(u - t * x, v - t * y) > OFF; });
   const plan = (me, goal) => {
     if (s.spot && !s.spot.end) s.left += metres(me, s.spot);      // the bit of the last leg that wasn't walked
-    const r = on_foot(me, goal); s.spot = way = null; later = !!(r && r.later); if (!r || later || r.dist > s.left + W.near * 2) return;      // getting near a spot isn't getting to it, so a little is always left over
+    const r = on_foot(me, goal); s.spot = way = null; from = { ...me }; later = !!(r && r.later); if (!r || later || r.dist > s.left + W.near * 2) return;      // getting near a spot isn't getting to it, so a little is always left over
     if (r.map) {                  // by the open map: to a street corner about a block or two along, or the end, or as near to it as the map goes
       let d = 0, k = -1; r.path.some((p, i, l) => { d += metres(i ? l[i - 1] : me, p); if (p.stop && d > 120 && metres(me, p) > W.near * 1.5 && r.dist > 200) k = i; return k >= 0; });
       if (k < 0 && r.short) k = r.path.length - 1; const c = r.path[k];
@@ -77,6 +79,7 @@ function walking(W, kept) {
       if (metres(me, goal) <= W.near && !walled(me, goal)) there = true;
       else if (!s.spot || (!s.spot.end && metres(me, s.spot) <= W.near && !walled(me, s.spot))) plan(me, goal);      // close to a spot over the tracks, but still on them: walk on
       else if (!way) { const keep = { ...s }; plan(me, goal); if (later) { Object.assign(s, keep); return null; } if (s.spot && !(s.spot.name === keep.spot.name)) way = [keep.spot]; Object.assign(s, keep); way = way || [s.spot]; }      // after a reload
+      else if (!W.pace && astray(me)) plan(me, goal);
       else if (W.pace && !s.spot.end && metres(me, goal) + W.near < metres(s.spot, goal) - 60) plan(me, goal);    // the chariot went another way
       else if (W.pace && !s.spot.end && seen.some(([, p]) => metres(p, goal) >= W.moving)) s.ms -= gone;
       if (there) return { ...goal, there, way: [], ms: s.ms };
