@@ -21,7 +21,7 @@ window.GRYFT = {
 
   /* Gryft Lux for members in good standing: the server in server/lux/, an address like the one above, and
      nothing to do with it. Empty: nobody can ask for a link of their own. tools/lux.mjs puts it in. */
-  lux: '',
+  lux: 'https://script.google.com/macros/s/AKfycbxdy65SU1SJELRJXfWjuEt35rbuxMM-y0vH-ykcu84PJJXS_gGSLfkYFvop9i7yjok/exec',
 
   /* Where somebody goes who asks for a Lux link and isn't in good standing: the $100 page. Paid, it
      sends them back with the first of the shared links below, so that one has to stay. */
