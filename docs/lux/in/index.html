@@ -32,6 +32,7 @@
 <script src="../../config.js?9"></script>
 <script src="../../lib/gryft.js?8"></script>
 <script src="../../lib/lux.js?1"></script>
+<script src="../../lib/portal.js?1"></script>
 <script>
 'use strict';
 {
@@ -45,7 +46,7 @@ async function open() {
   try {
     const a = await lux_ask('open', { link, was: lux_got('lux') || undefined });
     if (a.no) { history.replaceState(null, '', location.pathname); if (lux_got('lux')) location.replace('../'); else form(); return; }
-    lux_note('lux', a.phone); lux_note('door', a.door); if (!lux_got('side')) lux_note('side', 'patron');
+    lux_note('lux', a.phone); lux_note('door', a.door); if (!lux_got('side')) lux_note('side', 'patron'); window.portal?.next();
     location.replace('../');
   } catch { setTimeout(open, 5000); }
 }

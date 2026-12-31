@@ -60,7 +60,7 @@ export function database(rulesText) {
    net: 'ok' | 'off' (fails at once) | 'hang' (never answers) | 'lost' (arrives, but the answer doesn't) */
 export const PASS = { code: 'for-tests-only-0123456789', print: '994e72db0ef214b22e6a7e05c2fcf9c9e7b50560a02d5028910d00e9f33052db' };     // works in the tests only
 export class Phone {
-  constructor(site, db, geo, o = {}) { Object.assign(this, { site, db, geo, net: 'ok', locked: false, perm: true, store: new Map(), errors: [], went: null, lateBy: 0, wakeOk: true, locks: [], search: '', hash: '', pay: false, card: 'ok', said: [], bell: 'default', passes: [PASS.print], ...o }); }
+  constructor(site, db, geo, o = {}) { Object.assign(this, { site, db, geo, net: 'ok', locked: false, perm: true, store: new Map(), tab: new Map(), errors: [], went: null, lateBy: 0, wakeOk: true, locks: [], search: '', hash: '', pay: false, card: 'ok', said: [], bell: 'default', passes: [PASS.print], ...o }); }
   /* The page is written into a frame, so the stand-ins are there before its own code. Going to another page only
      sets `went`. No map pictures are loaded: they would be thousands. pay: false is a site with no payment set up. */
   async open(p = '') {
@@ -87,6 +87,7 @@ export class Phone {
     page.end = () => { page.dead = true; for (const t of live.values()) ct(t); };
     w.Date.now = () => Math.round(now() + me.lateBy); const p0 = now(); w.performance.now = () => now() - p0;
     Object.defineProperty(w, 'localStorage', { configurable: true, value: { getItem: k => me.store.get(k) ?? null, setItem: (k, v) => { if (!page.dead) me.store.set(k, String(v)); }, removeItem: k => { if (!page.dead) me.store.delete(k); } } });
+    Object.defineProperty(w, 'sessionStorage', { configurable: true, value: { getItem: k => me.tab.get(k) ?? null, setItem: (k, v) => { if (!page.dead) me.tab.set(k, String(v)); }, removeItem: k => { if (!page.dead) me.tab.delete(k); } } });       // each phone has a tab of its own
     /* Stripe's form: press pays with `card`, one of the cards in server.mjs, or 'closed' for an Apple Pay sheet that was shut. */
     w.Stripe = key => ({
       elements: o => { me.form = { key, ...o }; return { update: x => Object.assign(me.form, x), create: () => ({ mount(b) { b.textContent = 'card'; }, destroy() { me.form = null; } }), submit: async () => me.card === 'closed' ? { error: { type: 'validation_error', message: 'closed' } } : {} }; },
