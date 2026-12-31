@@ -50,8 +50,14 @@
 
 <script src="../config.js?9"></script>
 <script src="../lib/gryft.js?8"></script>
-<!-- Just let in: a rainbow door opens on the map. It draws over the page and holds nothing up. -->
-<script src="../lib/portal.js?1"></script><script>window.portal?.start();</script>
+<!-- A member opens the page: a rainbow door opens on the map. It draws over the page and holds nothing up. Not on
+     a reload, on coming back to a tab, or with a request open, because then they need the map. -->
+<script src="../lib/portal.js?2"></script>
+<script>
+{ const got = k => { try { return localStorage.getItem('gryft.' + k); } catch { return null; } }, asks = (() => { try { return JSON.parse(got('ask')); } catch { return null; } })();
+  const busy = asks && Math.abs(Date.now() - asks.at) < (asks.held ? 43200000 : 600000), member = got('lux') || got('paid') === '1' || (window.GRYFT.passes || []).includes(got('pass')), away = location.hash === '#reset' || (got('side') === 'worker' && got('login'));
+  window.portal?.start(busy || away ? false : member && !document.wasDiscarded && (performance.getEntriesByType('navigation')[0] || {}).type === 'navigate' ? {} : undefined); }
+</script>
 <script src="../lib/leaflet.js"></script>
 <script src="../lib/lux.js?1"></script>
 <script src="../lib/corners.js"></script>

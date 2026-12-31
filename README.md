@@ -14,7 +14,7 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 
 Its two boxes are the first page's: where from, which fills itself in the same way (`docs/lib/here.js`), and where to. Ride sends both. A press on the rider shows the driver where they are, and under it, with a square, where they want to go. Words that the lists don't know go to the driver as they were typed. A Lux request can come from anywhere, and go anywhere. `test/lux-look.html` shows the page from a pretend place, and the driver's page with `&driver`.
 
-A link that has just worked opens on a rainbow door, five seconds long: the winged horse runs over the sky and leaves a rainbow, it opens, and they step through onto the live map. A tap skips it. It draws over the page (`docs/lib/portal.js`), the page works underneath, and the phone asks for the location when it's over. It plays once for each link opened. `test/portal.html` plays it for anyone, and checks that it ends, that a phone that can't draw it gets the map, and that nothing in it flashes.
+Lux opens on a rainbow door, five seconds long: the winged horse runs over the sky and leaves a rainbow, it opens, and they step through onto the live map. A tap skips it. It draws over the page (`docs/lib/portal.js`), the page works underneath, and the phone asks for the location when it's over. It plays each time a member opens the page, and right after a link has worked. Not on a reload, on coming back to a tab that is still open, or while a request is open on that phone. In a tab that nobody looks at yet it waits until somebody does. `test/portal.html` plays it for anyone, and checks that it ends, that a phone that can't draw it gets the map, and that nothing in it flashes.
 
 | Page | Address |
 |---|---|

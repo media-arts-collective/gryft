@@ -1,9 +1,10 @@
-/* Gryft Lux: the way in. A member whose link has just worked sees the winged horse run over the sky and
+/* Gryft Lux: the way in. A member who opens Lux sees the winged horse run over the sky and
    leave a rainbow behind it. The rainbow is a door. It opens, they step through, and they come out on the
    live map. No words, no sound, nothing fetched.
 
    portal.next()    on the way in: the next Lux page in this tab plays it, once.
-   portal.start()   on the Lux page: plays it if it's due. The map loads and works underneath all along.
+   portal.start(o)  on the Lux page: plays it with {}, or with nothing if it's due, and with false it doesn't.
+                    In a tab that nobody looks at yet it waits until somebody does. The map loads and works underneath all along.
    portal.on        true until it's over. portal.over(f) calls f then, or now if nothing plays.
 
    It can't get in the way: a tap or a key ends it, and so does a page out of sight, a lost graphics chip,
@@ -190,7 +191,6 @@ void main(){vec2 p=vec2(9.);float s=0.,a=0.;c=vec4(0.);
     function skip(e) { if (e) { e.preventDefault(); e.stopPropagation(); } if (leaving || over) return; leaving = true; box.style.pointerEvents = 'none'; box.style.transition = 'opacity .25s linear'; box.style.opacity = '0'; setTimeout(finish, 260); }
     function hide() { if (document.hidden) finish(); }
     box.addEventListener('click', skip); addEventListener('keydown', skip, true); document.addEventListener('visibilitychange', hide); addEventListener('pagehide', finish);
-    if (document.hidden) { finish(); return; }
     if (calm) {                                               // nothing moves: the pink gives way to a still rainbow, and that to the map
       const glow = document.createElement('div'); glow.style.cssText = 'position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out;background:radial-gradient(circle at 50% 50%,#fff8f0 0 12%,#ffd9ee 24%,#d9c6ff 38%,#bfe0ff 52%,#c4f5e3 66%,#fff0bf 80%,#ffd0c4 94%,#ffc0dd 110%)';
       box.append(glow); requestAnimationFrame(() => requestAnimationFrame(() => { glow.style.opacity = '1'; }));
@@ -229,7 +229,11 @@ void main(){vec2 p=vec2(9.);float s=0.,a=0.;c=vec4(0.);
     get on() { return on; },
     next() { try { sessionStorage.setItem(KEY, '1'); } catch { /* no storage: straight to the map */ } },
     start(o) {
-      try { if (!o) { if (!sessionStorage.getItem(KEY)) return; sessionStorage.removeItem(KEY); } if (!on) play(o || {}); }
+      try {
+        let due = null; try { due = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { /* no storage */ }
+        if (on || o === false || !(o || due)) return; if (!document.hidden) { play(o || {}); return; }
+        on = true; const seen = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', seen); on = false; portal.start(o || {}); }; document.addEventListener('visibilitychange', seen);
+      }
       catch (e) { console.error(e); on = false; const b = document.getElementById('portal'); if (b) b.remove(); for (const f of waiting.splice(0)) f(); }
     },
     over(f) { if (on) waiting.push(f); else f(); },
