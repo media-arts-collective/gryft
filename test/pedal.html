@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Pedal</title>
+<!-- The real page with a pretend server and pretend mail, like lux.html. Serve the whole repository, open
+     this file and keep it on the screen. No mail goes out and nothing leaves the page. -->
+<style>body{margin:12px;font:16px/1.4 sans-serif}pre{white-space:pre-wrap}iframe{width:390px;height:700px;border:1px solid #999}#phones{zoom:.4}</style>
+<pre id="log">running</pre><div id="phones"></div>
+<script type="module">
+import { database, Phone, sleep, when } from './fake.mjs'; import { makeLux, HEAD } from './lux-server.mjs';
+const text = async f => (await fetch(new URL(f, import.meta.url))).text(), SITE = new URL('../docs/', location.href).href, lines = []; let bad = 0;
+const ok = (n, c, x = '') => { if (!c) bad++; lines.push((c ? 'ok   ' : 'FAIL ') + n + (!c && x !== '' ? '  [' + x + ']' : '')); document.getElementById('log').textContent = lines.join('\n'); };
+const rules = await text('../database.rules.json'), code = await text('../server/lux/Lux.gs'), ALL = [];
+const world = async (hash = '', net = 'ok') => { const db = database(rules), S = db.lux = makeLux(code, db, { name: 'Good standing', rows: [HEAD, ['Ann', 'ann@example.com', 'yes', 'dues', '']] }), R = new Phone(SITE, db, null, { hash, net }); ALL.push(R); S.beat(); await R.open('pedal/'); return { S, R }; };
+const press = async (R, email) => { if (email !== undefined) { R.type('#email', email); R.$('#email').dispatchEvent(new R.w.Event('input')); } R.tap('#go'); await when(() => svg(R, '#done') || R.went || R.$('#email').classList.contains('no'), 60); }, svg = (R, q) => !R.$(q).hasAttribute('hidden'), LETTER = /^mailto:gryft@kreweofvaporwave\.com\?subject=I%20want%20to%20pedal%20the%20Gryft!&body=I%20want%20to%20pedal%20the%20Gryft!$/;
+try {
+  { const { S, R } = await world(); await sleep(3); const e = R.$('#email'); ok('opens no mail app by itself', !R.went && !S.mails.length); ok('one box and one button', R.w.document.querySelectorAll('input').length === 1 && R.w.document.querySelectorAll('button,a').length === 1 && R.$('#go').textContent === 'Pedal');
+    ok('the browser can offer the email: name, type, autocomplete, in a form, and the box is ready to type in', e.name === 'email' && e.id === 'email' && e.type === 'email' && e.autocomplete === 'email' && e.form && R.$('#go').type === 'submit' && R.w.document.activeElement === e); ok('no dues', !R.shown('#owed'));
+    await press(R, 'nonsense'); ok('not an email: the box shakes', e.classList.contains('no') && !S.mails.length && !R.went); await press(R, 'zed@example.com'); ok('Pedal: a tick, one mail, no mail app', svg(R, '#done') && !svg(R, '#horse') && !R.shown('#in') && !R.went && S.mails.length === 1 && S.mails[0].replyTo === 'zed@example.com', R.went); ok('and no words', !R.w.document.querySelector('main').innerText.trim()); ok('nothing kept on the phone', !R.store.size && !R.tab.size); }
+  { const { S, R } = await world('#dues'); ok('from Lux: Pay your dues, over the same box and button', R.shown('#owed') && R.$('#owed').textContent === 'Pay your dues' && R.shown('#email') && R.$('#email').value === '' && !R.went); await press(R, 'ann@example.com'); ok('the tick there too', svg(R, '#done') && !R.shown('#owed') && S.mails.length === 1); }
+  { const { S, R } = await world('', 'off'); await press(R, 'zed@example.com'); ok('no signal: the ready-written email', LETTER.test(R.went), R.went); R.went = null; R.net = 'ok'; R.tap('#go'); ok('and the next press opens it at once', LETTER.test(R.went) && R.shown('#in') && !S.mails.length); }
+  { const { S, R } = await world('', 'hang'); await press(R, 'zed@example.com'); ok('no answer: the ready-written email', LETTER.test(R.went), R.went); }
+  { const { S, R } = await world(); S.mailBroken = true; await press(R, 'zed@example.com'); ok('the mail fails: the ready-written email, and no tick', LETTER.test(R.went) && !svg(R, '#done'), R.went); }
+  { const { S, R } = await world(); S.post = () => ({ status: 200, value: { error: 'what' } }); await press(R, 'zed@example.com'); ok('a server from before this page: the same', LETTER.test(R.went), R.went); }
+  const errors = ALL.flatMap(p => p.errors); ok('no errors on any page', !errors.length, errors.join(' '));
+} catch (x) { ok('ran to the end', false, x.stack); }
+lines.push(bad ? bad + ' FAILED' : 'all passed'); document.getElementById('log').textContent = lines.join('\n'); document.title = bad ? 'FAILED' : 'passed';
+</script>
