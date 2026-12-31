@@ -25,7 +25,7 @@ One private Google Sheet that the krewe keeps, in the account that owns the Fire
 
 ## The emails that aren't on the list
 
-Whoever types an email that isn't in good standing is kept in the same private sheet, on a page of its own, `Not on the list`: the email, and when it was typed last. The script makes that page, and fills it every ten minutes.
+Whoever types an email that isn't in good standing is kept in the same private sheet, on a page of its own, `Not on the list`: the email, and when it was typed last, in New Orleans time. The script makes that page, and fills it every ten minutes.
 
 - One line for each email. A link that was mailed, an email the script isn't sure about, and anything that isn't a plain email are never kept.
 - Fifty new ones in ten minutes at most, and a thousand lines in all. More aren't kept.
