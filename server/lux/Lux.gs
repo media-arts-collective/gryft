@@ -11,9 +11,13 @@
 
    No email is ever written here, in the database, in the log or in an answer: people stand in the
    database under a scrambled name, which can't be turned back without SECRET. This file is public.
+   The emails that are sent on to the dues page are kept, with the time, on a page of their own in
+   that same private sheet, so the krewe knows who asked. See save(). The site's terms say so.
    The script's own settings (Project Settings, Script properties):
      MAIL       yes, and links are really mailed. Anything else, and no mail goes out. mail_on and
                 mail_off set it, so nobody has to open that page
+     SAVE       yes, and those emails are kept. save_on and save_off set it
+     ask ...    such an email, for the ten minutes at most until it's on that page
      SECRET     made by the script itself. Take it out, and everybody has to ask for a new link */
 'use strict';
 
@@ -29,6 +33,9 @@ const SET = {
   each: 10,                    // the same, for one email
   sure: 3600,                  // seconds since the list was last read well. Any longer, and nobody is sent to the dues page
   spare: 200,                  // mails a day that stay free for the account's other mail
+  kept: 'Not on the list',     // the sheet's page with the emails that were sent on to the dues page. The script makes it
+  saves: 50,                   // new ones in ten minutes, everybody together. More aren't kept, and go to the dues page all the same
+  most: 1000,                  // lines on that page. With so many, only the times of the ones on it change
   gone: 30,                    // days until the phones of somebody off the list are forgotten. Back on the list sooner, they work again
 };
 const DB = 'https://gryft-afb35-default-rtdb.firebaseio.com/', PAGE = 'https://gryft.kreweofvaporwave.com/lux/in/';
@@ -45,6 +52,7 @@ function start() {
   });
   say('database', () => { beat(); if (!db('get', 'lux/door/name')) throw new Error('nothing came back'); });
   say('every ten minutes', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyMinutes(10).create(); });
+  say('emails not on the list', () => { put_down(); const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SET.kept); return 'SAVE is ' + (prop('SAVE') === 'yes' ? 'on' : 'off') + ', ' + (s ? Math.max(0, s.getLastRow() - 1) : 0) + ' kept'; });
   say('mail', () => { const left = MailApp.getRemainingDailyQuota(); return (left > SET.spare ? 'works, ' : 'NO: ') + left + ' left today. MAIL is ' + (prop('MAIL') === 'yes' ? 'on' : 'off'); });
 }
 
@@ -96,7 +104,8 @@ function mail(q) {
   const email = clean(q.email); if (!email || !allow('asks', SET.asks)) return { no: true };
   const n = name(email); if (!allow(n, SET.each)) return { no: true };
   if (good(n)) return send(email, n);
-  return dues(n) ? { dues: true } : { no: true };
+  if (!dues(n)) return { no: true };
+  save(email, n); return { dues: true };
 }
 function send(email, n) {
   const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return { ok: true };       // five are in there already
@@ -116,6 +125,33 @@ function dues(n) {
 }
 const live = when => Date.now() - when < SET.link * 1000;
 const allow = (what, n) => locked(() => { const c = CacheService.getScriptCache(), k = what + Math.floor(Date.now() / 600000), had = +c.get(k) || 0; if (had >= n) return false; c.put(k, String(had + 1), 900); return true; });
+
+/* ---------- the emails that were sent on to the dues page ----------
+   Kept once per email, with the time it was typed last. The web app has no sheet at hand, so it leaves
+   them in the script's own settings, and beat() puts them down. Whatever goes wrong here, whoever
+   typed it goes on to the dues page. Only plain emails, so nothing on the page can be a formula. */
+const PLAIN = /^[a-z0-9][a-z0-9._%+'-]*@[a-z0-9.-]+\.[a-z]{2,}$/, ASK = 'ask ';
+function save(email, n) {
+  try {
+    if (prop('SAVE') !== 'yes' || !PLAIN.test(email)) return;
+    if (!prop(ASK + n) && (!allow('saves', SET.saves) || props().getKeys().length > SET.most)) { console.log('Too many at once, so an email was not kept.'); return; }
+    props().setProperty(ASK + n, JSON.stringify([email, Date.now()]));
+  } catch (x) { console.error('An email was not kept: ' + x.message); }
+}
+function put_down() {
+  const all = props().getProperties(), asks = Object.keys(all).filter(k => k.startsWith(ASK)); if (!asks.length) return;
+  const file = SpreadsheetApp.getActiveSpreadsheet(), sheet = file.getSheetByName(SET.kept) || file.insertSheet(SET.kept, file.getSheets().length);
+  if (!sheet.getLastRow()) sheet.getRange(1, 1, 1, 2).setValues([['email', 'last asked']]);
+  const rows = sheet.getDataRange().getValues(), [E, T] = ['email', 'last asked'].map(h => rows[0].findIndex(x => String(x).trim().toLowerCase() === h)); if (E < 0 || T < 0) throw new Error('no headings email and last asked on ' + SET.kept);
+  const at = {}; rows.forEach((r, i) => { const e = box(clean(r[E])); if (i && e) at[e] = i + 1; }); let last = rows.length;
+  for (const k of asks) {
+    const [email, when] = JSON.parse(all[k]), e = box(email); let row = at[e];
+    if (!row && last <= SET.most) { row = at[e] = ++last; sheet.getRange(row, E + 1).setValue(email); }
+    if (row) sheet.getRange(row, T + 1).setValue(new Date(when)).setNumberFormat('yyyy-mm-dd hh:mm'); else console.log(SET.kept + ' is full, so an email was not kept.');
+  }
+  SpreadsheetApp.flush();
+  locked(() => { for (const k of asks) if (prop(k) === all[k]) props().deleteProperty(k); });       // typed again meanwhile: it stays for the next time
+}
 
 /* ---------- a link is opened ----------
    The phone gets a code of its own, so the link can run out. was: the code it had before. */
@@ -149,7 +185,7 @@ function turn(first) {
 }
 
 /* ---------- the list ----------
-   Somebody else keeps it, and nothing here ever writes in it. Found by its headings, in the first ten
+   Somebody else keeps it, and nothing here ever writes on that page. Found by its headings, in the first ten
    lines, so columns can be moved and added. A line with no email is skipped. Good standing is yes, or a ticked box.
    Good until is the last day, and empty means no end. Anything that can't be read is a no. Somebody
    on two lines is in if one of them is good today, unless another line says no.
@@ -176,6 +212,7 @@ function read() {
 /* Every ten minutes, by a time trigger. A list that can't be read changes nothing: whoever was in,
    stays in, and the log says why. */
 function beat() {
+  try { put_down(); } catch (x) { console.error('Emails that wait to be put down: ' + x.message); }
   const l = read(), now = {}, unsure = {}; for (const e of l.good) now[name(e)] = true; for (const e of l.unsure) unsure[name(e)] = true;
   db('patch', 'lux', { good: now, unsure, list: { at: NOW, blind: l.blind } });
   const d = db('get', 'lux/door'), has = Object.keys(db('get', 'lux/has') || {});
@@ -191,8 +228,11 @@ function beat() {
 /* ---------- by hand: whether links are really mailed ---------- */
 function mail_on() { props().setProperty('MAIL', 'yes'); console.log('MAIL is on'); }
 function mail_off() { props().setProperty('MAIL', 'no'); console.log('MAIL is off'); }
+/* The same for keeping the emails that aren't on the list. Off, and the ones that are kept stay. */
+function save_on() { props().setProperty('SAVE', 'yes'); console.log('SAVE is on'); }
+function save_off() { props().setProperty('SAVE', 'no'); console.log('SAVE is off'); }
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, random, locked, secret, name, who, box, clean, doGet, doPost, answer, db, good, person, mail, send, dues, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, mark];
-  return sha((all.map(String).join('') + JSON.stringify([SET, DB, PAGE, NOW, DAY]) + CODE).replace(/\s+/g, '')).slice(0, 12);
+  const all = [props, prop, hex, sha, random, locked, secret, name, who, box, clean, doGet, doPost, answer, db, good, person, mail, send, dues, save, put_down, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, save_on, save_off, mark];
+  return sha((all.map(String).join('') + JSON.stringify([SET, DB, PAGE, NOW, DAY, ASK]) + CODE + PLAIN).replace(/\s+/g, '')).slice(0, 12);
 }
