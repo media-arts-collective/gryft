@@ -79,7 +79,7 @@ const run = async ([n, f], rules, code) => {
   const db = database(rules); db.user('driver@example.com', 'pw', true); const all = [], lines = [];
   db.admin('doors/' + DOOR, 'lux'); db.server = makeServer(code, db); const phone = (geo, o) => { const p = new Phone(site, db, geo, { store: new Map(geo === A ? [] : [['gryft.side', 'patron'], ['gryft.pass', PASS.print], ['gryft.door', DOOR]]), ...o }); all.push(p); return p; }; const D = phone(A), R = phone(B);
   const walk = setInterval(() => all.forEach(p => p.frame && !p.locked && p.page.tick()), 200);
-  const ok = (t, c, x = '') => { count++; if (!c) bad++; lines.push(`  ${c ? 'ok  ' : 'FAIL'} ${t}${typeof c === 'number' && c > 1 ? ` (${c} s)` : ''}${!c && x !== '' ? '  [' + x + ']' : ''}`); };
+  const ok = (t, c, x = '') => { count++; if (!c) bad++; lines.push(`  ${c ? 'ok  ' : 'FAIL'} ${t}${typeof c === 'number' && c > 1 ? ` (${c} s)` : ''}${!c && x !== '' ? '  [' + x + ']' : ''}${c ? '' : '  ' + JSON.stringify([rides(db).map(f => f.run), db.get('ride') && now() - db.get('ride').at])}`); };
   try { await f({ ok, D, R, db, phone }); } catch (e) { ok('ran to the end', false, e.message); }
   clearInterval(walk); const er = all.flatMap(p => p.errors); if (er.length) ok('no page errors', false, er[0]); all.forEach(p => p.shutQuietly()); return n + '\n' + lines.join('\n');
 };
