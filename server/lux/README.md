@@ -38,6 +38,7 @@ Whoever types an email that isn't in good standing is kept in the same private s
 ## How it holds
 
 - The script, `Lux.gs`, lives in that sheet, apart from Gryft's other server, which has the Stripe keys. It may open that one sheet and no other, send mail and not read any, and use Gryft's database.
+- The mail comes from Gryft's own address, `from` in `SET`. The account's Gmail settings have to have that address under Send mail as. If Gmail refuses, the mail goes out from the account's own address, and the log says so. Three hundred links go out in a day at most.
 - In the database a member is a scrambled name. There is no email in it, in the log, or in an answer. An email that isn't on the list waits in the script's own settings, ten minutes at most, until it's in the sheet.
 - A link works for a day, on up to five phones for each email. A phone is any browser, on a computer too. A sixth puts out the one that was last used longest ago. Five links a day at most go to one email. In ten minutes one email can be typed ten times, and everybody together can ask 200 times.
 - All marked phones share one place in the database where the chariot is shown, the door. It gets a new name when somebody who knew it comes off the list, and once a day while no chariot is out. The driver's page notices within a minute.
