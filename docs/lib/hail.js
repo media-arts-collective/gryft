@@ -3,18 +3,18 @@
 
    lux_rides({ where, changed, over })   where(): the phone's own sharp spot, or null. changed(): there is
                                          something new to draw. over(how): the request has ended, and not by this
-                                         page's own X. picked: just now. past: while nobody looked. cancel: in another tab
+                                         page's own Cancel. picked: just now. past: while nobody looked. cancel: in another tab
      .open()    may this phone be here at all? Resolves to where to go instead, or to '' and then .ask is what is still open
      .begin({ place, pos, from, to })   Ride. place: typed words, and pos their spot if the page knows it. from: the
                                          phone's spot instead. to: { name, lat, lng }, or only the name. Gives the request
-     .cancel()  the X
+     .cancel()  Cancel
      .look()    somebody looks at the page again
      .car       where the chariot is, or null while none is out. .good: false when that is old, or our signal is gone
      .spot      where the driver is told that the rider is
 
    What the phone keeps:
      gryft.ask    the open request { id, place, pos, to, at, held, slot, from }, so a reload or a closed tab doesn't lose
-                  it. It ends on the X and on pickup, and after ten minutes without the page. held means that it waits
+                  it. It ends on Cancel and on pickup, and after ten minutes without the page. held means that it waits
                   in the database too, at slot, or that no chariot was out when the page was last open: then it lasts
                   for twelve hours. from is kept only until it waits there
      gryft.gone   requests to take out of the database, [slot, id], until that has worked
@@ -52,7 +52,7 @@ function lux_rides({ where, changed, over }) {
   /* ---------- waiting: the request itself ----------
      It goes in one of the database's twenty places for waiting requests, under a long random name that
      only this page knows, and only the driver can list them. It stays there with the phone locked or the
-     page closed, until the X or the pickup. After twelve hours the driver isn't shown it, and the next
+     page closed, until Cancel or the pickup. After twelve hours the driver isn't shown it, and the next
      request may take its place. With all twenty taken, this page holds the request, tries again every
      minute, and sends it during a ride as below. */
   const SLOTS = 'abcdefghijklmnopqrst', AGAIN = 600000, FULL = 60000, at = (s, id) => 'wait/' + s + '/r/' + id;
@@ -93,7 +93,7 @@ function lux_rides({ where, changed, over }) {
 
   /* ---------- hailing: during a ride, with the page on the screen ----------
      Keeps the driver up to date on where the rider is, and hears about the pickup. Same random name.
-     Deleted on the X, on pickup and when the ride ends. */
+     Deleted on Cancel, on pickup and when the ride ends. */
   let hailing = '', refused = 0, plain = false, sent = false, beat = 0;
   function hail() { if (hailing || !ask || (!ask.place && !spot())) return; hailing = ask.id; pulse(); }
   async function pulse() {

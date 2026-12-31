@@ -2,7 +2,7 @@
 
 A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-**The site charges nobody.** One word, one press, three pages. The first page looks like any ride app: where you are, where you're going, a price, Ride. What it really is stands only in the terms, folded away beside Ride, with a box to tick before Ride works. On page 2 a driver is on the way: the chariot on its map isn't real and never arrives, the clock runs later, and the pickup spot walks you to where you're going, one safe street corner at a time. The price falls with the walk, to $0.00 at the end of it. The X costs the full price, and says so in a number before it counts. Page 3 is a pretend loot box that opens by itself. What you type stays on the phone, and so does where you are. The pages' first lines say which servers the browser may reach at all, and at `/free` that is none. The same ride with the joke out in the open, a burst, a hand and a crossed out price, is at `/free`.
+**The site charges nobody.** One word, one press, three pages. The first page looks like any ride app: where you are, where you're going, a price, Ride. What it really is stands only in the terms, folded away beside Ride, with a box to tick before Ride works. On page 2 a driver is on the way: the chariot on its map isn't real and never arrives, the clock runs later, and the pickup spot walks you to where you're going, one safe street corner at a time. The price falls with the walk, to $0.00 at the end of it. Canceling costs the full price, and the button says so: Cancel $10.00. Page 3 is a pretend loot box that opens by itself. What you type stays on the phone, and so does where you are. The pages' first lines say which servers the browser may reach at all, and at `/free` that is none. The same ride with the joke out in the open, a burst, a hand and a crossed out price, is at `/free`.
 
 **The pickup box fills itself in** with the nearest address, worked out on the phone from the lists in `docs/lib/`, all over New Orleans (`docs/lib/here.js`). Anywhere else the names and numbers come out of OpenStreetMap's vector map (`docs/lib/streets.js`): the page asks it for a square about two kilometres wide, less than the picture of the map already gives away, and works out the rest itself. The position goes nowhere. Every answer of the phone counts, the sharper ones more, so the spot settles. Within 50 metres it's a house number, within 3 km a corner or a block. Rougher than that a pretend ride gets the name of the town, and any other page leaves the box empty, its dot crossed out. An empty box asks again when it's tapped, and so does Ride. A ride can start and end anywhere, at any distance.
 
@@ -18,7 +18,7 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 
 It's the first page, not one of its own. `docs/lux/index.html` opens `docs/index.html` at the address `/lux/`, marked with `class="lux"`, and adds three files that only a member's phone needs. So a change to the first page is a change to Lux too. What the mark changes stands in the first page, at `LUX` and `.lux`:
 
-- It's free: no price, no card, no box to tick, and one press on the X ends it.
+- It's free: no price, no card, no box to tick, and one press on Cancel ends it.
 - The chariot is the real one. It's on the map before Ride, and nothing makes up a time or a walk to it.
 - Terms are Lux's own two lines, in `docs/lib/hail.js`. They go away after the first Ride, like the first page's, until a word of them changes.
 - Ride works anywhere, and sends both places. Words that the lists don't know go to the driver as they were typed. A press on the rider shows the driver where they are, and under it, with a square, where they want to go.
@@ -84,10 +84,10 @@ Uber's application for a patent on surge pricing, US 2013/0246207, counts reques
 - Then they get where the chariot is, from the server and only now, and the walk to it. Half of the price is for the chariot coming to get them, by the share of that way that they didn't walk. The other half is for taking them there, by how much closer it took them. The price on the screen only falls.
 - Picked up: within 40 metres for 12 seconds, or the driver's two presses. More than 90 metres away for 45 seconds, and the ride is over, with a countdown.
 - Within 35 metres of the destination for 12 seconds: over, too, wherever the chariot is. Never picked up, and it's free.
-- The X, or an hour with a chariot out and neither of the two reached: the full price.
+- Canceling, or an hour with a chariot out and neither of the two reached: the full price.
 - The server works it all out from the two places, never from an amount that a page sends. A fix rougher than 100 metres, or a jump faster than any chariot that the next fix doesn't repeat, counts for nothing. A phone with no signal keeps its places and sends them later.
 - A phone that goes dark: after two hours the ride ends, for what the chariot had done until then and never more than $5. The hour above runs only while the phone is heard from.
-- A typed place has no real position, so only the X or the hour costs anything.
+- A typed place has no real position, so only canceling or the hour costs anything.
 
 Stripe's payment says the day, how the ride ended, and the driver's name as saved on the driver page (`day`, `end`, `driver`), so that the drivers can be paid by hand. No card is kept. The loot box is a payment of its own, with a press on its amount. The refund page gives back everything that was paid for a ride.
 
@@ -154,7 +154,7 @@ Put the database address and the Web API key in `docs/config.js`, as `database` 
 
 Every request waits in the database, driver or no driver, so the driver gets it within a few seconds of Start, also when the rider's phone is locked or the page is closed. It holds the typed words, or the spot where the phone was when Ride was pressed. While the rider has the page on the screen during a ride, the page also sends where they are now.
 
-- It ends at the X or at the pickup. Stop leaves it for the next Start.
+- It ends at Cancel or at the pickup. Stop leaves it for the next Start.
 - After 12 hours the driver page doesn't show it. The driver page deletes it during the next ride, and until then the next new request may take its place. Rules can't delete anything by themselves, so with no new request and no ride, an old one stays in the database, where only the driver login can read it. A rider who still has the page open is put in again.
 - The database has 20 places for waiting requests, `/wait/a` to `/wait/t`, because rules can't count. With all of them taken, the rider's page holds the request, tries again every minute, and sends it during a ride while the page is on the screen.
 - Only the driver login can list requests. A rider's page reads and deletes its own by a long random name that nobody else knows. Nobody can change a request or take its place until it ends or is 12 hours old.
