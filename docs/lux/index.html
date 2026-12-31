@@ -99,7 +99,7 @@ const elsewhere = () => keeps && (kept() || {}).id !== askId;  // cancelled, or 
 const forget = () => { try { localStorage.removeItem(ASK); } catch { /* same */ } };
 if (location.hash === '#reset') {
   const k = kept(); if (k) leave(k.slot, k.id);
-  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'door', 'login', 'riding', 'home', 'lux']) note('gryft.' + k, null);
+  for (const k of ['side', 'ask', 'fare', 'going', 'seen', 'paid', 'pass', 'plus', 'door', 'login', 'riding', 'home', 'lux', 'agreed', 'agreed.lux']) note('gryft.' + k, null);
   history.replaceState(null, '', location.pathname);          // or the same address typed once more would do nothing
 }
 addEventListener('hashchange', () => { if (location.hash === '#reset') location.reload(); });
@@ -159,7 +159,7 @@ $('go').onclick = e => { if (asked) { e.preventDefault(); cancel(); } };
 
 /* Ride always works, also with no chariot out. The request waits in the database, see
    park(), so the driver gets it also when this phone is locked or the page is closed. */
-function ask() { asked = true; picked = settled = resume = false; askId = newId(); slot = ''; lookAt = 0; sent = plain = false; refused = 0; keep(); draw(); tick(); park(); }
+function ask() { note(AGREED, $('terms').textContent); $('terms').hidden = true; asked = true; picked = settled = resume = false; askId = newId(); slot = ''; lookAt = 0; sent = plain = false; refused = 0; keep(); draw(); tick(); park(); }
 /* done: they were picked up, so the next ride goes somewhere else. */
 function cancel(ours = true, done = picked) {
   asked = false; picked = false; unpark(); if (ours) forget(); turn++; clearTimeout(timer); ride = null; stop();
@@ -242,6 +242,7 @@ function fresh(feed) {
 }
 
 /* ---------- 2. the screens ---------- */
+const AGREED = 'gryft.agreed.lux';      // the terms as they stood at the last Ride. They show again when a word of them is another one
 let map = null, chariot = null, mePin = null, area = null, shaded = '', follow = true, ride = null, good = false;
 let me = null, picked = false;
 let was = false, framed = '', endPin = null;
@@ -254,7 +255,7 @@ function draw() {
   $('view').className = on && !good ? 'lost' : '';
   $('where').readOnly = $('dest').readOnly = asked;
   say('go', asked ? 'Cancel' : 'Ride'); $('go').classList.toggle('quiet', asked);
-  $('sign').hidden = asked;
+  $('sign').hidden = asked || got(AGREED) === $('terms').textContent;
   $('go').disabled = !asked && (leaving || !DB);              // gray only on the way to the payment page, or with no database set up
   gps.want(form && !on && !document.hidden && !(asked && (place || from)) && !window.portal?.on);        // the phone asks about location once the map is in sight
   if (asked && !$('where').value) $('where').value = place || (from ? (place_near(from, true) || numbers(from)).name : gps.place ? gps.place.name : '');
