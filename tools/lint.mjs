@@ -58,6 +58,7 @@ const credit = words((fs.readFileSync([root, path.join(here, 'docs')].map(d => p
 const by = {}; for (const [w, f, how] of seen) (by[f + ', ' + how] ||= []).push(w);
 for (const [k, v] of Object.entries(by)) console.log(`  ${v.join(' ')}   (${k})`);
 console.log(`${seen.length} words, ${pages} pages, ${buttons.length} button${buttons.length === 1 ? '' : 's'} with words: ${buttons.join(', ')}`); if (folded.length) console.log(`apart: ${folded.join(' ')}, which unfolds the terms, with a box to tick`); console.log(`apart: ${said.length} for screen readers only (${said.join(' ')}), and the tab's name, ${tab.join(' ')}`);
+{ const f = path.join(here, 'docs/lib/study.js'), t = !arg('--root') && fs.existsSync(f) && fs.readFileSync(f, 'utf8'); if (t) console.log(`apart: for krewe phones, while the price study is on, ${t.match(/id: 'what', textContent: '(.*?)'/)[1]}, which unfolds what the study is, with a box to tick`); }
 { const f = path.join(here, 'server/Code.gs'), m = !arg('--root') && fs.existsSync(f) && fs.readFileSync(f, 'utf8').match(/says: \[(.*?)\] \}\)/); if (m) console.log(`apart: while charging is on, the loot box says who gets the money before anyone pays, in the server's words: ${[...new Set(strings(m[1]).flatMap(words))].join(' ')}, and who it is for`); }
 if (has('--save')) fs.writeFileSync(START, JSON.stringify({ when: arg('--save'), words: seen.length, pages, most: Math.floor(seen.length / 10) }, null, 1) + '\n');
 if (!has('--count')) {

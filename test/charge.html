@@ -121,5 +121,7 @@ async function all() {
   ]).catch(e => ok('ran to the end', false, e.stack));
   lines.push(bad ? bad + ' FAILED' : 'all ' + lines.length + ' passed'); document.getElementById('log').textContent = lines.join('\n');
 }
-setTimeout(all, 3000);
+/* #study: only the first page with the price study on it, shut and open, to look at. */
+async function look() { document.getElementById('log').textContent = 'the price study'; for (const open of [false, true]) { const P = await phone(world(), { store: K(), at: HOME }); if (open) { P.$('#what').click(); await sleep(200); P.$('#study').scrollIntoView({ block: 'end' }); } } }
+setTimeout(location.hash === '#study' ? look : all, 3000);
 </script>
