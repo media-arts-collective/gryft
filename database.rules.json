@@ -36,13 +36,20 @@
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       "$k": {
         "$id": {
-          ".read": "root.child('doors').child($k).val() === 'krewe' && $id.matches(/^[0-9a-f]{32}$/)",
-          ".write": "root.child('doors').child($k).val() === 'krewe' && $id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || data.child('picked').val() !== true)",
+          ".read": "root.child('doors').child($k).val().matches(/^(krewe|lux)$/) && $id.matches(/^[0-9a-f]{32}$/)",
+          ".write": "root.child('doors').child($k).val().matches(/^(krewe|lux)$/) && $id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || data.child('picked').val() !== true)",
           ".validate": "$id.matches(/^[0-9a-f]{32}$/) && (newData.hasChildren(['lat', 'lng', 'at']) || newData.hasChildren(['picked', 'at']))",
           "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90 && !newData.parent().child('picked').exists()" },
           "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180 && !newData.parent().child('picked').exists()" },
           "at": { ".validate": "newData.val() === now" },
           "place": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && !newData.parent().child('picked').exists()" },
+          "to": {
+            ".validate": "newData.hasChildren(['name']) && newData.child('lat').exists() === newData.child('lng').exists() && !newData.parent().child('picked').exists()",
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+            "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90" },
+            "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180" },
+            "$other": { ".validate": false }
+          },
           "picked": { ".validate": "newData.val() === true && auth != null && root.child('drivers').child(auth.uid).val() === true" },
           "$other": { ".validate": false }
         }
