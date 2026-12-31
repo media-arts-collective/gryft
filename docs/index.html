@@ -427,10 +427,11 @@ addEventListener('pageshow', e => { if (e.persisted) back(); });
 if (location.hash === '#reset') { note(KEY, null); note(AGREED, said_yes = null); note('gryft.agreed.lux', null); draw_terms(terms); if (!LUX) history.replaceState(null, '', location.pathname); }
 draw_offer();
 function begin() {
-  if (G.server) pay_up(told); leave(); const k = parse(KEY, null);
+  if (G.server) pay_up(told); const k = parse(KEY, null);
   if (k && k.goal && k.me && k.from && k.view && k.trail && Math.abs(Date.now() - k.since) < HELD) { ride = k; be(false); go_on(); } else { be(false); knock(); }
+  leave();                                                    // last: an open ride's mark from the driver must stay until the server has read it
 }
-if (LUX) chariots.open().then(to => { if (to) { location.replace(to); return; } begin(); window.portal?.over(draw); });
+if (LUX) chariots.open().then(async to => { if (to) { await leave(); location.replace(to); return; } begin(); window.portal?.over(draw); });
 else if (!elsewhere) { if (mine) { note('gryft.krewe', mine.trim()); history.replaceState(null, '', location.pathname + location.hash); } begin(); }
 }
 </script>

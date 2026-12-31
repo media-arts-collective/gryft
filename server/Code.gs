@@ -254,6 +254,7 @@ function step(r, t, me, car, hit) {
   if (hit && !r.m) meet(r, me || r.at || r.from);
   /* Only typed words, and no phone that knows where it is: once the driver has them, they are where the chariot is. */
   if (r.typed && r.m && car !== undefined) { r.gone = car ? null : r.gone || t; r.here = car && span(car, r.goal) <= SET.near ? r.here || t : null; if (r.here && t - r.here >= SET.settle * 1000) finish(r, 'there', 0); else if (r.gone && t - r.gone >= SET.late * 1000) finish(r, 'left', 0); return; }
+  if (r.typed && !r.a && car && span(r.from, car) <= span(r.from, r.goal)) { r.a = r.from; r.c = { lat: car.lat, lng: car.lng }; }
   if (!me) return;
   const first = !r.at, was = r.at || me; r.at = me; r.fixed = t; r.odd = null; if (fine) r.sharp = t;
   if (car && !r.a && (first || span(me, car) <= span(me, r.goal))) { r.a = me; r.c = { lat: car.lat, lng: car.lng }; }

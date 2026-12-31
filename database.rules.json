@@ -37,7 +37,7 @@
       "$k": {
         "$id": {
           ".read": "root.child('doors').child($k).val().matches(/^(krewe|lux)$/) && $id.matches(/^[0-9a-f]{32}$/)",
-          ".write": "root.child('doors').child($k).val().matches(/^(krewe|lux)$/) && $id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || data.child('picked').val() !== true)",
+          ".write": "root.child('doors').child($k).val().matches(/^(krewe|lux)$/) && $id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || (data.child('picked').val() !== true && !root.child('fares').child($id).child('how').exists()))",
           ".validate": "$id.matches(/^[0-9a-f]{32}$/) && (newData.hasChildren(['lat', 'lng', 'at']) || newData.hasChildren(['picked', 'at']))",
           "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90 && !newData.parent().child('picked').exists()" },
           "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180 && !newData.parent().child('picked').exists()" },
