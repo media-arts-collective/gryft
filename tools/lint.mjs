@@ -11,7 +11,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; }, has = n => process.argv.includes(n);
 const here = new URL('..', import.meta.url).pathname, root = arg('--root') || path.join(here, 'docs'), START = path.join(here, 'tools/words.json');
-const NOT_PAGES = ['lux', 'driver', 'free', 'refund', 'pedal'];        // the real chariot's pages, which keep their words, the refund link, which belongs to the terms, and pedal, which only opens an email
+const NOT_PAGES = ['lux', 'driver', 'free', 'refund', 'pedal'];        // the real chariot's pages, which keep their words, the refund link, which belongs to the terms, and pedal, which is an email box and a button
 const words = t => (t.replace(/&[a-z]+;/g, ' ').match(/[\p{L}][\p{L}'’]*/gu) || []);
 /* Strings that a script has and nobody sees: names of keys, tags, styles and events. */
 const HIDDEN = [/^(Enter|INPUT|Not a page|GET|PUT|DELETE)$/, /^[a-z][\w-]*$/, /^[#.][\w-]+/, /^[MLCZ ]?[-\d. MLCZmlczhvHVsSqQaA,]+$/, /^gryft[.:]/, /^(https?:|\.\.\/|lib\/|tip\/|driver\/|lux\/|free\/|krewe\/|riders\/)/, /^\?|^#|^--/, /^2-digit$|^var\(/, /^(translate|rotate|scale)[XY]?\(/, /^\(prefers-/, /^cubic-bezier|^ease/, /^use strict$/, /^(pin|bit|frac|bar|fee|sum|new|top|for|way|trail|area|flap|fly|say)( (pin|new|end|goal|fee|for))*\s*$/, /^ (new|end|goal)$/];

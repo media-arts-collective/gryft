@@ -19,6 +19,7 @@
      SAVE       yes, and those emails are kept. save_on and save_off set it
      ask ...    such an email, for the ten minutes at most until it's on that page
      sent       the day, and how many links were mailed on it
+     pedals     the day, and the scrambled names of who asked to pedal on it
      SECRET     made by the script itself. Take it out, and everybody has to ask for a new link */
 'use strict';
 
@@ -39,6 +40,7 @@ const SET = {
   spare: 200,                  // mails a day that stay free for the account's other mail
   kept: 'Not on the list',     // the sheet's page with the emails that were sent on to the dues page. The script makes it
   saves: 50,                   // new ones in ten minutes, everybody together. More aren't kept, and go to the dues page all the same
+  pedals: 100,                 // sign-ups to pedal in a day, everybody together, and one a day for each email. After that the page opens the ready-written email
   most: 1000,                  // lines on that page. With so many, only the times of the ones on it change
   gone: 30,                    // days until the phones of somebody off the list are forgotten. Back on the list sooner, they work again
 };
@@ -80,9 +82,9 @@ const clean = t => { const e = String(t === undefined || t === null ? '' : t).tr
 function doGet() { return answer({ ok: true }); }
 function doPost(e) {
   try {
-    const q = JSON.parse(e.postData.contents), f = q.do === 'mail' ? mail : q.do === 'open' ? open : q.do === 'here' ? here : null;
+    const q = JSON.parse(e.postData.contents), f = q.do === 'mail' ? mail : q.do === 'open' ? open : q.do === 'here' ? here : q.do === 'pedal' ? pedal : null;
     return answer(f ? f(q) : { error: 'what' });
-  } catch (x) { console.error(x && x.stack || x); return answer({ error: 'try again' }); }
+  } catch (x) { console.error(String(x && x.stack || x).replace(/\S+@\S+\.\S+/g, '(an email)')); return answer({ error: 'try again' }); }
 }
 const answer = v => ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON);
 
@@ -130,9 +132,24 @@ function send(email, n) {
    from the account's own address, so a link always gets out. */
 function post(m) {
   const part = (type, t) => ['--lux', 'Content-Type: text/' + type + '; charset=UTF-8', '', t];
-  const raw = ['From: ' + m.name + ' <' + SET.from + '>', 'To: ' + m.to, 'Subject: ' + m.subject, 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="lux"', '', ...part('plain', m.body), ...part('html', m.htmlBody), '--lux--', ''].join('\r\n');
+  const raw = ['From: ' + m.name + ' <' + SET.from + '>', 'To: ' + m.to, ...(m.replyTo ? ['Reply-To: ' + m.replyTo] : []), 'Subject: ' + m.subject, 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="lux"', '', ...part('plain', m.body), ...part('html', m.htmlBody), '--lux--', ''].join('\r\n');
   try { Gmail.Users.Messages.send({ raw: Utilities.base64EncodeWebSafe(raw, Utilities.Charset.UTF_8) }, 'me'); }
   catch (x) { console.error('Not from its own address, so from the account: ' + String(x.message).replace(/\S+@\S+/g, '(an email)')); MailApp.sendEmail(m); }
+}
+/* ---------- somebody wants to pedal ----------
+   One mail to Gryft's own address, which an answer goes back from to whoever typed theirs. Nothing is mailed to
+   the typed address, because anybody can type anybody's. The same email again that day is ok too, with no
+   second mail. Whether it's on any list is never looked up, so no answer can tell. On no, or an error, the page
+   opens the ready-written email instead, so nobody is lost. */
+function pedal(q) {
+  const email = clean(q.email); if (!PLAIN.test(email) || prop('MAIL') !== 'yes') return { no: true };
+  const n = name(email), today = () => { const [d, ...all] = prop('pedals').split(' '), now = Utilities.formatDate(new Date(Date.now()), 'America/Chicago', 'yyyy-MM-dd'); return [now, ...(d === now ? all : [])]; };
+  const first = locked(() => { const t = today(); if (t.includes(n)) return false; if (t.length > SET.pedals) return null; props().setProperty('pedals', [...t, n].join(' ')); return true; });
+  if (first === null) return { no: true }; if (!first) return { ok: true };
+  const words = ['I want to pedal the Gryft!', email];
+  try { if (MailApp.getRemainingDailyQuota() <= SET.spare) throw new Error('no mails left for today'); post({ to: SET.from, name: 'Gryft', replyTo: email, subject: words[0], body: words.join('\n\n'), htmlBody: words.map(x => '<p>' + x + '</p>').join('') }); }
+  catch (x) { locked(() => props().setProperty('pedals', today().filter(k => k !== n).join(' '))); throw x; }
+  return { ok: true };
 }
 const daily = () => locked(() => { const d = Utilities.formatDate(new Date(Date.now()), 'America/Chicago', 'yyyy-MM-dd'), [was, n] = prop('sent').split(' '), had = was === d ? +n : 0; if (had >= SET.day) return false; props().setProperty('sent', d + ' ' + (had + 1)); return true; });
 /* Nobody is asked for money by mistake: the list was read well within the hour, somebody is on it,
@@ -253,6 +270,6 @@ function save_on() { props().setProperty('SAVE', 'yes'); console.log('SAVE is on
 function save_off() { props().setProperty('SAVE', 'no'); console.log('SAVE is off'); }
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, random, locked, secret, name, who, box, clean, doGet, doPost, answer, db, good, person, mail, send, post, daily, dues, save, put_down, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, save_on, save_off, mark];
+  const all = [props, prop, hex, sha, random, locked, secret, name, who, box, clean, doGet, doPost, answer, db, good, person, mail, send, post, pedal, daily, dues, save, put_down, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, save_on, save_off, mark];
   return sha((all.map(String).join('') + JSON.stringify([SET, DB, PAGE, NOW, DAY, ASK]) + CODE + PLAIN).replace(/\s+/g, '')).slice(0, 12);
 }

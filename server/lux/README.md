@@ -2,7 +2,7 @@
 
 A member opens `gryft.kreweofvaporwave.com/lux/`, types their email and presses Send. If they are in good standing, they get a mail with a link of their own. The mail says in a few words what it is and who it's from, because a mail that was only a link went to spam. The link marks the phone that opens it. A marked phone sees the real chariot any time, and rides free.
 
-Somebody who isn't in good standing goes on to `/pedal/#dues` instead: Pay your dues, and the button that opens the email to pedal. The code and its log call that the dues page. Until December 30, 2026 it was the $100 page, which is still on, but nothing leads there. So whoever types an email can tell from that whether it's in good standing. That's the krewe's choice. The page says nothing more, such as a name.
+Somebody who isn't in good standing goes on to `/pedal/#dues` instead: Pay your dues, over the box and the button to pedal. The code and its log call that the dues page. Until December 30, 2026 it was the $100 page, which is still on, but nothing leads there. So whoever types an email can tell from that whether it's in good standing. That's the krewe's choice. The page says nothing more, such as a name.
 
 Their email is kept, so the krewe knows who asked: see [The emails that aren't on the list](#the-emails-that-arent-on-the-list). The terms on that page say so.
 
@@ -10,6 +10,14 @@ Nobody is sent there by mistake. It takes a list that was read well within the l
 
 - **A member whose line has no email** can't be told from a stranger, and is sent to pedal. The log of `start` says how many there are.
 - **Somebody who paid** comes back marked, by the shared link that the $100 page returns to. That lasts as long as the phone remembers. Put their email on the list soon, or the page sends them to pedal once the phone has forgotten.
+
+## Pedal
+
+`gryft.kreweofvaporwave.com/pedal` is one email box, which the browser offers to fill in, and one button. The page keeps nothing. The script mails the sign-up to Gryft's own address: the subject is always "I want to pedal the Gryft!", and an answer goes to whoever signed up.
+
+- Nothing is ever mailed to the typed address, because anybody can type anybody's. The answer is the same for every email, so it doesn't tell who is on the list.
+- One mail a day for each email, and a hundred in all: `pedals` in `SET`. The same email again shows the tick, with no second mail.
+- When the script can't take it, because of no signal, an error or a full day, the page opens a ready-written email instead. So does every further press.
 
 ## The list
 
