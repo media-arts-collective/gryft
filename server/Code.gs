@@ -14,23 +14,15 @@
 
 /* ---------- the settings: every number that may change ---------- */
 const SET = {
-  /* Money is in cents. The price of a ride has two parts.
-     The line: every paid ride that isn't over yet adds ahead, a part of the price with nobody in line,
-     and takes it off again when it ends. There is one chariot, so whoever books makes the next one
-     wait. That a price should climb with the line is David Low's result, Optimal Dynamic Pricing
-     Policies for an M/M/s Queue, Operations Research 22(3), 1974. ahead is what his kind of calculation
-     gives for one chariot, twenty minutes a ride and $10 an hour for a rider's waiting: node
-     tools/surge.mjs works it out again.
-     The price with nobody in line: it begins at open, each paid booking puts it up by step, and each
-     hour on sale takes the same off. So it settles where about one ride an hour is booked. It has no
-     floor and no ceiling. While charging is off it stands still.
-     At stop no ride is sold. When only the line is that long, until the line is shorter. When the price
-     with nobody in line is there, which only a fault would do, until a driver's page clears it. */
-  open: 1000, step: 1.1, ahead: .35, stop: 10000,
+  /* Money is in cents. The price of a ride is what people book it at. It opens at open, each paid
+     booking puts it up by a tenth, and a day takes that same tenth off again, a little at a time. So one
+     booking a day keeps it where it is. It has no floor and no ceiling. But at stop, which only a fault
+     would reach, no more bookings are taken until a driver's page clears it. */
+  open: 1000, step: 1.1, stop: 10000,
   /* After the cents, by chance: a small raised fraction, as at a gas station, or a bar over the
      last digit, which then repeats for ever. For the eye only: a card is charged the whole cents. */
   tails: ['9/100', 'bar'],
-  held: 600,                   // seconds the price on a rider's screen stays theirs
+  held: 3600,                  // seconds the price on a rider's screen stays theirs
   /* Who is where. Metres: near is the pickup, off is out of the chariot, there is the destination, and
      a fix rougher than rough counts for nothing. close: what is left of the way at a pickup. Seconds:
      near or there for settle, or it's only a phone's dot jumping about; away from the chariot for
@@ -53,14 +45,6 @@ const SET = {
     { to: 'Autism Society of Greater New Orleans', odds: 5, on: true, wish: 'sensory friendly art' },
   ],
   fee: { part: 1 / 12, shown: '8.33', bar: true },            // NOMAC's part of it, and how that is written. null, and there is none
-  /* The price study, for the economics paper. A coin decides after Ride whether the hold stays or the
-     ride is free: in blocks of block rides, half of each, in random order. Riders are told in the terms,
-     so it falls only while the terms are the ones that say so: terms is their name, and empty there are
-     none, and no coin. ready: the plan is fixed and the ethics review is settled. Then the rides from
-     from to to, the Carnival days in New Orleans, count and are noted. practice: the coin also falls on
-     that one night, and nothing is noted. On any other day there is no coin. gap in metres, price in
-     cents: what a ride has to have for it. */
-  study: { terms: '', ready: false, practice: false, night: '2027-01-20', from: '2027-02-05', to: '2027-02-09', block: 4, gap: 100, price: 100 },
   least: 50,                   // Stripe takes nothing smaller, so a ride for less costs nothing
   tries: 30,                   // refused cards in ten minutes, all phones together, against people testing stolen ones
 };
@@ -115,16 +99,10 @@ function door(q, at) {
 }
 /* In test mode the code is just the word trial, so that a real one is never typed into a test. */
 const krewe = q => typeof q.krewe === 'string' && (q.trial === true ? q.krewe === 'trial' : KREWE.includes(sha(q.krewe.trim())));
-/* The price now, one booking more, one ride out of the line, and an hour on sale. A test ride has a
-   price of its own, under /trial. line: the rides that aren't over, by name. */
-const market = at => { const m = db('get', at.base + 'market') || {}, base = m.cents === undefined ? SET.open : m.cents, cents = base * (1 + SET.ahead * Object.keys(m.line || {}).length); return { base, cents, stop: m.stop === true || cents >= SET.stop }; };
-function dearer(at, id) { const cents = market(at).base * SET.step; db('patch', at.base + 'market', { cents, at: NOW, ['line/' + id]: NOW, ...(cents >= SET.stop && { stop: true }) }); }
-const leaves = (at, id) => db('delete', at.base + 'market/line/' + id);
-function cheaper() {
-  const at = { base: '' }; if (!lit(db('get', 'switch'))) return;
-  locked(() => { const m = db('get', 'market') || {}; if (m.stop !== true) db('patch', 'market', { cents: market(at).base / SET.step, at: NOW }); });
-}
-/* The price that a krewe phone sees when it opens the page is theirs for ten minutes. It comes back
+/* The price now, and one booking more. A test ride has a price of its own, under /trial. */
+const market = at => { const m = db('get', at.base + 'market'); return m ? { cents: m.cents / SET.step ** ((Date.now() - m.at) / 86400000), stop: m.stop === true } : { cents: SET.open, stop: false }; };
+function dearer(at) { const m = market(at), cents = m.cents * SET.step; db('put', at.base + 'market', { cents, at: NOW, ...((m.stop || cents >= SET.stop) && { stop: true }) }); }
+/* The price that a krewe phone sees when it opens the page is theirs for an hour. It comes back
    signed, so nothing is stored and no phone can make up its own. */
 const secret = () => prop('SECRET') || locked(() => { if (!prop('SECRET')) props().setProperty('SECRET', sha(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid())); return prop('SECRET'); });
 const sign = (at, cents, tail, until) => sha([secret(), at.base, cents, tail, until, secret()].join('|'));
@@ -199,39 +177,10 @@ function ride(q, at) {
   const car = chariot(q.car, at), now = Date.now(), run = { price: rec.price, low: rec.price, from, goal, seen: at.base && q.ago > 0 ? now - q.ago : now, lived: 0, idle: 0, ...(q.typed === true && { typed: true }) };
   step(run, run.seen, { ...from, acc: 0 }, car);
   const n = { held: true, booked: NOW, run, ...(!at.base && { door: sha('gryft place ' + q.krewe.trim()) }) };
-  /* Asked twice at once, it's still one booking. The coin falls in here too, once for each ride. */
-  const had = locked(() => { const f = db('get', path) || {}; if (f.held || f.over) return f; const c = coin(q, at, rec.price, run); if (c) { n.study = c; if (c.free) run.loose = true; } db('patch', path, n); db('put', at.base + 'due/' + q.id, NOW); dearer(at, q.id); return null; });
-  if (had) return had.over ? { used: true } : { ok: true, tail: rec.tail, ...view(had, car) };
-  if (run.loose) try { let_go(at, q.id, db('get', path)); db('patch', path, { loose: true }); } catch (x) { console.error(x && x.stack || x); }      // if Stripe is away, where() lets it go
-  return { ok: true, tail: rec.tail, ...view({ ...rec, ...n }, car) };
+  /* Asked twice at once, it's still one booking. */
+  const had = locked(() => { const f = db('get', path) || {}; if (f.held || f.over) return f; db('patch', path, n); db('put', at.base + 'due/' + q.id, NOW); dearer(at); return null; });
+  return had && had.over ? { used: true } : { ok: true, tail: rec.tail, ...view(had || { ...rec, ...n }, car) };
 }
-
-/* ---------- the price study ----------
-   The coin: { free, code, ... } for a ride that is in the study, or null for any other. Whatever decides
-   that a ride is in is known before the coin falls. A free ride stays in the line, since the chariot
-   is just as busy with it. */
-const today = () => Utilities.formatDate(new Date(Date.now()), 'America/Chicago', 'yyyy-MM-dd');
-function coin(q, at, cents, run) {
-  const S = SET.study, day = at.base && /^\d{4}-\d\d-\d\d$/.test(q.day) ? q.day : today(), gap = run.c ? span(run.a, run.c) : 0, open = S.terms && S.terms === SET.terms, test = !!at.base && q.coin === true;
-  const counts = day >= S.from && day <= S.to && (test || (open && S.ready)), tries = day === S.night && (test || (open && S.practice));
-  if ((!counts && !tries) || run.typed || !run.c || gap < S.gap || cents < S.price) return null;
-  const path = at.base + 'study/' + (counts ? 'coins' : 'practice'), left = db('get', path) || Array.from({ length: S.block }, (_, i) => i < S.block / 2 ? 'free' : 'held');
-  const free = left.splice(Math.floor(dice() * left.length), 1)[0] === 'free'; db('put', path, left.length ? left : null);
-  if (!counts) return { free };
-  const line = Object.keys(db('get', at.base + 'market/line') || {}).length;
-  return { free, code: sha(Utilities.getUuid() + Utilities.getUuid()).slice(0, 8), day, price: Math.round(cents / 100), line: Math.min(line, 3), gap: gap < 400 ? 'under 400' : gap <= 800 ? '400 to 800' : 'over 800' };
-}
-/* What is kept of it when the ride ends: eight facts, under the code, which stands nowhere else on the
-   server from then on. No place, no phone, no time and no payment. walked: the share of the way to the
-   chariot that the rider closed on foot, as the bill counts it, to the nearest 0.05. */
-function noted(at, rec, paid) {
-  const s = rec.study, r = rec.run; if (!s || !s.code || !r || !r.a || !r.c) return;
-  const way = span(r.a, r.c) - SET.close, walked = share((r.m ? span(r.a, r.m) : span(r.a, r.c) - span(r.at || r.a, r.c)) / way), trip = r.m ? (span(r.m, r.goal) - span(r.e, r.goal)) / Math.max(span(r.m, r.goal), 1) : 0;
-  const end = trip > .5 ? 'carried' : rec.how === 'cancel' ? 'canceled' : rec.how === 'hour' ? 'hour' : rec.how === 'left' || rec.how === 'there' ? 'walked out' : 'other';
-  db('put', at.base + 'study/rides/' + s.code, { event: s.day, coin: s.free ? 'free' : 'held', price: s.price, line: s.line, gap: s.gap, walked: Math.round(walked * 20) / 20, end, kept: Math.round(paid / 100) });
-}
-/* For whoever writes the paper: run it, and the log has the table. */
-function study() { const l = Object.entries(db('get', 'study/rides') || {}); console.log(['code,event,coin,price,line,gap,walked,end,kept', ...l.map(([c, r]) => [c, r.event, r.coin, r.price, r.line, r.gap, r.walked, r.end, r.kept].join(','))].join('\n')); return l.length; }
 
 /* ---------- what it costs ----------
    Half of the price is for the chariot coming to get the rider, half for taking them there, and they
@@ -305,7 +254,7 @@ function where(q, at) {
   if (!l.length || l[l.length - 1][3] >= OLD) step(r, now, null, car);
   if (hit && !r.over && !r.m) step(r, r.seen, r.at && { ...r.at, acc: 0 }, car, true);
   if (r.over) return close(at, q.id, rec, r.over, r.cost);
-  if (r.loose && !rec.loose) let_go(at, q.id, rec);
+  if (r.loose && !rec.loose) let_go(at, rec);
   db('patch', path, { run: r, loose: r.loose || null }); return view(rec, car);
 }
 /* The X. It costs the full price until the pickup, also when the page didn't know of the pickup yet. */
@@ -323,8 +272,8 @@ function close(at, id, rec, how, cost) {
   const f = how ? locked(() => { const f = db('get', path); if (f.over || f.owes !== undefined) return f; const n = { owes: cost, how, cost, ...(rec.run && { run: rec.run }) }; db('patch', path, n); return { ...f, ...n }; }) : rec;
   return view(f.over ? f : { ...f, over: true, paid: settle(at, id, f) });
 }
-/* Lets the hold go. The ride goes on, for nothing, and out of the line. */
-function let_go(at, id, rec) { if (rec.pi) stripe(at, 'post', 'payment_intents/' + rec.pi + '/cancel', {}, 'free-' + rec.pi); if (!(rec.study && rec.study.free)) leaves(at, id); }
+/* Lets the hold go. The ride goes on, for nothing. */
+function let_go(at, rec) { if (rec.pi) stripe(at, 'post', 'payment_intents/' + rec.pi + '/cancel', {}, 'free-' + rec.pi); }
 /* Takes what is owed out of the hold, and the rest is let go. Under fifty cents all of it is, since
    Stripe takes no less. The payment says which day it was and who drove, so that they can be paid. */
 function settle(at, id, rec) {
@@ -335,8 +284,7 @@ function settle(at, id, rec) {
   } else if (p && !['succeeded', 'canceled', 'processing'].includes(p.status)) stripe(at, 'post', 'payment_intents/' + p.id + '/cancel', {}, 'free-' + p.id);
   const now = p ? look(at, p.id) : null;
   if (now && now.status === 'succeeded') { paid = now.amount_received; last4 = ((now.latest_charge || {}).payment_method_details || {}).card?.last4 || null; }
-  noted(at, rec, paid);
-  db('patch', at.base + 'fares/' + id, { over: NOW, held: null, paid, last4, ...(rec.study && { study: null, run: null }) }); leaves(at, id); db('delete', at.base + 'due/' + id); return paid;
+  db('patch', at.base + 'fares/' + id, { over: NOW, held: null, paid, last4 }); db('delete', at.base + 'due/' + id); return paid;
 }
 /* Phones that went quiet in the middle. One that was waiting for a chariot: an hour, and the hold is
    let go. Any other: two hours, and the ride is over. It costs what the chariot had done for them
@@ -345,9 +293,9 @@ function overdue(base) {
   const at = { base, key: prop(base ? 'TEST_KEY' : 'STRIPE_KEY') };
   for (const [id, when] of Object.entries(db('get', base + 'due') || {})) try {
     const path = base + 'fares/' + id, rec = db('get', path), r = rec && rec.run, quiet = Date.now() - (r ? r.seen : when);
-    if (!rec || rec.over) { leaves(at, id); db('delete', base + 'due/' + id); } else if (rec.owes !== undefined) close(at, id, rec);
-    else if (quiet > (rec.loose && !(rec.study && rec.study.free) ? HALFDAY : SET.dark * 1000)) close(at, id, rec, 'dark', r ? Math.min(SET.most, now_owes(r)) : 0);
-    else if (r && r.wait && !rec.loose && r.idle + quiet >= SET.hour * 1000) { let_go(at, id, rec); db('patch', path, { loose: true, 'run/loose': true }); }
+    if (!rec || rec.over) db('delete', base + 'due/' + id); else if (rec.owes !== undefined) close(at, id, rec);
+    else if (quiet > (rec.loose ? HALFDAY : SET.dark * 1000)) close(at, id, rec, 'dark', r ? Math.min(SET.most, now_owes(r)) : 0);
+    else if (r && r.wait && !rec.loose && r.idle + quiet >= SET.hour * 1000) { let_go(at, rec); db('patch', path, { loose: true, 'run/loose': true }); }
   } catch (x) { console.error(x && x.stack || x); }            // the next time, then
 }
 
@@ -426,7 +374,6 @@ function owed() {
 
 /* ---------- every hour, by a time trigger ---------- */
 function beat() {
-  cheaper();
   if (prop('STRIPE_KEY')) overdue(''); if (prop('TEST_KEY')) overdue('trial/');
   for (const what of ['fares', 'tips']) for (const [k, v] of Object.entries(db('get', what) || {})) if (Date.now() - (v.at || 0) > 400 * 86400000) db('delete', what + '/' + k);        // the ticks are kept longer than any bank lets a charge be disputed
   for (const [k, v] of Object.entries(db('get', 'trial/fares') || {})) if (v.over && Date.now() - (v.at || 0) > 7 * 86400000) db('delete', 'trial/fares/' + k);
@@ -476,6 +423,6 @@ function day() {
 function tidy() { db('delete', 'trial'); console.log('done'); }
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, live, ready, db, lit, door, krewe, market, dearer, leaves, cheaper, secret, sign, drawTail, price, stripe, settled, look, holding, charge, allow, ride, span, share, half, now_owes, falls, finish, meet, step, place, chariot, picked, view, where, end, close, let_go, settle, today, coin, noted, study, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, rehearse, locks, day, tidy, mark];
+  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, live, ready, db, lit, door, krewe, market, dearer, secret, sign, drawTail, price, stripe, settled, look, holding, charge, allow, ride, span, share, half, now_owes, falls, finish, meet, step, place, chariot, picked, view, where, end, close, let_go, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, rehearse, locks, day, tidy, mark];
   return sha((all.map(String).join('') + JSON.stringify([SET, DB, SITE, KREWE, HALFDAY, NOW, CARDS]) + ID).replace(/\s+/g, '')).slice(0, 12);
 }
