@@ -4,7 +4,8 @@
    around.js has Jefferson, St. Bernard and the numbers that city.js hasn't got. It is fetched
    only when find() gets a second argument and an address or a corner isn't surely in the city's
    lists. Until it's here find() says null, and then calls that argument to be asked again.
-   farther() fetches it at once: a promise while something typed is waiting for it, or null.
+   farther() fetches it at once: a promise while something typed is waiting for it, or for the open
+   map, or null.
      find('chartres & frenchmen')  ->  { name, lat, lng }
      find('2405 port st')          ->  { name, lat, lng }, worked out between known house numbers
      find('canal and carrollton')  ->  { name, lat, lng }, where the two lines of houses cross
@@ -46,8 +47,12 @@ function town_in(text) {
 function find(text, again) {
   const xy = spot_in(text); if (xy) return xy;
   const f = finder ??= read_lists(), l = local_lists(); if (l && l.away && (l.sure(text) || !f(text))) { const b = l(text); if (b) return b; }
-  const o = in_town(text, again, f); return !o && l && !far_asks.has(again) ? l(text) : o;
+  const o = in_town(text, again, f); if (far_asks.has(again) || (o && !(o.line && f.exact(text)))) return o;
+  /* No list has it, or only its street without that number. The open map may: around the phone, or along that street. */
+  const b = l && l(text); if (b && !b.line && (!o || l.sure(text))) return b;
+  if (again && typeof streets !== 'undefined' && !wider && f.exact(text) && (o || l)) { const w = streets.wide(o && o.line); if (w) (wider = w.then(() => { wider = null; })).then(again); } return o || b;
 }
+let wider = null;
 function in_town(text, again, f) {
   const a = f(text); if (!again) return a; const t = town_in(text); if (!t && (f.sure(text) || !f.exact(text))) return a;
   if (far_lists) { const b = far_lists(t ? t.rest : text, t && t.town); if (t) return b && !b.line ? b : null; return b && !b.line && (!a || a.line || far_lists.sure(text)) ? b : a; }
@@ -56,7 +61,7 @@ function in_town(text, again, f) {
 }
 const PLACES_AT = typeof document === 'object' && document.currentScript ? document.currentScript.src : '';
 function farther() {
-  if (far_fetch || !far_asks.size) return far_fetch;
+  if (far_fetch || !far_asks.size) return far_fetch || wider;
   clearTimeout(far_soon);
   return far_fetch = new Promise(done => {
     const s = document.createElement('script'), end = () => { clearTimeout(slow); if (far_fetch === null) return; if (typeof AROUND === 'object') far_lists = read_lists(AROUND); else far_missed = Date.now(); far_fetch = null; const l = [...far_asks]; far_asks.clear(); done(); for (const f of l) f(); };

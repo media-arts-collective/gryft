@@ -2,6 +2,8 @@
    same map as the picture on the page. It is asked for a square of the map about two kilometres wide,
    which says less about where somebody is than the picture does. Everything else is worked out here.
      streets.at(spot)          a promise: true once that square is read, false when it can't be had
+     streets.wide(spots)       fetches the squares that these are in, eight at most. Without spots it's the
+                               two kilometres around the last at(). A promise, or null: nothing to fetch
      streets.lists()           what places.js reads: { corners, lines, home }, of every square read so far
      streets.town(spot, far)   a promise: the nearest town, { name, lat, lng }, or null
      streets.way(a, b)         the way on foot, { dist, path, short }, or null. path is spots in order,
@@ -87,8 +89,12 @@ const streets = (() => {
   }
   /* The squares within r metres of a spot. */
   function round(p, r) { const x = X(p), y = Y(p), d = r / unit(p.lat), l = []; for (let a = Math.floor((x - d) / SIDE); a <= Math.floor((x + d) / SIDE); a++) for (let b = Math.floor((y - d) / SIDE); b <= Math.floor((y + d) / SIDE); b++) l.push([a, b]); return l; }
-  const at = p => Promise.all(round(p, 120).map(([a, b]) => fetch_square(a, b))).then(l => l.some(Boolean));
+  let last_at = null; const at = p => (last_at = p) && Promise.all(round(p, 120).map(([a, b]) => fetch_square(a, b))).then(l => l.some(Boolean));
   const ready = () => [...squares.values()].filter(s => s.q).map(s => s.q);
+  function wide(spots) {
+    const l = new Map(); for (const p of spots || []) for (const q of round(p, 60)) l.set(q.join(' '), q); if (!spots && last_at) for (const q of round(last_at, 2000)) l.set(q.join(' '), q);
+    const go = [...l].filter(([k]) => !(squares.get(k) || {}).q && !missed.has(k)).slice(0, 8); return go.length ? Promise.all(go.map(([, [x, y]]) => fetch_square(x, y))) : null;
+  }
   let made = null;
   function lists() {
     if (made) return made; const by = new Map(), corners = new Map(), l = ready(); if (!l.length) return null;
@@ -168,5 +174,5 @@ const streets = (() => {
     for (let k = 0; k <= Math.min(d, 5000); k += 700) add({ lat: a.lat + (b.lat - a.lat) * k / (d || 1), lng: a.lng + (b.lng - a.lng) * k / (d || 1) }, 200);
     let wait = false; for (const [k, [x, y]] of need) { if (!(squares.get(k) || {}).q) { const again = missed.has(k); fetch_square(x, y); if (squares.has(k) && !again) wait = true; } } return wait;
   }
-  return { at, lists, town, way, busy, get count() { return count; }, test: { read, square, sides, build, ready } };
+  return { at, wide, lists, town, way, busy, get count() { return count; }, test: { read, square, sides, build, ready } };
 })();
