@@ -33,7 +33,8 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 .go{margin:0;min-height:58px;border-radius:14px;background:var(--ink);font-weight:700;font-size:22px}
 /* Beside Ride: the box to tick, and the word that unfolds the terms. */
 #press{display:flex;align-items:center;gap:14px}#press .go{flex:1 1 auto;width:auto}#agree{flex:none;display:flex;align-items:center;gap:10px;border-radius:10px}#to #tick{position:static;flex:none;width:32px;height:32px;margin:0;padding:0;border-radius:0;box-shadow:none;accent-color:var(--ink)}
-#toc{display:flex;align-items:center;gap:7px;min-height:58px;font-weight:500;font-size:17px;color:var(--quiet)}#toc svg{width:13px;transition:transform .2s}#toc[aria-expanded=true] svg{transform:rotate(180deg)}#agree.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
+#toc{display:flex;align-items:center;gap:7px;min-height:58px;font-weight:500;font-size:17px;color:var(--quiet)}#toc svg{width:13px;transition:transform .2s}#toc[aria-expanded=true] svg{transform:rotate(180deg)}#joining{display:flex;align-items:center;gap:10px}#joining[hidden]{display:none}#to #join{position:static;flex:none;width:32px;height:32px;margin:0;padding:0;border-radius:0;box-shadow:none;accent-color:var(--ink)}#what{min-height:44px;font-weight:500;font-size:17px;color:var(--quiet)}#study{width:100%;max-width:640px;margin:0 auto;padding:18px 22px 4px;font-size:15px;line-height:1.45}#study h2{font-size:19px;margin:0 0 8px}#study p{margin:0 0 10px}html:not(.asking) :is(#study,#joining){display:none}
+#agree.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
 #terms{position:static;inset:auto;z-index:auto;width:100%;max-width:640px;margin:0 auto;overflow:visible;padding:26px 22px 48px;font-size:15px;line-height:1.45;user-select:text;-webkit-user-select:text}
 #terms h1{font-size:24px;line-height:1.15;margin:0 0 14px}#terms h2{font-size:19px;margin:26px 0 8px}#terms p{margin:0 0 10px;overflow-wrap:anywhere}#terms ul{margin:0 0 12px;padding-left:22px;list-style:none}#terms .box{margin:16px 0;padding:16px 16px 6px;border:4px solid var(--ink);border-radius:14px}#terms .box h2{margin-top:0}
 .go.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
@@ -90,6 +91,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 <script src="lib/terms.js?3"></script>
 <script src="lib/terms-paid.js?5"></script>
 <script src="lib/till.js?3"></script>
+<script src="lib/study.js?1"></script>
 <script>
 'use strict';
 {
@@ -184,7 +186,7 @@ $('to').onsubmit = async e => {
     if (!bank) return; agreed = terms.v; order.way = { from: pair(s), goal: pair(to), ...(dot && { typed: true }) };                       // press() first of all, or Apple Pay won't open
     r = await bank.press();
     if (!r) return; if (r.shut || (r.terms && !r.price && !r.ok)) { location.reload(); return; } if (r.used) { order.id = newId(); mark($('go')); return; } if (r.price && !r.ok) { new_deal(r); return; }      // the price had run out: here's the new one, and Ride is pressed again
-    if (!r.ok) return;
+    if (!r.ok) return; study_keep(r.code);
     note('gryft.rides', JSON.stringify([...parse('gryft.rides', []), id].slice(-50))); offer = { cents: deal.price, tail: r.tail }; shut_bank();
   }
   $('where').blur(); $('dest').blur();
@@ -196,7 +198,8 @@ $('tick').onchange = () => $('agree').classList.remove('no');
 /* ---------- the server ---------- */
 const parse = (k, or) => { try { return JSON.parse(got(k)) ?? or; } catch { return or; } };
 const order = { id: newId() }; let bank = null, agreed = '';      // order: the name of the next ride. An answer that got lost, and the same name is asked again, so nobody pays twice
-function be(m) { mode = m; const c = document.documentElement.classList; c.toggle('paid', m === 'krewe' && !!deal && !deal.free); c.toggle('waiting', m === 'waiting'); if (m !== 'krewe') { deal = null; shut_bank(); } draw(); }
+function be(m) { mode = m; const c = document.documentElement.classList; c.toggle('paid', m === 'krewe' && !!deal && !deal.free); c.toggle('waiting', m === 'waiting'); if (m !== 'krewe') { deal = null; shut_bank(); } study.show(deal && !deal.free ? deal.study : null); draw(); }
+const study = study_box({ before: $('press'), under: $('terms') });      // the price study has its own box, see lib/study.js
 function shut_bank() { if (bank && bank.close) bank.close(); bank = null; }
 /* Asked once, when the page opens. Whatever goes wrong, it's the pretend ride. */
 async function knock() {
@@ -208,7 +211,7 @@ async function knock() {
 }
 /* The card form holds the price on the screen, and no more. A free ride has no form, and Ride only asks. */
 async function open_bank() {
-  bank = await till({ key: deal.key, cents: deal.price, held: true, free: deal.free, box: $('bank'), no: $('no'), button: $('go'), send: token => server('ride', { id: order.id, krewe: got('gryft.krewe'), agreed, price: deal.price, tail: deal.tail, until: deal.until, sig: deal.sig, ...order.way, ...(token && { token, cents: deal.price }) }) });
+  bank = await till({ key: deal.key, cents: deal.price, held: true, free: deal.free, box: $('bank'), no: $('no'), button: $('go'), send: token => server('ride', { id: order.id, krewe: got('gryft.krewe'), agreed, joined: study.joined(), price: deal.price, tail: deal.tail, until: deal.until, sig: deal.sig, ...order.way, ...(token && { token, cents: deal.price }) }) });
 }
 function new_deal(d) { const other = !d.free !== !deal.free; deal = d; draw_offer(); if (!other) { bank.set(d.price); return; } shut_bank(); be('krewe'); open_bank().catch(() => location.reload()); }
 /* ---------- the terms ---------- */
