@@ -1,6 +1,6 @@
 # Gryft Lux for members
 
-A member opens `gryft.kreweofvaporwave.com/lux/`, types their email and presses Send. If they are in good standing, they get a mail with a link of their own. The link marks the phone that opens it. A marked phone sees the real chariot any time, and rides free.
+A member opens `gryft.kreweofvaporwave.com/lux/`, types their email and presses Send. If they are in good standing, they get a mail with a link of their own. The mail says in a few words what it is and who it's from, because a mail that was only a link went to spam. The link marks the phone that opens it. A marked phone sees the real chariot any time, and rides free.
 
 Somebody who isn't in good standing goes on to `/pedal/#dues` instead: Pay your dues, and the button that opens the email to pedal. The code and its log call that the dues page. Until December 30, 2026 it was the $100 page, which is still on, but nothing leads there. So whoever types an email can tell from that whether it's in good standing. That's the krewe's choice. The page says nothing more, such as a name.
 
@@ -25,7 +25,7 @@ One private Google Sheet that the krewe keeps, in the account that owns the Fire
 
 ## The emails that aren't on the list
 
-Whoever types an email that isn't in good standing is kept in the same private sheet, on a page of its own, `Not on the list`: the email, and when it was typed last. The script makes that page, and fills it every ten minutes.
+Whoever types an email that isn't in good standing is kept in the same private sheet, on a page of its own, `Not on the list`: the email, and when it was typed last, in New Orleans time. The script makes that page, and fills it every ten minutes.
 
 - One line for each email. A link that was mailed, an email the script isn't sure about, and anything that isn't a plain email are never kept.
 - Fifty new ones in ten minutes at most, and a thousand lines in all. More aren't kept.

@@ -107,13 +107,16 @@ function mail(q) {
   if (!dues(n)) return { no: true };
   save(email, n); return { dues: true };
 }
+/* A mail that was only a link, with a long code in it, went to spam on December 30, 2026. So it says what
+   it is, who asked and who it's from. */
 function send(email, n) {
   const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return { ok: true };       // five are in there already
   if (prop('MAIL') !== 'yes') { console.log('MAIL is off, so a link was not mailed.'); return { no: true }; }
   if (MailApp.getRemainingDailyQuota() <= SET.spare) throw new Error('no mails left for today');
   const code = n + random().slice(0, 32);
   db('patch', 'lux/people/' + n + '/links', { [sha(code)]: NOW });
-  try { MailApp.sendEmail({ to: email, name: 'Gryft', subject: 'Gryft Lux', body: PAGE + '#me=' + code }); } catch (x) { db('delete', 'lux/people/' + n + '/links/' + sha(code)); throw x; }
+  const at = PAGE + '#me=' + code, words = l => ['Hi,', 'Here is the Gryft Lux link you asked for:', l, 'It works for 24 hours. If you didn\'t ask for it, you can ignore this email.', 'Krewe of Vaporwave'];
+  try { MailApp.sendEmail({ to: email, name: 'Gryft', subject: 'Your Gryft Lux link', body: words(at).join('\n\n'), htmlBody: words('<a href="' + at + '">Open Gryft Lux</a>').map(x => '<p>' + x + '</p>').join('') }); } catch (x) { db('delete', 'lux/people/' + n + '/links/' + sha(code)); throw x; }
   return { ok: true };
 }
 /* Nobody is asked for money by mistake: the list was read well within the hour, somebody is on it,
@@ -147,7 +150,7 @@ function put_down() {
   for (const k of asks) {
     const [email, when] = JSON.parse(all[k]), e = box(email); let row = at[e];
     if (!row && last <= SET.most) { row = at[e] = ++last; sheet.getRange(row, E + 1).setValue(email); }
-    if (row) sheet.getRange(row, T + 1).setValue(new Date(when)).setNumberFormat('yyyy-mm-dd hh:mm'); else console.log(SET.kept + ' is full, so an email was not kept.');
+    if (row) sheet.getRange(row, T + 1).setValue(Utilities.formatDate(new Date(when), 'America/Chicago', 'yyyy-MM-dd HH:mm')).setNumberFormat('yyyy-mm-dd hh:mm'); else console.log(SET.kept + ' is full, so an email was not kept.');
   }
   SpreadsheetApp.flush();
   locked(() => { for (const k of asks) if (prop(k) === all[k]) props().deleteProperty(k); });       // typed again meanwhile: it stays for the next time
