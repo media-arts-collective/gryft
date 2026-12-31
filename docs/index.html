@@ -33,7 +33,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 .go{margin:0;min-height:58px;border-radius:14px;background:var(--ink);font-weight:700;font-size:22px}
 /* Beside Ride: the box to tick, and the word that unfolds the terms. */
 #press{display:flex;align-items:center;gap:14px}#press .go{flex:1 1 auto;width:auto}#agree{flex:none;display:flex;align-items:center;gap:10px;border-radius:10px}#to #tick{position:static;flex:none;width:32px;height:32px;margin:0;padding:0;border-radius:0;box-shadow:none;accent-color:var(--ink)}
-#toc{display:flex;align-items:center;gap:7px;min-height:58px;font-weight:500;font-size:17px;color:var(--quiet)}#toc svg{width:13px;transition:transform .2s}#toc[aria-expanded=true] svg{transform:rotate(180deg)}html.agreed :is(#agree,#terms){display:none}#agree.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
+#toc{display:flex;align-items:center;gap:7px;min-height:58px;font-weight:500;font-size:17px;color:var(--quiet)}#toc svg{width:13px;transition:transform .2s}#toc[aria-expanded=true] svg{transform:rotate(180deg)}html.agreed :is(#agree,#terms){display:none}html.lux #tick{display:none}#agree.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
 #terms{position:static;inset:auto;z-index:auto;width:100%;max-width:640px;margin:0 auto;overflow:visible;padding:26px 22px 48px;font-size:15px;line-height:1.45;user-select:text;-webkit-user-select:text}
 #terms h1{font-size:24px;line-height:1.15;margin:0 0 14px}#terms h2{font-size:19px;margin:26px 0 8px}#terms p{margin:0 0 10px;overflow-wrap:anywhere}#terms ul{margin:0 0 12px;padding-left:22px;list-style:none}#terms .box{margin:16px 0;padding:16px 16px 6px;border:4px solid var(--ink);border-radius:14px}#terms .box h2{margin-top:0}
 .go.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
@@ -97,7 +97,7 @@ s{margin-right:.35em;font-weight:500;color:var(--quiet);text-decoration-thicknes
 <script src="lib/streets.js?1"></script>
 <script src="lib/places.js?5"></script>
 <script src="lib/here.js?4"></script>
-<script src="lib/terms-paid.js?6"></script>
+<script src="lib/terms-paid.js?7"></script>
 <script src="lib/till.js?3"></script>
 <script>
 'use strict';
@@ -234,7 +234,7 @@ const AGREED = 'gryft.agreed' + (LUX ? '.lux' : ''); let terms = KREWE_TERMS, sh
 const name_of = t => { let a = 0x811c9dc5, b = 5381; for (const c of t) { a = Math.imul(a ^ c.codePointAt(0), 16777619) >>> 0; b = Math.imul(b, 33) + c.codePointAt(0) >>> 0; } return a.toString(16) + b.toString(16); };
 const named_so = n => { if (n !== shown_terms) $('tick').checked = false; shown_terms = n; document.documentElement.classList.toggle('agreed', said_yes === n); };
 const agree = () => { note(AGREED, said_yes = shown_terms); document.documentElement.classList.add('agreed'); };
-function draw_terms(T) { if (LUX) { $('named').textContent = T.title; $('says').replaceChildren(...LUX_TERMS.map(t => el('p', t, [t]))); named_so($('terms').textContent); return; } T = charged(terms = T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
+function draw_terms(T) { if (LUX) { $('named').textContent = T.title; $('says').replaceChildren(...LUX_TERMS.map(t => el('p', t, [t]))); named_so($('terms').textContent); return; } terms = T; const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
   $('named').textContent = T.title; $('says').replaceChildren(...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last));
   named_so(terms.v + ' ' + name_of($('terms').textContent)); }
 draw_terms(KREWE_TERMS);
