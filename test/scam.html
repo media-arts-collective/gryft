@@ -25,7 +25,8 @@ async function phone({ map = false, acc = 8, says = 1, slow = 0, at = null, stor
   w.document.open(); w.document.write(src); w.document.close();
   await new Promise(r => { if (w.document.readyState === 'complete') r(); else w.addEventListener('load', r); }); await sleep(600);
   const $ = q => w.document.querySelector(q);
-  return Object.assign(P, { $, f, shown: q => !!$(q) && $(q).getClientRects().length > 0, ride: () => JSON.parse(store[page === '' ? 'gryft.scam' : 'gryft.free'] || 'null'), type(q, t) { const b = $(q); b.focus(); b.value = t; b.dispatchEvent(new w.Event('input')); b.blur(); const k = $('#tick'); if (q === '#dest' && k && !k.checked) k.click(); }, buttons: () => [...w.document.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).join(), bill: () => [...w.document.querySelectorAll('#bill span:not(.frac):not(.bar)')].map(e => e.textContent.trim()).filter(Boolean).join(' ') });
+  return Object.assign(P, { $, f, shown: q => !!$(q) && $(q).getClientRects().length > 0, ride: () => JSON.parse(store[page === '' ? 'gryft.scam' : 'gryft.free'] || 'null'), type(q, t) { const b = $(q); let left = 0; b.addEventListener('blur', () => { left = 1; }, { once: true }); b.focus(); b.value = t; b.dispatchEvent(new w.Event('input')); b.blur(); if (!left) b.dispatchEvent(new w.Event('blur'));      /* a window behind others gets no blur of its own */
+    const k = $('#tick'); if (q === '#dest' && k && !k.checked) k.click(); }, buttons: () => [...w.document.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).join(), bill: () => [...w.document.querySelectorAll('#bill span:not(.frac):not(.bar)')].map(e => e.textContent.trim()).filter(Boolean).join(' ') });
 }
 const HOME = [29.96335, -90.05795];
 /* Every word on the screen, without the terms, numbers and the street names in the boxes. */
