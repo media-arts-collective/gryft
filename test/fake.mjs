@@ -131,8 +131,11 @@ export class Phone {
   tap(q) { if (!this.shown(q)) throw new Error('not on screen: ' + q); if (!this.$(q).disabled) this.$(q).click(); }
   type(q, t) { this.$(q).value = t; }
   // rider
-  get rider() { if (this.went === 'tip/') return 'Tip'; if (!this.shown('#ride')) return 'Ride form'; const s = this.$('#ride').dataset.state; return s === 'on' ? 'Tip' : s === 'wait' ? 'Waiting' : this.$('#view').classList.contains('lost') ? 'Gray map' : 'Map'; }      // where a member's page stands. Waiting: no chariot is out. Gray map: its place is old
-  async ride(where, to = 'Royal & Piety') { if (!this.frame) await this.open('lux/'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); if (this.$('#dest') && !this.$('#dest').value) this.type('#dest', to); await when(() => !this.$('#go').disabled); this.tap('#go'); }
+  /* Where a member's page stands. Lead: no chariot is out, so the way leads to the destination. Map: it's out, and the pickup. */
+  get rider() { if (this.went === 'tip/') return 'Tip'; if (!this.shown('#ride')) return 'Ride form'; return { lead: 'Lead', come: 'Map', on: 'On board', over: 'Over' }[this.$('#ride').dataset.state]; }
+  ready() { return when(() => !this.$('html').classList.contains('waiting') && !this.$('#go').disabled, 30); }      // the server has answered, and Ride can be pressed
+  async cancel() { this.tap('#hail'); await sleep(.7); this.tap('#yes'); }
+  async ride(where, to = 'Royal & Piety') { if (!this.frame) await this.open('lux/'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); if (this.$('#dest') && !this.$('#dest').value) this.type('#dest', to); await this.ready(); this.tap('#go'); }
   // driver
   get driver() { for (const p of ['login', 'idle', 'riding']) if (this.shown('#' + p)) return p === 'riding' ? this.$('#state').getAttribute('aria-label') : p; }
   async pickup(q = '.pin.hail') { this.$(q).click(); await sleep(1); this.$(q).click(); }         // two presses on the rider

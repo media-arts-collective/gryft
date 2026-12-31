@@ -292,7 +292,7 @@ function where(q, at) {
   if (!rec || (!rec.held && !rec.over)) return { ok: true, over: 'gone', cost: 0, paid: 0 };
   if (rec.over) return view(rec); if (rec.owes !== undefined) return close(at, q.id, rec);
   const r = rec.run, now = Date.now(), car = chariot(q.car, at), hit = picked(q, at, q.id, rec), OLD = 20000;
-  if (rec.lux && q.door !== rec.door && !at.base && luxe(q.door)) rec.door = q.door;       // the members' place got a new name
+  if (rec.lux && q.door !== rec.door && !at.base && luxe(q.door)) { gone(rec, q.id); rec.door = q.door; }       // the members' place got a new name
   const l = (Array.isArray(q.trail) ? q.trail : []).filter(f => Array.isArray(f) && place({ lat: f[0], lng: f[1] }) && f[3] >= 0).slice(-60).sort((a, b) => b[3] - a[3]);
   if (l.length) r.typed = null;                               // the phone knows now where it is
   for (const f of l) step(r, now - f[3], { ...place({ lat: f[0], lng: f[1] }), acc: f[2] >= 0 ? +f[2] : 999 }, at.base && f.length > 5 ? place({ lat: f[4], lng: f[5] }) : f[3] < OLD ? car : undefined);
@@ -315,8 +315,11 @@ function end(q, at) {
 function close(at, id, rec, how, cost) {
   const path = at.base + 'fares/' + id;
   const f = how ? locked(() => { const f = db('get', path); if (f.over || f.owes !== undefined) return f; const n = { owes: cost, how, cost, ...(rec.run && { run: rec.run }) }; db('patch', path, n); return { ...f, ...n }; }) : rec;
+  if (how) gone(rec, id);
   return view(f.over ? f : { ...f, over: true, paid: settle(at, id, f) });
 }
+/* The driver's page shows them no more, also when their phone can't say so itself. */
+const gone = (rec, id) => { if (rec.door) db('delete', 'riders/' + rec.door + '/' + id); };
 /* Takes what is owed out of the hold, and the rest is let go. Under fifty cents all of it is, since
    Stripe takes no less. The payment says which day it was and who drove, so that they can be paid. */
 function settle(at, id, rec) {
@@ -464,6 +467,6 @@ function always() {
 function tidy() { db('delete', 'trial'); console.log('done'); }
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, live, ready, db, lit, door, rider, luxe, market, dearer, leaves, cheaper, secret, sign, drawTail, price, stripe, settled, look, holding, charge, allow, ride, span, share, half, now_owes, falls, finish, meet, step, stands, place, chariot, picked, view, where, end, close, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, rehearse, locks, always, tidy, mark];
+  const all = [props, prop, hex, sha, locked, dice, doGet, doPost, answer, live, ready, db, lit, door, rider, luxe, market, dearer, leaves, cheaper, secret, sign, drawTail, price, stripe, settled, look, holding, charge, allow, ride, span, share, half, now_owes, falls, finish, meet, step, stands, place, chariot, picked, view, where, end, close, gone, settle, overdue, refund, cut, drawLoot, driverOf, tip, owed, beat, start, rehearse, locks, always, tidy, mark];
   return sha((all.map(String).join('') + JSON.stringify([SET, DB, SITE, KREWE, HALFDAY, NOW, CARDS]) + ID).replace(/\s+/g, '')).slice(0, 12);
 }
