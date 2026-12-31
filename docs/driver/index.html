@@ -9,7 +9,7 @@
 <link rel="icon" href="../lib/logo.svg">
 <link rel="stylesheet" href="../lib/leaflet.css">
 <link rel="stylesheet" href="../lib/gryft.css?11">
-<style>#money.sign{margin-bottom:0;color:#d3124a}</style>
+<style>#money.sign{margin-bottom:0;color:#d3124a}#who{flex:1 1 auto}#who span{display:block}#who #goal{display:flex;align-items:baseline;gap:9px;overflow-wrap:anywhere}#goal::before{content:"";flex:none;width:13px;height:13px;border-radius:2px;background:var(--ink)}</style>
 </head>
 <body>
 <main id="view">
@@ -33,7 +33,7 @@
   </section>
 
   <section class="card" id="riding" hidden>
-    <div class="row"><div class="live" id="state" role="img"></div><span id="away" role="status"></span><button id="home" type="button" aria-pressed="false" aria-label="Hide the chariot near this spot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11L12 3.500 21 11M5.500 9.500V20H18.500V9.500M10 20V14H14V20"/></svg></button></div>
+    <div class="row"><div class="live" id="state" role="img"></div><div id="who"><span id="away" role="status"></span><span id="goal" role="status" hidden></span></div><button id="home" type="button" aria-pressed="false" aria-label="Hide the chariot near this spot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11L12 3.500 21 11M5.500 9.500V20H18.500V9.500M10 20V14H14V20"/></svg></button></div>
     <div id="asks"></div>
     <button class="go quiet" id="stop" type="button">Stop</button>
   </section>
@@ -273,12 +273,14 @@ addEventListener('pointerdown', () => { if (riding) awake(); });      // an iPho
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (riding) { awake(); send(); look(); } });
 
 /* ---------- 5. the screens ---------- */
-let map = null, chariot = null, pins = {}, follow = true;
+let map = null, chariot = null, pins = {}, endPin = null, follow = true;
 const old = h => clock - h.at > FADE;                        // both by the database's clock
 const words = h => String(h.place || '').slice(0, 40);
+/* Where the chosen rider wants to go: its words, and its spot if their page knew it. Krewe riders and older requests have none. */
+const goal = () => { const t = (hails[chosen] || {}).to; return t && t.name ? t : null; }, goal_at = () => { const t = goal(); return t && typeof t.lat === 'number' ? t : null; };
 /* Keeps the chariot in view, and any rider within a 25 minute pull. */
 function frame() {
-  const near = Object.values(hails).filter(h => metres(h, here) < 1500);
+  const near = [...Object.values(hails), goal_at()].filter(h => h && metres(h, here) < 1500);
   if (near.length) map.fitBounds(L.latLngBounds([here, ...near]), { paddingTopLeft: [60, 90], paddingBottomRight: [60, 70], maxZoom: 17 });
   else map.setView(here, 16, { animate: !calm });
 }
@@ -289,7 +291,7 @@ function draw() {
   $('trouble').hidden = !blocked; sign('trouble', 'Location off');
   if (page === 'idle') { early(); if (!switching) see_switch(); }
   $('start').disabled = ending;
-  if (!riding) { if (chariot) chariot.forget(); for (const p of Object.values(pins)) p.remove(); pins = {}; return; }
+  if (!riding) { if (chariot) chariot.forget(); for (const p of Object.values(pins)) p.remove(); pins = {}; if (endPin) endPin.remove(); endPin = null; return; }
 
   if (!map) { map = makeMap(); chariot = makeChariot(map, SEND); lookAround(map, to => { follow = to; if (to) draw(); }); map.on('click', () => { chosen = null; draw(); }); }
   map.invalidateSize();
@@ -307,6 +309,8 @@ function draw() {
   $('view').className = state === 'Live' ? '' : 'bad';
   sign('state', state); $('home').setAttribute('aria-pressed', !!home); $('state').classList.toggle('home', at_home()); $('home').classList.toggle('on', !!home);
   const h = hails[chosen]; say('away', h && typeof h.lat === 'number' ? words(h) || nearest(h) : '');
+  const t = goal(), g = goal_at(); $('goal').hidden = !t; say('goal', t ? String(t.name).slice(0, 40) : '');
+  if (g) { endPin ||= L.marker(g, { icon: pin('end'), interactive: false, keyboard: false }).addTo(map); endPin.setLatLng(g); } else if (endPin) { endPin.remove(); endPin = null; }
   /* Typed places. Anyone can write one, so it is only ever shown as plain text. */
   const typed = Object.entries(hails).filter(([, h]) => typeof h.lat !== 'number'), key = JSON.stringify(typed.map(([id, h]) => [id, words(h), old(h), id === chosen]));
   if (key !== $('asks').dataset.key) {
