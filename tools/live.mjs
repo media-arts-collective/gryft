@@ -1,7 +1,7 @@
-/* Real charging, and real rides, on or off for the whole site.
+/* The server that runs the rides, and what the driver sees, on or off for the whole site.
      node tools/live.mjs https://script.google.com/macros/s/.../exec    the pages use that server
-     node tools/live.mjs off                                            nobody is charged
-     node tools/live.mjs rides on      krewe phones see the real chariot, and the driver sees who pressed Ride
+     node tools/live.mjs off                                            nobody can ride
+     node tools/live.mjs rides on      the driver sees who pressed Ride
      node tools/live.mjs rides off
    Changes config.js and the first lines of the pages, which say who they may talk to. Then a pull
    request, and tools/publish.mjs. Even with a server, nobody can be charged without OPEN in the

@@ -9,14 +9,14 @@ window.GRYFT = {
   database: 'https://gryft-afb35-default-rtdb.firebaseio.com',   // https://something.firebaseio.com or ...firebasedatabase.app
   webKey: 'AIzaSyCg9ETL7UsXwATeHdzJqUQYeMYsLIhCkzw',     // used by the driver page only
 
-  /* Gryft's server, an address that starts with https://script.google.com/macros/s/. While it is
-     empty, everybody gets the pretend ride and nobody can be charged. The pretend ride's price is in
-     lib/surge.js, and a real one comes from the server. Put the address in and take it out with
-     tools/live.mjs, which also opens and shuts the two pages for it, and for Stripe. */
+  /* Gryft's server, an address that starts with https://script.google.com/macros/s/. It
+     runs every ride, paid ones and Lux, and has the price. While it is empty nobody can ride. Put the
+     address in and take it out with tools/live.mjs, which also opens and shuts the two pages for it,
+     and for Stripe. */
   server: 'https://script.google.com/macros/s/AKfycbx4D5voJQ5DNa5-rBA2tqto3-0y-WDgALvHm2L-DjvjaVOxZ4ea3_4HG2xfrBAhXDRh/exec',
 
-  /* Real rides, for phones that opened the krewe link: after Ride the driver sees where they are, and
-     can pick them up. false: nothing leaves the phone. tools/live.mjs rides on. */
+  /* After Ride the driver sees where the rider is, and can pick them up. false: the driver sees nobody.
+     tools/live.mjs rides on. */
   rides: true,
 
   /* Gryft Lux for members in good standing: the server in server/lux/, an address like the one above, and

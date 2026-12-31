@@ -2,35 +2,41 @@
 
 A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders request the chariot and see it on a map once it's out. The driver logs in and shares the chariot's location.
 
-**The site charges nobody.** One word, one press, three pages. The first page looks like any ride app: where you are, where you're going, a price, Ride. What it really is stands only in the terms, folded away beside Ride, with a box to tick before Ride works. On page 2 a driver is on the way: the chariot on its map isn't real and never arrives, the clock runs later, and the pickup spot walks you to where you're going, one safe street corner at a time. The price falls with the walk, to $0.00 at the end of it. Canceling costs the full price, and it asks first, with the price. Page 3 is a pretend loot box that opens by itself. What you type stays on the phone, and so does where you are. The pages' first lines say which servers the browser may reach at all, and at `/free` that is none. The same ride with the joke out in the open, a burst, a hand and a crossed out price, is at `/free`.
+**One kind of ride.** One word, one press, three pages. The first page looks like any ride app: where you are, where you're going, a price, Ride. What it really is stands only in the terms, folded away beside Ride, with a box to tick before Ride works. After that the server runs the ride (`server/Code.gs`), and the page shows what it says. With a chariot out, the chariot is the pickup location. With none out, the app leads you to where you're going, one spot at a time, and getting there is free. Canceling never is. At the end, and after a cancel, a loot box opens by itself. It only asks.
 
-**The pickup box fills itself in** with the nearest address, worked out on the phone from the lists in `docs/lib/`, all over New Orleans (`docs/lib/here.js`). Anywhere else the names and numbers come out of OpenStreetMap's vector map (`docs/lib/streets.js`): the page asks it for a square about two kilometres wide, less than the picture of the map already gives away, and works out the rest itself. The position goes nowhere. Every answer of the phone counts, the sharper ones more, so the spot settles. Within 50 metres it's a house number, within 3 km a corner or a block. Rougher than that a pretend ride gets the name of the town, and any other page leaves the box empty, its dot crossed out. An empty box asks again when it's tapped, and so does Ride. A ride can start and end anywhere, at any distance.
+Two kinds of phones ride, and the ride is the same for both:
 
-**The walk.** From the French Quarter to the Industrial Canal it goes by the corners in `docs/lib/corners.js`, checked for rails and water. Everywhere else it goes by the open map's streets and footpaths: no motorway, no way that says no walking, no long bridge meant for cars, no stop beside rails. With no answer from the map there is no way on the screen, and a typed ride's dot goes straight.
+- One that opened the krewe link. It pays: the price on the screen is held on a card when Ride is pressed.
+- A member's, at `/lux/`. It costs $0: the price is struck out beside $0.00, and there's no card. Only the server decides that.
 
-**Standing still.** While there's a way to go the ride says "Head to the pickup location". After a minute on one spot away from it, a pop-up counts down: "Ride will automatically cancel in 60s". 25 metres on, or at the spot, it's gone. At zero a pretend ride is canceled, as by Cancel. A paid ride never is, and nothing is charged: the pop-up goes and the minute starts again. A phone that isn't sharp, or hasn't said where it is lately, or was asleep, isn't told. Nobody knows whether a rider with a typed start walks, so in a pretend ride their dot plays it: it stands, is told, and walks on, at the start and every 400 metres. In a paid ride with a typed start it never shows.
+Any other phone goes to the box for an email, `/lux/in/`, and is never charged. The joke out in the open, for anyone, is at `/free`: every price there is pretend, and what you type stays on the phone.
 
-**Cancel** asks "Are you sure?", and what it costs stands on the button that does it: the server's price in a paid ride, the starting price in a pretend one. Where canceling is free, like in Lux, it asks nothing.
+**The pickup box fills itself in** with the nearest address, worked out on the phone from the lists in `docs/lib/`, all over New Orleans (`docs/lib/here.js`). Anywhere else the names and numbers come out of OpenStreetMap's vector map (`docs/lib/streets.js`): the page asks it for a square about two kilometres wide, less than the picture of the map already gives away, and works out the rest itself. The position goes nowhere. Every answer of the phone counts, the sharper ones more, so the spot settles. Within 50 metres it's a house number, within 3 km a corner or a block. Rougher than that leaves the box empty, its dot crossed out. An empty box asks again when it's tapped, and so does Ride. A ride can start and end anywhere, at any distance.
+
+**The walk.** From the French Quarter to the Industrial Canal it goes by the corners in `docs/lib/corners.js`, checked for rails and water. Everywhere else it goes by the open map's streets and footpaths: no motorway, no way that says no walking, no long bridge meant for cars, no stop beside rails. With no answer from the map there is no way on the screen.
+
+**Standing still.** While there's a way to go the ride says "Head to the pickup location". After a minute on one spot away from it, a pop-up counts down: "Ride will automatically cancel in 60s". 25 metres on, or at the spot, it's gone. At zero the server cancels the ride and charges the full price, if it finds the same itself from the places it has, and the countdown was on the screen for the whole minute. A phone that isn't sharp, has no signal, was asleep, or has no way to follow is never counted down, and neither is a ride with a typed start.
+
+**Cancel** asks "Are you sure?", and what it costs stands on the button that does it. The amount is the server's.
 
 **The words.** `tools/lint.mjs` lets three words on the pages, a tenth of what there was. Words that Guy asked for himself are marked in the page and counted apart, seven at most in one place. It was five until the pop-up, which has seven.
 
-**The price.** A charged ride costs what people book it at, see Real charging. The pretend one goes up and down around $10 in steps of a tenth, by the clock, the same on every phone (`docs/lib/surge.js`). Both end like a gas station's price or in a repeating bar, and a card is charged the plain cents.
+**The price** is what people book it at, see Real charging. It ends like a gas station's price or in a repeating bar, and a card is charged the plain cents. The made up one on `/free` goes up and down around $10 in steps of a tenth, by the clock (`docs/lib/surge.js`).
 
 **The linter.** `node tools/lint.mjs` counts the words people see, the pages, and the buttons with words. More than a tenth of the 36 words there were on December 30, 2026, a fourth page or a second button, and it fails. `node tools/publish.mjs <pull request>` runs it on what would go live, and merges only if it passes. Publish no other way.
 
-**Gryft Lux is the real thing.** A phone that opened a Lux link calls the real chariot, any time, and sees where it is once it's out. Members in good standing get a link of their own by email: `server/lux/README.md`. Switched off until `lux` in `docs/config.js` has an address.
+**Gryft Lux is the real thing.** A phone that opened a Lux link rides for $0, and sees where the chariot is before Ride too, once it's out. Members in good standing get a link of their own by email: `server/lux/README.md`. Switched off until `lux` in `docs/config.js` has an address.
 
-It's the first page, not one of its own. `docs/lux/index.html` opens `docs/index.html` at the address `/lux/`, marked with `class="lux"`, and adds three files that only a member's phone needs. So a change to the first page is a change to Lux too. What the mark changes stands in the first page, at `LUX` and `.lux`:
+It's the first page, not one of its own. `docs/lux/index.html` opens `docs/index.html` at the address `/lux/`, marked with `class="lux"`, and adds three files that only a member's phone needs. So a change to the first page is a change to Lux too. The ride is the same. What the mark changes stands in the first page, at `LUX` and `.lux`:
 
-- It's free: no price, no card, no box to tick, and one press on Cancel ends it.
-- The chariot is the real one. It's on the map before Ride, and nothing makes up a time or a walk to it.
-- Terms are Lux's own two lines, in `docs/lib/hail.js`. They go away after the first Ride, like the first page's, until a word of them changes.
-- Ride works anywhere, and sends both places. Words that the lists don't know go to the driver as they were typed. A press on the rider shows the driver where they are, and under it, with a square, where they want to go.
-- `docs/lib/hail.js` has the request: where it waits in the database, how the driver hears of it and of the pickup, and what the phone keeps. After the pickup the pretend loot box comes by itself.
+- It costs $0, whatever happens: no card, and no box to tick. The price is there, struck out. A Lux ride doesn't put the price up for others, and its record says `lux`.
+- The real chariot is on the map before Ride (`docs/lib/hail.js`).
+- Terms are Lux's own two lines, in the same file. They go away after the first Ride, like the first page's, until a word of them changes.
+- A press on the rider shows the driver where they are, and under it, with a square, where they want to go. Of a paying rider the driver sees only where they are.
 
 `test/lux-look.html` shows the page from a pretend place, and the driver's page with `&driver`.
 
-Lux opens on a rainbow door, seven seconds long: the winged horse runs over the sky and leaves a rainbow, the word Lux stands in it for a second, it opens, and they step through onto the live map. A tap skips it. It draws over the page (`docs/lib/portal.js`), the page works underneath, and the phone asks for the location when it's over. It plays each time a member opens the page, right after a link has worked, and on the way in the moment an email is accepted, where it opens on the envelope. Not on a reload, on coming back to a tab that is still open, or while a request is open on that phone. In a tab that nobody looks at yet it waits until somebody does. Where the graphics chip can't draw it, or the device asks for reduced motion, the same horse and door play as a moving picture on a card (`docs/lib/door.webp`, made by `tools/door.mjs`). `test/portal.html` plays both for anyone, the picture with `#calm`, and checks that they end, that a phone that can't have either gets the map, and that nothing in them flashes.
+Lux opens on a rainbow door, seven seconds long: the winged horse runs over the sky and leaves a rainbow, the word Lux stands in it for a second, it opens, and they step through onto the live map. A tap skips it. It draws over the page (`docs/lib/portal.js`), the page works underneath, and the phone asks for the location when it's over. It plays each time a member opens the page, right after a link has worked, and on the way in the moment an email is accepted, where it opens on the envelope. Not on a reload, on coming back to a tab that is still open, or during a ride. In a tab that nobody looks at yet it waits until somebody does. Where the graphics chip can't draw it, or the device asks for reduced motion, the same horse and door play as a moving picture on a card (`docs/lib/door.webp`, made by `tools/door.mjs`). `test/portal.html` plays both for anyone, the picture with `#calm`, and checks that they end, that a phone that can't have either gets the map, and that nothing in them flashes.
 
 | Page | Address |
 |---|---|
@@ -39,44 +45,37 @@ Lux opens on a rainbow door, seven seconds long: the winged horse runs over the 
 | Lux, for marked phones. Every other phone is sent to the box for an email | `gryft.kreweofvaporwave.com/lux/` |
 | Opens a ready-written email, for people who want to pedal. The page itself sends nothing | `gryft.kreweofvaporwave.com/pedal` |
 | Driver, with a login | `gryft.kreweofvaporwave.com/driver/` |
-| The loot box, no real money | `gryft.kreweofvaporwave.com/tip/` |
+| The loot box | `gryft.kreweofvaporwave.com/tip/` |
 
-To show it without walking, on either page: open the address with `#fast` at the end, and type where to. The dot walks by itself, fifteen times as fast. On the first page `#surge` does the same, and until Ride is pressed the price climbs and falls. `#reset` starts over.
+To show it without walking: `/free/#fast`, and type where to. The dot walks by itself, fifteen times as fast. `#reset` on either page starts over.
 
-- The terms are in `docs/lib/terms.js`, and the krewe's in `docs/lib/terms-paid.js`. `tools/terms.mjs` makes both.
+- The first page's terms are in `docs/lib/terms-paid.js`, and `/free`'s in `docs/lib/terms.js`. `tools/terms.mjs` makes both.
 - `docs/lib/walks.js` has the streets between the corners, and the interstate, rail tracks and water that no walk crosses, except over the tracks at Press Street on the sidewalks of St Claude and Chartres. `docs/lib/walk.js` finds the way. These corners go from the French Quarter to the Industrial Canal and back to about North Broad. Past them `docs/lib/streets.js` finds the way, by the open map.
 - Tests: `test/scam.html` in a browser for both pages and the pickup box, `test/charge.html` for charging with a pretend Stripe, `node test/server-local.mjs` for the server, `node test/driver-local.mjs` for the driver page, `node test/here-local.mjs` for the nearest address, and `node test/walk-local.mjs` for thousands of walks. `test/look.html` shows a page from a pretend place.
 
-**Real charging is built and switched off.** `server` in `docs/config.js` is empty, so nobody is charged. `server/Code.gs`, `docs/refund/` and `tools/live.mjs` belong to it.
-
 ## Real rides
 
-Paid rides can really be picked up. For phones that opened the krewe link, with `rides: true` in `docs/config.js` (`node tools/live.mjs rides on`, or `rides off`, then publish), whether charging is on or not:
+Any ride can really be picked up. From Ride until the pickup, or the end, the phone sends the driver where it is, or the place they typed (`rides: true` in `docs/config.js`; `node tools/live.mjs rides off`, then publish, stops that). Only the driver sees it, as a rider on the map. Two presses there: picked up. The terms say so. Once a ride is over the server takes it off the driver's page, and the database takes no more places for it.
 
-- From Ride until the ride ends, the phone sends where it is, or the place they typed. Only the driver sees it, as a rider on the map. Two presses there: picked up. While nobody is charged that ends the ride.
-- While nobody is charged the chariot on their map stays the made up one. A booking that is paid for buys the real one, see below. Their terms say all of this.
-
-Lux phones (`/lux/`) see the real chariot whenever the driver's page shares it, and ride free. Any other phone, `/free`, `#fast` and `#surge` ask our database and server nothing. The first page fetches squares of the open map.
-
-The database checks the links itself. Each has a name worked out from the link's code (`door_of` in `docs/lib/gryft.js`), and only names that stand under `doors` in the database work: `'lux'` may see the chariot, `'krewe'` may send a rider. Put them there by hand, and take one out to shut that link. A phone that opened its Lux link before December 30, 2026 has to open it once more.
+The database checks the links itself. Each has a name worked out from the link's code (`door_of` in `docs/lib/gryft.js`), and only names that stand under `doors` in the database work: `'lux'` may see the chariot and send a rider, `'krewe'` may only send a rider. Put them there by hand, and take one out to shut that link. A phone that opened its Lux link before December 30, 2026 has to open it once more.
 
 The driver's page shares by itself once it's logged in, unless Stop was pressed. The house on it, pressed once where the chariot is stored, keeps the place off every map within 300 metres of there. Until it has been pressed, sharing waits for Start. A web page shares only while it's open and the screen is on.
 
 ## Real charging
 
-For the krewe only, and only while somebody has it switched on. A phone is charged when all of these are true, and the server checks each one:
+A phone is charged when all of these are true, and the server checks each one:
 
 1. `OPEN` is `yes` in the server's settings.
-2. The driver page's `$` switch was pressed within the last hour, or the one 24 hour window is open. Both go off by themselves.
+2. The driver page's `$` switch is on. It stays on until somebody presses it again.
 3. The phone has opened a krewe link. The server knows only the links' fingerprints.
 4. The rider ticked the terms, exactly the version the server knows. The tick is kept with its time, in the database and in Stripe.
 
-Everybody else gets the pretend ride on the same page, and so does the krewe while it's off. Only a real charge shows a card form. Its price comes from the server, and the price on the screen when Ride is pressed is the one that counts.
+With `OPEN` or the switch off, a krewe phone's ride costs $0, like a member's. Only a real charge shows a card form. Its price comes from the server, and the price on the screen when Ride is pressed is the one that counts.
 
 **The price is demand.** It has two parts, both in `server/Code.gs`.
 
 - The line (`ahead`): each paid ride that isn't over yet makes the next one 35% dearer, counted on the price with nobody in line, and when it ends that comes off again. One chariot, so whoever books makes the next one wait. The rule is David W. Low's, [Optimal Dynamic Pricing Policies for an M/M/s Queue](https://ideas.repec.org/a/inm/oropre/v22y1974i3p545-561.html), Operations Research 22(3), 1974: the best price never falls as the line gets longer. `node tools/surge.mjs` works out the 35%, from three guesses that stand at its top: twenty minutes a ride, $10 for an hour of waiting, and how many people look, which hardly matters. It also plays a quiet and a busy night.
-- The price with nobody in line (`open`, `step`): it opens at $10, each paid booking puts it up by a tenth, and each hour on sale takes a tenth off. While charging is off it stands still. The trigger that runs `beat` does the hours.
+- The price with nobody in line (`open`, `step`): it opens at $10, each paid booking puts it up by a tenth, and each hour on sale takes a tenth off. While charging is off it stands still, and while no chariot is out it goes back toward $10 by a tenth an hour, from either side. The trigger that runs `beat` does the hours. A ride for $0 changes nothing.
 
 No floor and no ceiling. Under 50 cents there is no hold and no charge, because Stripe takes no less, but the last screen shows the amount all the same. A price on a screen is good for ten minutes (`held`). At $100 (`stop`) no ride is sold: when it's the line, until it is shorter, and when the price with nobody in line is there, which only a fault should do, until a driver presses the red $100 on the driver page. Then it's $10 again.
 
@@ -84,14 +83,15 @@ Uber's application for a patent on surge pricing, US 2013/0246207, counts reques
 
 **A ride never costs more than the price at the press.** That much is held on the card.
 
-- No chariot out: they wait on the ride's page, and the ride begins when one starts sharing. After an hour of waiting the hold is let go, and everything is free from then on.
-- Then they get where the chariot is, from the server and only now, and the walk to it. Half of the price is for the chariot coming to get them, by the share of that way that they didn't walk. The other half is for taking them there, by how much closer it took them. The price on the screen only falls.
+- No chariot out: the app leads them to their destination. The price falls as they get closer, the hour below doesn't run, and getting there is free. When the phone is quiet for an hour, the hold is let go and nothing is charged.
+- A chariot that comes out during that ride becomes the pickup only if it's nearer than what is left of their way. The price never goes up for it.
+- With a chariot as the pickup they get where it is, from the server, and the walk to it. Half of the price is for the chariot coming to get them, by the share of that way that they didn't walk. The other half is for taking them there, by how much closer it took them. The price on the screen only falls.
 - Picked up: within 40 metres for 12 seconds, or the driver's two presses. More than 90 metres away for 45 seconds, and the ride is over, with a countdown.
 - Within 35 metres of the destination for 12 seconds: over, too, wherever the chariot is. Never picked up, and it's free.
-- Canceling, or an hour with a chariot out and neither of the two reached: the full price.
+- Canceling, standing still through the countdown, or an hour with a chariot out and neither of the two reached: the full price.
 - The server works it all out from the two places, never from an amount that a page sends. A fix rougher than 100 metres, or a jump faster than any chariot that the next fix doesn't repeat, counts for nothing. A phone with no signal keeps its places and sends them later.
 - A phone that goes dark: after two hours the ride ends, for what the chariot had done until then and never more than $5. The hour above runs only while the phone is heard from.
-- A typed place has no real position, so only canceling or the hour costs anything.
+- A typed place has no real position, so only canceling costs anything.
 
 Stripe's payment says the day, how the ride ended, and the driver's name as saved on the driver page (`day`, `end`, `driver`), so that the drivers can be paid by hand. No card is kept. The loot box is a payment of its own, with a press on its amount. The refund page gives back everything that was paid for a ride.
 
@@ -109,11 +109,10 @@ Stripe's payment says the day, how the ride ended, and the driver's name as save
 
 ### Switch it on, and off
 
-- `node tools/live.mjs <the server's address>` sets the pages to use the server. Then a pull request and `tools/publish.mjs`. `node tools/live.mjs off` goes back to the prototype.
-- `OPEN` = `yes` in the script's properties lets krewe phones be charged. Any other value stops it at once. `day` sets it.
-- On the driver page, the name for the loot boxes, then `$`. Press again for off.
-- One window of 24 hours, for testing with real cards: run `day` in the script. The log says until when. It ends by itself, or sooner with `$` or `OPEN`. It works once: `DAY` in the properties says when that was.
-- The address with `#fast` or `#surge` always plays the pretend ride, fifteen times as fast, with charging on or off. It's for showing Gryft to somebody.
+- `node tools/live.mjs <the server's address>` sets the pages to use the server. Then a pull request and `tools/publish.mjs`. With `node tools/live.mjs off` nobody can ride.
+- `always` in the script turns charging on, and it stays on. It writes `OPEN` and the switch.
+- Off: `$` on the driver page, and it stops for new rides at once. The name for the loot boxes is there too. Rides under way go on as they began.
+- `OPEN` = anything but `yes` in the script's properties stops it as well.
 - `owed` in the script says in its log what each charity is owed. `beat` runs every hour by itself, and lets go of the hold of a phone that went away.
 - A new version of the terms: `node tools/terms.mjs --paid <terms.json>`, which also tells the server's code. Then a new version of the deployment.
 
@@ -143,7 +142,7 @@ It needs no payment card. The database and the pages can be set up separately. T
 
 ### The pages
 
-Until the database exists, the Ride button is grayed out, because nothing could be sent, and the driver page can't log in.
+Until the database and the server exist nobody can ride, and the driver page can't log in.
 
 1. Settings > Pages > Deploy from a branch > `main` and `/docs`.
 2. Settings > Pages > Custom domain. Do this before adding the domain record.
@@ -154,31 +153,28 @@ Until the database exists, the Ride button is grayed out, because nothing could 
 
 Put the database address and the Web API key in `docs/config.js`, as `database` and `webKey`. The web key isn't a password, and Google says it can sit in a page's code while it's restricted to Firebase services. The rules protect the data.
 
-### Requests
+### Who the driver sees
 
-Every request waits in the database, driver or no driver, so the driver gets it within a few seconds of Start, also when the rider's phone is locked or the page is closed. It holds the typed words, or the spot where the phone was when Ride was pressed. While the rider has the page on the screen during a ride, the page also sends where they are now.
+A rider stands at `/riders/<door>/<the ride's name>` in the database from Ride until the pickup or the end, driver or no driver, so the driver has them within a few seconds of Start, also when the rider's phone is locked or the page is closed. It holds the typed words, or where the phone is, sent every six seconds while the page is on the screen.
 
-- It ends at Cancel or at the pickup. Stop leaves it for the next Start.
-- After 12 hours the driver page doesn't show it. The driver page deletes it during the next ride, and until then the next new request may take its place. Rules can't delete anything by themselves, so with no new request and no ride, an old one stays in the database, where only the driver login can read it. A rider who still has the page open is put in again.
-- The database has 20 places for waiting requests, `/wait/a` to `/wait/t`, because rules can't count. With all of them taken, the rider's page holds the request, tries again every minute, and sends it during a ride while the page is on the screen.
-- Only the driver login can list requests. A rider's page reads and deletes its own by a long random name that nobody else knows. Nobody can change a request or take its place until it ends or is 12 hours old.
-- Nobody logs in to ask for a ride, so a stranger with some skill can fill all 20 places with made-up requests. Real riders then fall back to the paragraph above, and the driver has to clear the made-up ones, two presses each.
+- A pickup leaves a mark there with no place in it. The server reads it, also when the phone was in a pocket, and then it goes away.
+- When a ride is over the server takes it out, and the rules take no more places for it. The server also ends a ride whose phone went away, see Real charging.
+- Only the driver login can list riders. A rider's page reads and writes its own, by a long random name that nobody else knows.
+- `/wait` and `/hails` are from before January 2027. Pages only take out what is left there.
 
-The phone keeps the open request for 12 hours, or 10 minutes if it could only be sent during a ride. A shared location is kept with it only until the database has it. A reload, or closing the page and opening it again, carries on with it. An X with no signal is finished the next time the page has one.
-
-A pickup leaves a mark in the database, with no place in it, so a phone that was in a pocket still learns about it after the ride. The rider's page clears it, or the driver's page after a day.
+The phone keeps its ride for 12 hours. A reload, or closing the page and opening it again, carries on with it. A cancel with no signal is finished the next time the page has one.
 
 ### The map and the location
 
 Corners and addresses come from the lists in `docs/lib/`, so no outside service looks them up. The map pictures come from OpenStreetMap's servers. Inside the Marigny everyone asks for the same pictures. For a rider outside it, or a typed place, the map moves, so OpenStreetMap can tell roughly which area it shows.
 
-If the rider edits the box, the driver gets the words, up to 40 characters, with the spot they name if the page found it, and never the phone's own position. The driver page puts that spot on the map and shows the words when it's pressed once. A second press marks that rider picked up. For a shared location it shows the nearest corner. Rules from before December 30, 2026 take words or a spot but not both, and then the page sends the spot alone.
+If the rider edits the box, the driver gets the words, up to 40 characters, with the spot they name, and never the phone's own position, unless the phone is there. The driver page puts that spot on the map and shows the words when it's pressed once. A second press marks that rider picked up. For a shared location it shows the nearest corner.
 
 ## Check that it works
 
-- Open Lux on a member's phone with no chariot out, type where to and press Ride. The horse pulses. Lock the phone.
+- Open Lux on a member's phone with no chariot out, type where to and press Ride. The way leads there. Lock the phone.
 - Log in on the driver page on another phone, allow location, press Start. The page asks for the location right after the login.
-- The chariot appears on the rider's phone within a few seconds, and the rider's dot on the driver phone, that one with the rider's phone still locked. Press the dot to see the corner, then press it again to mark them picked up.
+- The chariot appears on the rider's phone within ten seconds, if it's nearer than where they're going, and the rider's dot on the driver phone, that one with the rider's phone still locked. Press the dot to see the corner, then press it again to mark them picked up.
 - Do it again with a typed location. The words show up on the driver phone. Press them twice, a second apart.
 - Press Stop. The chariot goes off the rider's map.
 - Try an iPhone and an Android phone, outdoors, each as driver and rider. Leave the driver phone untouched for 30 minutes and see that it stays awake.
@@ -186,7 +182,7 @@ If the rider edits the box, the driver gets the words, up to 40 characters, with
 ## Good to know
 
 - The chariot shows only during a ride. A location older than 5 minutes is withheld.
-- Only a listed driver can see riders, and only while their request is open. A phone in a pocket sends nothing, so after a minute its dot is faded, and after 10 minutes it's back at the spot where Ride was pressed.
+- Only a listed driver can see riders, and only during their ride. A phone in a pocket sends nothing, so after a minute its dot is faded, and after 10 minutes it's back at the spot where Ride was pressed.
 - Locations worse than 200 metres are ignored, because they put people in the wrong place. The driver page then shows the crossed pin, and the ride page sends the corner or block instead. On a phone, that's usually precise location switched off.
 - The house on the driver's page hides the place where the chariot is stored. Until it has been pressed there once, press Start away from it.
 - The `pass` setting in `database.rules.json` isn't used any more.

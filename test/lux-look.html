@@ -5,10 +5,10 @@
      &driver shows the driver's page instead, with that request pressed once. &out: a chariot is out. -->
 <style>html,body,#phones,iframe{margin:0;width:100%;height:100%;border:0;display:block;overflow:hidden}</style><div id="phones"></div>
 <script type="module">
-import { database, Phone, PASS, when, sleep } from './fake.mjs';
-const q = new URLSearchParams(location.search), db = database(await (await fetch('../database.rules.json')).text()), door = 'a'.repeat(64), site = new URL('../docs/', location.href).href; db.user('driver@example.com', 'pw', true); db.admin('doors/' + door, 'lux');
+import { database, Phone, PASS, when, sleep } from './fake.mjs'; import { makeServer } from './server.mjs';
+const q = new URLSearchParams(location.search), db = database(await (await fetch('../database.rules.json')).text()), door = 'a'.repeat(64), site = new URL('../docs/', location.href).href; db.user('driver@example.com', 'pw', true); db.admin('doors/' + door, 'lux'); db.server = makeServer(await (await fetch('../server/Code.gs')).text(), db);
 const geo = q.get('at') && [...q.get('at').split(',').map(Number), +q.get('acc') || 12], R = new Phone(site, db, geo, { perm: !!geo }); R.store.set('gryft.pass', PASS.print); R.store.set('gryft.door', door); R.store.set('gryft.side', 'patron');
 if (q.has('out') || q.has('driver')) { const D = new Phone(site, db, [29.9660, -90.0560]); await D.drive(); if (!q.has('driver')) D.frame.style.position = 'fixed', D.frame.style.left = '-9999px'; else window.D = D; }
 await R.open('lux/'); if (q.has('driver')) { R.frame.style.position = 'fixed'; R.frame.style.left = '-9999px'; } if (q.get('from')) R.type('#where', q.get('from')); if (q.get('to')) { R.type('#dest', q.get('to')); R.$('#dest').dispatchEvent(new R.w.Event('input')); }
-if (q.has('ride') || q.has('driver')) { await when(() => R.$('#where').value, 20); R.tap('#go'); } if (q.has('driver')) { await when(() => D.pins === 1, 60); (D.$('.pin.hail') || D.$('#asks button')).click(); } document.title = 'ready';
+if (q.has('ride') || q.has('driver')) { await when(() => R.$('#where').value, 20); await R.ready(); R.tap('#go'); } if (q.has('driver')) { await when(() => D.pins === 1, 60); (D.$('.pin.hail') || D.$('#asks button')).click(); } document.title = 'ready';
 </script>
