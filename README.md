@@ -12,12 +12,14 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 
 **Gryft Lux is the real thing.** A phone that opened a Lux link calls the real chariot, any time, and sees where it is once it's out. Members in good standing get a link of their own by email: `server/lux/README.md`. Switched off until `lux` in `docs/config.js` has an address.
 
+A link that has just worked opens on a rainbow door, five seconds long: the winged horse runs over the sky and leaves a rainbow, it opens, and they step through onto the live map. A tap skips it. It draws over the page (`docs/lib/portal.js`), the page works underneath, and the phone asks for the location when it's over. It plays once for each link opened. `test/portal.html` plays it for anyone, and checks that it ends, that a phone that can't draw it gets the map, and that nothing in it flashes.
+
 | Page | Address |
 |---|---|
 | The ride app | `gryft.kreweofvaporwave.com` |
 | The joke, for anyone: every price pretend, nothing sent, and no way to the other pages. The address stays put: it's in the code projected on the wall. `#fast` at the end plays it fifteen times as fast | `gryft.kreweofvaporwave.com/free` |
 | Lux, for marked phones. Every other phone is sent to the first page | `gryft.kreweofvaporwave.com/lux/` |
-| Opens a ready-written email to the krewe, for people who want to pedal. The page itself sends nothing | `gryft.kreweofvaporwave.com/pedal` |
+| Opens a ready-written email, for people who want to pedal. The page itself sends nothing | `gryft.kreweofvaporwave.com/pedal` |
 | Driver, with a login | `gryft.kreweofvaporwave.com/driver/` |
 | The loot box, no real money | `gryft.kreweofvaporwave.com/tip/` |
 

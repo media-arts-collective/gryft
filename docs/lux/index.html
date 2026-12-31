@@ -28,16 +28,18 @@
   <div id="map" hidden></div>
   <!-- The box sits at the top, where a phone's keyboard can't cover it. -->
   <form class="card" id="to" hidden><input id="where" type="text" maxlength="80" placeholder="Location" aria-label="Location" autocomplete="off" enterkeyhint="search"><button class="go" id="go">Ride</button><button id="sign" type="button"><svg viewBox="0 0 24 30" role="img" aria-label="Terms and conditions below. Ride agrees to them."><path d="M2 1H16L22 7V29H2Z" fill="#fff" stroke="#2a0a48" stroke-width="2" stroke-linejoin="round"/><path d="M6 9H18M6 13H18M6 17H18M6 21H18M6 25H13" stroke="#2a0a48" stroke-width="1.500"/></svg><svg viewBox="0 0 24 14" aria-hidden="true"><path d="M2 2L12 11L22 2" fill="none" stroke="#2a0a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>
-  <section id="terms" hidden><h1>Gryft terms and conditions</h1><p><strong>After you press Ride, the driver can see where you are until the ride ends.</strong></p></section>
+  <section id="terms" hidden><h1>Gryft terms and conditions</h1><p><strong>We keep your email.</strong></p><p><strong>After you press Ride, the driver can see where you are until the ride ends.</strong></p></section>
 
   <section class="card" id="ride" hidden>
     <button class="go" id="hail" type="button">Cancel</button>
   </section>
 </main>
 
-<script src="../lib/leaflet.js"></script>
 <script src="../config.js?9"></script>
 <script src="../lib/gryft.js?8"></script>
+<!-- Just let in: a rainbow door opens on the map. It draws over the page and holds nothing up. -->
+<script src="../lib/portal.js?1"></script><script>window.portal?.start();</script>
+<script src="../lib/leaflet.js"></script>
 <script src="../lib/lux.js?1"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/addresses.js"></script>
@@ -192,7 +194,7 @@ async function admit() {
   try {
     const f = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.trim()))), b => b.toString(16).padStart(2, '0')).join('');
     if (!(window.GRYFT.passes || []).includes(f)) return;
-    note('gryft.pass', f); note('gryft.door', await door_of(code)); if (!side) { side = 'patron'; note(KEY, side); }
+    note('gryft.pass', f); note('gryft.door', await door_of(code)); window.portal?.next(); window.portal?.start(); if (!side) { side = 'patron'; note(KEY, side); }
   } catch { /* a browser without it: the ride is charged, as for everyone */ }
 }
 /* A place from before a reload or a payment, back in the box. */
@@ -245,7 +247,7 @@ function draw() {
   say('go', asked ? 'Cancel' : 'Ride'); $('go').classList.toggle('quiet', asked);
   $('sign').hidden = asked;
   $('go').disabled = !asked && (leaving || !DB);              // gray only on the way to the payment page, or with no database set up
-  look(form && !on && !document.hidden && !(asked && spot));
+  look(form && !on && !document.hidden && !(asked && spot) && !window.portal?.on);        // the phone asks about location once the map is in sight
   if (!form) return;
   if (!map) {
     map = makeMap(); chariot = makeChariot(map, POLL);
@@ -440,6 +442,7 @@ addEventListener('storage', e => { if (e.key === ASK && asked && !picked && else
   if (k) { asked = true; resume = false; askId = k.id; slot = k.slot || ''; from = k.from || null; put_back(k.place); keep(); }
   sweep(); reask();
   if (resume) ask(); else { draw(); tick(); }
+  window.portal?.over(draw);
 })();
 }
 </script>

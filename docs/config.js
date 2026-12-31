@@ -23,8 +23,8 @@ window.GRYFT = {
      nothing to do with it. Empty: nobody can ask for a link of their own. tools/lux.mjs puts it in. */
   lux: 'https://script.google.com/macros/s/AKfycbxdy65SU1SJELRJXfWjuEt35rbuxMM-y0vH-ykcu84PJJXS_gGSLfkYFvop9i7yjok/exec',
 
-  /* Where somebody goes who asks for a Lux link and isn't in good standing: the $100 page. Paid, it
-     sends them back with the first of the shared links below, so that one has to stay. */
+  /* The $100 page. No page leads there now: whoever asks for a Lux link and isn't in good standing goes to
+     pedal/. Paid, it sends them back with the first of the shared links below, so that one has to stay. */
   dues: 'https://buy.stripe.com/aFa8wRbaZ9nu93bgR49IQ05',
 
   /* Gryft Lux: phones that get the real thing, in lux/. The shared links. Whoever bought the season pass, and guests. Each has one
