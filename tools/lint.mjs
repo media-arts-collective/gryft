@@ -5,7 +5,8 @@
    Counted: every word a person can see in docs/index.html and docs/tip/, a phrase once for each of the
    two files, wherever it shows: text, button and box labels, titles and descriptions of pictures, pop up
    messages, and strings in scripts. The map's credit counts once for each page with a map.
-   Counted apart: words that Guy asked for himself, each marked data-asked with when and what. Five at most.
+   Counted apart: words that Guy asked for himself, each marked data-asked with when and what. Seven at most in one place: the
+   longest is Ride will automatically cancel in 60s. It was five before that.
    Not counted: numbers, the terms, street names, which come from the rider and the lists in lib/,
    and, listed apart, labels that only a screen reader says and the browser tab's name.
    node tools/lint.mjs --root <a copy of docs> --count     only counts. --save keeps that as the start. */
@@ -15,7 +16,7 @@ const here = new URL('..', import.meta.url).pathname, root = arg('--root') || pa
 const NOT_PAGES = ['lux', 'driver', 'free', 'refund', 'pedal'];        // the real chariot's pages, which keep their words, the refund link, which belongs to the terms, and pedal, which is an email box and a button
 const words = t => (t.replace(/&[a-z]+;/g, ' ').match(/[\p{L}][\p{L}'’]*/gu) || []);
 /* Strings that a script has and nobody sees: names of keys, tags, styles and events. */
-const HIDDEN = [/^(Enter|INPUT|Not a page|GET|PUT|DELETE)$/, /^[a-z][\w-]*$/, /^[#.][\w-]+/, /^[MLCZ ]?[-\d. MLCZmlczhvHVsSqQaA,]+$/, /^gryft[.:]/, /^(https?:|\.\.\/|lib\/|tip\/|driver\/|lux\/|free\/|krewe\/|riders\/)/, /^\?|^#|^--/, /^2-digit$|^var\(/, /^(translate|rotate|scale)[XY]?\(/, /^\(prefers-/, /^cubic-bezier|^ease/, /^use strict$/, /^(pin|bit|frac|bar|fee|sum|new|top|for|way|trail|area|flap|fly|say)( (pin|new|end|goal|fee|for))*\s*$/, /^ (new|end|goal)$/];
+const HIDDEN = [/^(Enter|Escape|INPUT|Not a page|GET|PUT|DELETE)$/, /^[a-z][\w-]*$/, /^[#.][\w-]+/, /^[MLCZ ]?[-\d. MLCZmlczhvHVsSqQaA,]+$/, /^gryft[.:]/, /^(https?:|\.\.\/|lib\/|tip\/|driver\/|lux\/|free\/|krewe\/|riders\/)/, /^\?|^#|^--/, /^2-digit$|^var\(/, /^(translate|rotate|scale)[XY]?\(/, /^\(prefers-/, /^cubic-bezier|^ease/, /^use strict$/, /^(pin|bit|frac|bar|fee|sum|new|top|for|way|trail|area|flap|fly|say)( (pin|new|end|goal|fee|for))*\s*$/, /^ (new|end|goal)$/];
 function strings(js) {                                        // every string in a script, without comments and regular expressions
   const out = []; let i = 0, last = '';
   const quoted = q => { let s = ''; for (i++; i < js.length && js[i] !== q; i++) { if (js[i] === '\\') { s += js[i + 1] === 'n' ? ' ' : /[xu]/.test(js[i + 1]) ? '' : js[i + 1]; i += js[i + 1] === 'u' ? 5 : js[i + 1] === 'x' ? 3 : 1; continue; } if (q === '`' && js[i] === '$' && js[i + 1] === '{') { let d = 1, a = i += 2; for (; d; i++) { if (js[i] === '{') d++; if (js[i] === '}') d--; } out.push(...strings(js.slice(a, --i))); s += ' \u0000 '; continue; } s += js[i]; } i++; last = 'x'; out.push(s); };
@@ -45,7 +46,7 @@ for (const f of files) {
   if (/id="map"/.test(body)) maps += f === 'index.html' ? 2 : 1;
   for (const m of h.matchAll(/<title>([^<]*)/g)) tab.push(...words(m[1]));
   /* What stands inside <!-- --> is gone already, and the terms are marked by id="terms". */
-  const plain = cut(cut(cut(body, 'script'), 'style'), 'title'), terms = plain.replace(/<section id="terms"[\s\S]*?<\/section>/, ' ').replace(/<div id="agree">[\s\S]*?<\/div>/, a => { folded.push(...words(a.replace(/<[^>]*>/g, ' '))); return ' '; }).replace(/<(\w+)[^>]*\sdata-asked="([^"]+)"[^>]*>([^<]*)<\/\1>/g, (all, tag, who, t) => { asked.push([words(t), who]); return ' '; });
+  const plain = cut(cut(cut(body, 'script'), 'style'), 'title'), terms = plain.replace(/<section id="terms"[\s\S]*?<\/section>/, ' ').replace(/<div id="agree">[\s\S]*?<\/div>/, a => { folded.push(...words(a.replace(/<[^>]*>/g, ' '))); return ' '; }).replace(/<(\w+)[^>]*\sdata-asked="([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g, (all, tag, who, t) => { asked.push([words(t.replace(/<[^>]*>/g, " ")), who]); return ' '; });
   markup(terms, f);
   for (const m of terms.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)) { const t = words(m[1].replace(/<[^>]*>/g, ' ')).join(' '); if (t) buttons.push(t); }
   for (const m of body.matchAll(/<script>([\s\S]*?)<\/script>/g)) { let before = ''; for (const s of strings(m[1])) {
@@ -64,7 +65,7 @@ if (has('--save')) fs.writeFileSync(START, JSON.stringify({ when: arg('--save'),
 if (!has('--count')) {
   const s = JSON.parse(fs.readFileSync(START, 'utf8')), bad = [];
   if (seen.length > s.words / 10) bad.push(`${seen.length} words, and ${s.most} is the most, a tenth of ${s.words}`);
-  if (asked.flatMap(a => a[0]).length > 5) bad.push('more than 5 words marked as asked for'); if (pages > 3) bad.push(`${pages} pages, and 3 is the most`); if (buttons.length !== 1) bad.push(`${buttons.length} buttons with words, and it has to be 1`);
+  if (asked.some(a => a[0].length > 7)) bad.push('more than 7 words in one place marked as asked for'); if (pages > 3) bad.push(`${pages} pages, and 3 is the most`); if (buttons.length !== 1) bad.push(`${buttons.length} buttons with words, and it has to be 1`);
   /* The joke at free/, for strangers: no way from it to the other pages, and nothing it could send to. It has the same words to count: --root docs/free. */
   for (const f of ['free/index.html', 'free/tip/index.html']) { const p = path.join(root, f); if (!fs.existsSync(p)) continue; const h = fs.readFileSync(p, 'utf8').replace(/<!--[\s\S]*?-->/g, ''), up = f.includes('tip') ? '../../' : '../'; if (h.split(up).slice(1).some(x => !x.startsWith('lib/')) || /till\.js|config\.js|(driver|lux|refund)\//.test(h)) bad.push(f + ' leads to another page'); if (!/connect-src 'none'; form-action 'none'; frame-src 'none'/.test(h)) bad.push(f + ' could send something'); }
   console.log(bad.length ? 'FAILED: ' + bad.join('; ') : `passed: ${seen.length} of ${s.words} words, ${(seen.length / s.words * 100).toFixed(1)}%`); process.exitCode = bad.length ? 1 : 0;

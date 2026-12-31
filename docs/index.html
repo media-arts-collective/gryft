@@ -43,11 +43,14 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 #eta{margin:0 0 7px;font-weight:700;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}#stars{width:84px}
 /* Waiting until a chariot is out: the driver's picture and nothing else. */
 [data-state=wait] #stars{display:none}[data-state=wait] #face{animation:wait 2.4s ease-in-out infinite}@keyframes wait{50%{transform:scale(1.1);opacity:.55}}
-#walk{height:40px;margin:0 0 12px;border-radius:12px;background:#fff0f7;color:var(--pink);overflow:hidden}#walk svg{width:100%;height:100%}#walk .steps{animation:march 1.4s linear infinite}@keyframes march{to{stroke-dashoffset:-20}}
-#forfeit{height:40px;margin:0 0 12px;border-radius:12px;background:#d3124a;color:#fff;font-weight:700;font-size:20px;line-height:40px;text-align:center;animation:no .3s}
+#walk{margin:0 0 12px;padding:0 8px;border-radius:12px;background:#fff0f7;color:#c4106f;font-weight:700;font-size:17px;line-height:40px;text-align:center;white-space:nowrap}@media(max-width:359px){#walk{font-size:15px}}
+/* Standing still: on top of the map, and the ride below it can still be pressed. */
+#still{position:fixed;left:24px;right:24px;top:20%;z-index:900;max-width:330px;margin:0 auto;padding:24px 22px;border-radius:20px;background:#fff;box-shadow:0 8px 40px #0006;font-weight:700;font-size:24px;line-height:1.25;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none}
 #bill{display:flex;align-items:center;justify-content:space-between;height:44px;margin:0;padding-top:12px;border-top:1px solid #e4e1ea;font-weight:700;font-size:26px;font-variant-numeric:tabular-nums}#bill svg{width:30px}
-/* Cancel, and what it costs. At the top, away from the thumb. */
-#hail{position:absolute;top:18px;right:14px;height:44px;padding:0 14px;border-radius:14px;background:#f1ebf6;color:var(--ink);font-weight:700;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}@media(max-width:359px){#hail{right:10px;padding:0 9px;font-size:14px}#driver{gap:10px}#eta{font-size:28px}}
+/* Cancel, at the top, away from the thumb. It asks once, with what it costs. */
+#hail{position:absolute;top:18px;right:14px;height:44px;padding:0 14px;border-radius:14px;background:#f1ebf6;color:var(--ink);font-weight:700;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#sure{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:#2a0a4899}#sure[hidden]{display:none}#sure>div{position:relative;width:100%;max-width:330px;padding:26px 22px 22px;border-radius:20px;background:#fff;box-shadow:0 8px 40px #0005}
+#sure p{margin:0 52px 22px 0;font-weight:700;font-size:24px;line-height:1.2}#back{position:absolute;top:14px;right:12px;width:44px;height:44px;display:grid;place-items:center;color:var(--quiet)}#back svg{width:16px}#yes{width:100%;min-height:56px;border-radius:14px;background:#d3124a;color:#fff;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
 /* Krewe phones with charging on: the card. */
 #bank{margin:0 0 14px}html:not(.paid) #bank{display:none}html.asking.paid #map{height:calc(100vh - 430px);height:calc(100dvh - 430px)}#no{margin:0 0 12px;color:#c40d27;font-weight:700;font-size:18px;text-align:center}
 .waiting #view{visibility:hidden}
@@ -69,15 +72,20 @@ html.lux :is(#fare,#bank,#tick,#eta,#walk,#bill){display:none}html.lux.asking #m
   </form>
   <section id="terms" hidden><h1 id="named"></h1><div id="says"></div></section>
 
-  <!-- Page 2: the ride. Nobody has to press anything. Cancel has what it
-       costs on it. Page 3 is tip/. -->
+  <!-- Page 2: the ride. Nobody has to press anything. Cancel asks
+       whether they are sure, with what it costs. Page 3 is tip/. -->
   <section class="card" id="ride" data-page="walk" hidden>
-    <button id="hail" type="button" data-asked="Guy, December 31: cancel should show the fee">Cancel</button>
+    <button id="hail" type="button" data-asked="Guy, December 31: it should just say Cancel">Cancel</button>
     <div id="driver"><span id="face" role="img" aria-label="Driver on the way"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M42.21 34.58L42.00 31.18L41.37 27.83L40.31 24.55L38.83 21.38L36.94 18.33L34.62 15.44L31.90 12.72L28.77 10.20L25.22 7.91L21.27 5.86L16.92 4.10L12.16 2.64L7.00 1.50L7.34 2.75L8.10 5.03L8.97 7.04L9.94 8.81L10.46 9.62L11.56 11.08L12.75 12.36L14.00 13.50L6.50 13.00L7.06 14.14L7.66 15.21L8.31 16.21L9.00 17.14L9.73 18.00L10.50 18.81L11.31 19.56L12.16 20.26L13.97 21.51L15.92 22.58L18.00 23.50L12.00 24.50L13.16 26.28L14.50 27.98L16.01 29.58L17.69 31.07L19.52 32.45L21.50 33.70L23.62 34.81L25.89 35.78L28.28 36.60L30.80 37.25L33.44 37.72L36.19 38.01L39.05 38.11L42.00 38.00ZM46.60 16.67L45.52 18.01L44.53 19.50L43.67 21.01L42.03 24.36L43.04 27.51L43.67 30.86L43.91 34.47L43.66 38.38L43.57 38.65L43.28 39.12L42.86 39.47L42.60 39.59L42.06 39.70L39.11 39.81L36.14 39.71L33.26 39.41L30.38 38.89L27.74 38.21L25.34 37.39L22.96 36.38L20.59 35.13L18.61 33.88L17.91 33.36L17.06 33.76L16.19 34.30L15.33 35.01L14.62 34.70L13.70 34.41L12.53 34.19L11.41 34.13L10.35 34.22L9.38 34.41L8.49 34.68L6.37 35.46L5.30 35.76L4.81 35.82L4.32 35.82L3.26 35.70L2.55 35.82L1.92 36.16L1.42 36.68L1.23 36.99L1.02 37.68L1.00 38.04L1.12 38.75L1.27 39.08L1.70 39.65L2.29 40.07L2.98 40.28L3.83 40.40L4.94 40.42L6.23 40.27L7.12 40.05L9.89 39.06L10.94 38.78L11.42 38.73L11.91 38.75L12.46 38.84L13.09 39.04L13.44 39.20L13.43 39.80L13.57 40.93L13.93 42.19L8.76 48.01L8.47 48.39L8.24 48.82L8.09 49.27L8.01 49.75L8.01 50.23L8.08 50.71L8.24 51.16L12.24 60.66L12.45 61.08L12.73 61.46L13.06 61.79L13.45 62.07L13.87 62.28L14.32 62.42L14.78 62.49L15.25 62.49L15.72 62.41L16.16 62.26L16.58 62.05L16.96 61.77L17.29 61.44L17.57 61.05L17.78 60.63L17.92 60.18L17.99 59.72L17.99 59.25L17.91 58.78L17.76 58.34L14.50 50.58L19.13 45.37L20.25 45.35L22.98 45.17L25.00 45.10L41.03 45.60L42.13 45.55L43.19 45.40L44.20 45.15L45.11 44.83L45.69 44.55L53.08 46.90L51.19 51.95L51.06 52.40L51.00 52.87L51.02 53.34L51.11 53.80L51.27 54.24L51.50 54.65L51.79 55.02L52.13 55.35L52.52 55.61L52.95 55.81L53.40 55.94L53.87 56.00L54.34 55.98L54.80 55.89L55.24 55.73L55.65 55.50L56.02 55.21L56.35 54.87L56.61 54.48L56.81 54.05L59.81 46.05L59.94 45.59L60.00 45.10L59.98 44.62L59.87 44.14L59.70 43.69L59.45 43.27L59.14 42.90L58.77 42.58L58.36 42.33L57.91 42.14L50.30 39.72L50.80 38.59L51.23 37.40L51.58 36.14L53.08 30.10L53.72 28.15L54.33 26.70L57.85 27.58L58.60 27.72L59.30 27.76L59.93 27.70L60.56 27.54L61.11 27.31L61.69 26.95L62.16 26.52L62.56 26.02L62.87 25.44L63.08 24.81L63.19 24.12L63.19 23.34L63.08 22.57L62.86 21.79L62.71 21.56L54.49 13.84L52.04 8.74L51.90 8.55L51.70 8.43L51.46 8.40L51.23 8.46L51.05 8.61L50.95 8.76L48.99 14.63L47.77 15.53Z"/></svg></span><div><p id="eta"></p><svg id="stars" viewBox="0 0 118 22" aria-hidden="true"></svg></div></div>
-    <div id="walk" role="img" aria-label="Walk to pickup"><svg viewBox="0 0 300 40" aria-hidden="true"><path class="steps" d="M24 20H252" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 19"/><circle cx="272" cy="20" r="8" fill="currentColor" stroke="#fff" stroke-width="3"/></svg></div>
-    <p id="forfeit" role="alert" data-asked="Guy, December 31: it threatens to forfeit your ride if you don't walk" hidden>Walk or forfeit</p>
+    <p id="walk" data-asked="Guy, December 31: it should say head to the pickup location">Head to the pickup location</p>
     <div id="bill"><span data-mark></span><span id="cost"></span></div>
   </section>
+  <p id="still" role="alert" data-asked="Guy, December 31: a pop-up that says ride will automatically cancel in 60s" hidden>Ride will automatically cancel in <span id="left">60</span>s</p>
+  <div id="sure" role="alertdialog" aria-modal="true" aria-labelledby="ask" hidden><div>
+    <p id="ask" data-asked="Guy, December 31: clicking cancel shows an Are you sure? fee prompt">Are you sure?</p>
+    <button id="back" type="button" aria-label="Back to the ride"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3L17 17M17 3L3 17" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
+    <button id="yes" type="button" data-asked="the same prompt">Cancel</button>
+  </div></div>
 </main>
 
 <script src="lib/leaflet.js"></script>
@@ -380,50 +388,63 @@ function stroll(on, now) {
   }
   ride.walk = trip.state; return false;
 }
-/* Standing still threatens the ride: Walk or forfeit. It only ever says so. Nothing is charged for it and
-   no ride ends by it, and it's gone after 25 metres.
-     Where the phone is, sharp and fresh: after STILL seconds on one spot. A phone that hasn't said where
-   it is, or was asleep, or in a pocket, isn't told anything, and neither is one beside the chariot.
+/* Standing still away from the pickup spot, for STILL seconds: Ride will automatically cancel in 60s, counting
+   down. 25 metres on, or at the spot, it's gone. At zero a pretend ride is canceled, as by Cancel. A paid one
+   never is: nothing is charged, and the wait starts again.
+     It counts only what is known: where the phone is, sharp and fresh, with the page on the screen and a way
+   to go. A phone that hasn't said where it is lately, or was asleep, starts again, and so does one beside the
+   chariot. While Are you sure? is up the clock stands.
      A dot that walks by itself, in a pretend ride: nobody knows whether they walk, so the dot plays it.
-   It stands still at the start, and again every 400 metres, is told, and walks on.
+   It stands still at the start, and again every 400 metres, is told, and walks on long before zero.
      A dot that walks by itself in a paid ride: never. */
-const STILL = 60, PLAYS = FAST > 1 ? [3, 8] : [20, 35]; let stood = null, threat = false;
-function plays(sec) {                                         // how much of this time the dot walks, in seconds
+const STILL = 60, WARN = 60, PLAYS = FAST > 1 ? [3, 8] : [20, 35]; let stood = null, zero = 0;      // zero: when the countdown ends, or 0 without one
+function plays(sec, now) {                                    // how much of this time the dot walks, in seconds
   if (paid() || trip.later) return sec; const r = ride.rest ||= { on: 0, s: 0 }; let go = 0;
   while (sec > 0) {
     if (r.on > 0) { const t = Math.min(sec, r.on / STRIDE); go += t; sec -= t; r.on = r.on - t * STRIDE < .01 ? 0 : r.on - t * STRIDE; continue; }
     const t = Math.min(sec, PLAYS[1] - r.s); r.s += t; sec -= t; if (r.s >= PLAYS[1]) { r.on = 400; r.s = 0; }
   }
-  threat = r.on <= 0 && r.s >= PLAYS[0]; return go;
+  zero = r.on <= 0 && r.s >= PLAYS[0] ? now + (WARN - r.s + PLAYS[0]) * 1000 : 0; return go;
 }
+/* True when a countdown has come to its end. */
 function stands(sec, now, state) {
-  const f = me.fix, known = f && f.acc <= FINE && now - f.at < 45000; if (now - (f ? f.at : 0) > 20000 && now - woke > 30000) { woke = now; me.want(false); me.want(true); }      // some phones say nothing while they stand still
-  if (state !== 'come' || (paid() && (!car || metres(ride.me, car) < 80))) { stood = null; return false; }
-  if (!stood || metres(stood, ride.me) > 25 || sec > 10) stood = { ...ride.me, s: 0 }; else if (known) stood.s += sec;
-  return !!known && stood.s >= STILL;
+  const f = me.fix, known = f && f.acc <= FINE && now - f.at < 45000, to = aim && aim.lat.toFixed(5) + aim.lng.toFixed(5); if (now - (f ? f.at : 0) > 20000 && now - woke > 30000) { woke = now; me.want(false); me.want(true); }      // some phones say nothing while they stand still
+  if (state !== 'come' || !aim || (paid() && (!car || metres(ride.me, car) < 80))) { stood = null; return false; }
+  if (!stood || stood.to !== to || metres(stood, ride.me) > 25 || sec > 10) stood = { ...ride.me, to, s: 0 }; else if (known && $('sure').hidden) stood.s += sec; else if (!known && stood.s > STILL) stood.s = 0;
+  if (stood.s >= STILL + WARN) { stood = null; return true; }
+  if (known && stood.s >= STILL) zero = now + (STILL + WARN - stood.s) * 1000; return false;
 }
+setInterval(() => { if (!zero || document.hidden || !$('sure').hidden) return; say('left', String(Math.max(0, Math.ceil((zero - Date.now()) / 1000)))); if (Date.now() >= zero && ride && !ride.typed) step(); }, 250);
 /* Every two seconds. */
 function step() {
   clearTimeout(clock); if (!ride || ride.over || document.hidden) return;
   const now = Date.now(), sec = Math.max(0, now - strideAt) / 1000, state = phase(); strideAt = now; aim = null;
-  if (!ride.typed && me.spot) ride.me = { ...me.spot }; threat = false; const go = ride.typed ? plays(sec) : (threat = stands(sec, now, state), 0);
+  if (!ride.typed && me.spot) ride.me = { ...me.spot }; zero = 0; const go = ride.typed ? plays(sec, now) : 0;
   if (!paid()) {
     if (stroll(go * STRIDE, now)) { finish('there', 0); return; }
     ride.price = Math.min(ride.price, Math.round(ride.start * metres(ride.me, ride.goal) / ride.whole)); wander(Math.min(20, sec));      // only ever falling
   } else { if (ride.typed) { if (state !== 'wait') stroll(go * STRIDE, now); } else if (state === 'come' && car) aim = to_car(now); collect(); }
+  if (!ride.typed && stands(sec, now, state) && !paid()) { finish('cancel', toll()); return; }
   save(); draw(); clock = setTimeout(step, 2000);
 }
-/* Cancel, with what it costs on it, and one press does it. The amount is the server's in a paid ride, and
-   the starting price in a pretend one. Nothing to pay, like in Lux: only the word. A press in the first
-   second is somebody still pressing Ride, and doesn't count, and nor does one on Ride right after it. */
-const CANCEL = $('hail').textContent, toll = () => LUX ? 0 : paid() && ride.view ? ride.view.cancel : ride.start; let rodeAt = 0, quitAt = 0;
-const soon = t => { const d = Date.now() - t; return d >= 0 && d < 1000; };
-function draw_x() { const t = CANCEL + (ride && !ride.over && toll() ? ' ' + dollars(toll()) : ''); say('hail', t); }
-$('hail').onclick = () => {
-  if (!ride || ride.over || soon(rodeAt)) return; quitAt = Date.now(); if (LUX) { rides.cancel(); ride = null; framed = ''; me.fill(); draw(); return; }
+/* Cancel asks first: Are you sure?, with what it costs on the button that does it. The amount is the
+   server's in a paid ride, and the starting price in a pretend one, and it follows the server while the
+   question is up. The cross, a tap beside it or Escape goes back to the ride, and so does a pickup.
+     Where canceling is free, like in Lux, nothing is asked. A double tap on Cancel doesn't answer the
+   question too, and one on Lux's Cancel, or Ride, doesn't undo what it did. */
+const CANCEL = $('yes').textContent, toll = () => LUX ? 0 : paid() && ride.view ? ride.view.cancel : ride.start; let rodeAt = 0, quitAt = 0, askedAt = 0;
+const soon = (t, ms = 1000) => { const d = Date.now() - t; return d >= 0 && d < ms; }, open_ride = () => !!ride && !ride.over && phase() !== 'on';
+function ask_sure(on) { if ($('sure').hidden === !on) return; $('sure').hidden = !on; $('still').hidden = on || !zero; if (on) { askedAt = Date.now(); draw_sure(); $('back').focus({ preventScroll: true }); } }
+function draw_sure() { if ($('sure').hidden) return; if (!open_ride()) { ask_sure(false); return; } say('yes', CANCEL + (toll() ? ' ' + dollars(toll()) : '')); }
+$('hail').onclick = () => { if (!open_ride()) return; if (toll()) { ask_sure(true); return; } if (!soon(rodeAt)) quit(); };
+$('back').onclick = () => ask_sure(false); $('sure').onclick = e => { if (e.target === $('sure') && !soon(askedAt, 500)) ask_sure(false); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') ask_sure(false); });
+$('yes').onclick = () => { if (!open_ride() || soon(askedAt, 500)) return; quit(); ask_sure(false); };
+function quit() {
+  quitAt = Date.now(); if (LUX) { rides.cancel(); ride = null; framed = ''; me.fill(); draw(); return; }
   const c = toll(); if (!paid()) { finish('cancel', c); return; }
   note('gryft.owed', JSON.stringify([...owed().filter(o => o.id !== ride.id), { id: ride.id }])); finish('cancel', c); pay_up(told);      // noted first, and told until the server has it
-};
+}
 /* The server has heard of Cancel, and says what it came to. It may have been over before that. */
 function told(id, a) { if (ride && ride.id === id && ride.over && a.over) { ride.over = a.over; ride.price = a.cost || 0; save(); draw(); } leave(); }
 /* A phone that sleeps knows nothing of where it is. */
@@ -455,11 +476,11 @@ function draw() {
   if (!map) { map = makeMap(); chariot = makeChariot(map, glide = 2000); lookAround(map, to => { follow = to; if (to) { framed = ''; draw(); } }); }
   const state = ride ? phase() : '', way = aim && state === 'come' ? [ride.me, ...aim.way] : [], spotted = way.length ? aim : null, home = ride && (!paid() || ride.typed);      // home: the way leads to the destination, not to the chariot, which is a pin of its own
   if (ride) {
-    $('ride').dataset.state = state; $('driver').hidden = state === 'over'; $('hail').hidden = state === 'over' || state === 'on'; draw_x();
+    $('ride').dataset.state = state; $('driver').hidden = state === 'over'; $('hail').hidden = state === 'over' || state === 'on';
     const time = ride.until ? countdown() : state === 'come' ? eta() : ''; $('eta').hidden = !time; if (time) say('eta', time);
-    const told_off = threat && state === 'come'; $('forfeit').hidden = !told_off; $('walk').hidden = told_off || !spotted; draw_bill(); draw_car(state === 'come' || state === 'on');
+    $('walk').hidden = !spotted; draw_bill(); draw_car(state === 'come' || state === 'on');
   } else { billed = null; if (LUX) draw_car(true); }
-  map.invalidateSize();
+  draw_sure(); const warns = !!zero && !!ride && !ride.over && state === 'come' && $('sure').hidden; if (warns) say('left', String(Math.max(0, Math.ceil((zero - Date.now()) / 1000)))); $('still').hidden = !warns; map.invalidateSize();
   const spot = me.spot, s = ride ? ride.me : start() || (typed ? null : spot), wide = !ride && here() && me.round; shade(ride ? null : typed && typed.line);
   mePin = pin_at(mePin, s, ''); endPin = pin_at(endPin, ride ? (spotted && spotted.end && home) || ride.goal.lat === undefined ? null : ride.goal : going, 'end'); aimPin = pin_at(aimPin, spotted && spotted.end && !home ? null : spotted, 'goal');
   if (wide) { round ||= L.circle(wide, { interactive: false, className: 'area', radius: 1 }).addTo(map); round.setLatLng(wide).setRadius(wide.acc); } else if (round) { round.remove(); round = null; }      // how rough it is
