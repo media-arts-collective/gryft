@@ -136,7 +136,7 @@ function read_lists(more) {
 
   /* Where two streets cross, from their houses alone. The last house stands short of the
      corner, so each line is carried on a little at both ends. */
-  const EAST = 111320 * Math.cos(HOME.lat * Math.PI / 180), flat = p => [(p.lng - HOME.lng) * EAST, (p.lat - HOME.lat) * 111320];
+  const EAST = 111320 * Math.cos((more && more.home ? HOME.lat : 29.96) * Math.PI / 180), flat = p => [(p.lng - HOME.lng) * EAST, (p.lat - HOME.lat) * 111320];
   function path(l, more) {
     if (l[more]) return l[more];
     const p = l.at.map(flat).filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 1), on = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [b[0] + (b[0] - a[0]) / d * more, b[1] + (b[1] - a[1]) / d * more]; };

@@ -5,6 +5,7 @@
    Counted: every word a person can see in docs/index.html and docs/tip/, a phrase once for each of the
    two files, wherever it shows: text, button and box labels, titles and descriptions of pictures, pop up
    messages, and strings in scripts. The map's credit counts once for each page with a map.
+   Counted apart: words that Guy asked for himself, each marked data-asked with when and what. Five at most.
    Not counted: numbers, the terms, street names, which come from the rider and the lists in lib/,
    and, listed apart, labels that only a screen reader says and the browser tab's name.
    node tools/lint.mjs --root <a copy of docs> --count     only counts. --save keeps that as the start. */
@@ -28,7 +29,7 @@ function strings(js) {                                        // every string in
   }
   return out;
 }
-const said = [], tab = [], seen = [];                         // screen readers only, the tab's name, and what people see
+const said = [], tab = [], seen = [], asked = [];                         // screen readers only, the tab's name, and what people see
 const cut = (h, tag) => h.replace(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`, 'g'), ' ');
 const had = new Set(), see = (t, where, how) => { const w = words(t), k = where.replace(/ script$/, '') + '|' + w.join(' '); if (!w.length || had.has(k)) return; had.add(k); for (const x of w) seen.push([x, where, how]); };
 function markup(h, where) {
@@ -44,7 +45,7 @@ for (const f of files) {
   if (/id="map"/.test(body)) maps += f === 'index.html' ? 2 : 1;
   for (const m of h.matchAll(/<title>([^<]*)/g)) tab.push(...words(m[1]));
   /* What stands inside <!-- --> is gone already, and the terms are marked by id="terms". */
-  const plain = cut(cut(cut(body, 'script'), 'style'), 'title'), terms = plain.replace(/<section id="terms"[\s\S]*?<\/section>/, ' ').replace(/<div id="agree">[\s\S]*?<\/div>/, a => { folded.push(...words(a.replace(/<[^>]*>/g, ' '))); return ' '; });
+  const plain = cut(cut(cut(body, 'script'), 'style'), 'title'), terms = plain.replace(/<section id="terms"[\s\S]*?<\/section>/, ' ').replace(/<div id="agree">[\s\S]*?<\/div>/, a => { folded.push(...words(a.replace(/<[^>]*>/g, ' '))); return ' '; }).replace(/<(\w+)[^>]*\sdata-asked="([^"]+)"[^>]*>([^<]*)<\/\1>/g, (all, tag, who, t) => { asked.push([words(t), who]); return ' '; });
   markup(terms, f);
   for (const m of terms.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)) { const t = words(m[1].replace(/<[^>]*>/g, ' ')).join(' '); if (t) buttons.push(t); }
   for (const m of body.matchAll(/<script>([\s\S]*?)<\/script>/g)) { let before = ''; for (const s of strings(m[1])) {
@@ -57,13 +58,13 @@ for (const f of files) {
 const credit = words((fs.readFileSync([root, path.join(here, 'docs')].map(d => path.join(d, 'lib/gryft.js')).find(f => fs.existsSync(f)), 'utf8').match(/attribution: '([^']*)'/) || ['', ''])[1].replace(/<[^>]*>/g, ' ')); for (let i = 0; i < maps; i++) for (const w of credit) seen.push([w, 'the map', 'credit']);
 const by = {}; for (const [w, f, how] of seen) (by[f + ', ' + how] ||= []).push(w);
 for (const [k, v] of Object.entries(by)) console.log(`  ${v.join(' ')}   (${k})`);
-console.log(`${seen.length} words, ${pages} pages, ${buttons.length} button${buttons.length === 1 ? '' : 's'} with words: ${buttons.join(', ')}`); if (folded.length) console.log(`apart: ${folded.join(' ')}, which unfolds the terms, with a box to tick`); console.log(`apart: ${said.length} for screen readers only (${said.join(' ')}), and the tab's name, ${tab.join(' ')}`);
+console.log(`${seen.length} words, ${pages} pages, ${buttons.length} button${buttons.length === 1 ? '' : 's'} with words: ${buttons.join(', ')}`); if (folded.length) console.log(`apart: ${folded.join(' ')}, which unfolds the terms, with a box to tick`); for (const [w, who] of asked) console.log(`apart: ${w.join(' ')}, asked for: ${who}`); console.log(`apart: ${said.length} for screen readers only (${said.join(' ')}), and the tab's name, ${tab.join(' ')}`);
 { const f = path.join(here, 'server/Code.gs'), m = !arg('--root') && fs.existsSync(f) && fs.readFileSync(f, 'utf8').match(/says: \[(.*?)\] \}\)/); if (m) console.log(`apart: while charging is on, the loot box says who gets the money before anyone pays, in the server's words: ${[...new Set(strings(m[1]).flatMap(words))].join(' ')}, and who it is for`); }
 if (has('--save')) fs.writeFileSync(START, JSON.stringify({ when: arg('--save'), words: seen.length, pages, most: Math.floor(seen.length / 10) }, null, 1) + '\n');
 if (!has('--count')) {
   const s = JSON.parse(fs.readFileSync(START, 'utf8')), bad = [];
   if (seen.length > s.words / 10) bad.push(`${seen.length} words, and ${s.most} is the most, a tenth of ${s.words}`);
-  if (pages > 3) bad.push(`${pages} pages, and 3 is the most`); if (buttons.length !== 1) bad.push(`${buttons.length} buttons with words, and it has to be 1`);
+  if (asked.flatMap(a => a[0]).length > 5) bad.push('more than 5 words marked as asked for'); if (pages > 3) bad.push(`${pages} pages, and 3 is the most`); if (buttons.length !== 1) bad.push(`${buttons.length} buttons with words, and it has to be 1`);
   /* The joke at free/, for strangers: no way from it to the other pages, and nothing it could send to. It has the same words to count: --root docs/free. */
   for (const f of ['free/index.html', 'free/tip/index.html']) { const p = path.join(root, f); if (!fs.existsSync(p)) continue; const h = fs.readFileSync(p, 'utf8').replace(/<!--[\s\S]*?-->/g, ''), up = f.includes('tip') ? '../../' : '../'; if (h.split(up).slice(1).some(x => !x.startsWith('lib/')) || /till\.js|config\.js|(driver|lux|refund)\//.test(h)) bad.push(f + ' leads to another page'); if (!/connect-src 'none'; form-action 'none'; frame-src 'none'/.test(h)) bad.push(f + ' could send something'); }
   console.log(bad.length ? 'FAILED: ' + bad.join('; ') : `passed: ${seen.length} of ${s.words} words, ${(seen.length / s.words * 100).toFixed(1)}%`); process.exitCode = bad.length ? 1 : 0;

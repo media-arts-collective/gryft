@@ -7,7 +7,8 @@
      streets.way(a, b)         the way on foot, { dist, path, short }, or null. path is spots in order,
                                and those with stop are street corners. short: b is past the squares
                                that are read, so it leads as near to it as they go
-     streets.busy(a, b)        whether a square on that way is still being fetched. It fetches them
+     streets.busy(a, b)        whether a square on that way is still being fetched. It fetches them. One
+                               that couldn't be had is asked for again, but nobody waits for it
    On foot: never on a motorway or a trunk road, never where the map says no walking, over no long
    bridge that is meant for cars, and no stop within RAIL_GAP metres of rails.
    With no signal, or no such server, all of it says nothing, and the page goes on without. */
@@ -40,7 +41,7 @@ const streets = (() => {
     return out;
   }
   const SHORT = { street: 'St', avenue: 'Ave', boulevard: 'Blvd', drive: 'Dr', road: 'Rd', place: 'Pl', court: 'Ct', lane: 'Ln', highway: 'Hwy', parkway: 'Pkwy', circle: 'Cir', terrace: 'Ter', alley: 'Aly' }, WAY = { north: 'N', south: 'S', east: 'E', west: 'W' };
-  function short(name) { const w = name.split(' '), l = w.length - 1; if (l && SHORT[w[l].toLowerCase()]) w[l] = SHORT[w[l].toLowerCase()]; if (l > 1 && WAY[w[0].toLowerCase()]) w[0] = WAY[w[0].toLowerCase()]; return w.join(' '); }
+  function short(name) { const w = name.split(' '), l = w.length - 1; if (l && w[0] === 'Saint') w[0] = 'St'; if (l && SHORT[w[l].toLowerCase()]) w[l] = SHORT[w[l].toLowerCase()]; if (l > 1 && WAY[w[0].toLowerCase()]) w[0] = WAY[w[0].toLowerCase()]; return w.join(' '); }
   const ROADS = /^(primary|secondary|tertiary|unclassified|residential|living_street|pedestrian)$/, NAMES = /^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian)$/, PATHS = /^(footway|path|steps|cycleway|service)$/;
   const HARD = { primary: 1.3, secondary: 1.15, service: 1.25, cycleway: 1.05, steps: 1.1 };
   const gap = (px, py, ax, ay, bx, by) => { const x = bx - ax, y = by - ay, d = x * x + y * y, t = d ? Math.max(0, Math.min(1, ((px - ax) * x + (py - ay) * y) / d)) : 0; return [Math.hypot(px - ax - t * x, py - ay - t * y), t]; };
@@ -82,7 +83,7 @@ const streets = (() => {
   function fetch_square(tx, ty) {
     const k = tx + ' ' + ty, had = squares.get(k); if (had) return had.done; if (Date.now() - (missed.get(k) || -1e9) < 20000) return Promise.resolve(false);
     const s = { q: null, done: null }; squares.set(k, s);
-    return s.done = get(Z, tx, ty, LAYERS).then(got => { const q = square(tx, ty, got); sides(q); s.q = q; count++; graph = made = null; return true; }).catch(() => { squares.delete(k); missed.set(k, Date.now()); return false; });
+    return s.done = get(Z, tx, ty, LAYERS).then(got => { const q = square(tx, ty, got); sides(q); s.q = q; count++; graph = made = null; missed.delete(k); return true; }).catch(() => { squares.delete(k); missed.set(k, Date.now()); return false; });
   }
   /* The squares within r metres of a spot. */
   function round(p, r) { const x = X(p), y = Y(p), d = r / unit(p.lat), l = []; for (let a = Math.floor((x - d) / SIDE); a <= Math.floor((x + d) / SIDE); a++) for (let b = Math.floor((y - d) / SIDE); b <= Math.floor((y + d) / SIDE); b++) l.push([a, b]); return l; }
@@ -107,7 +108,7 @@ const streets = (() => {
      one ends on the other, or, at the ground, where they cross. */
   function build() {
     if (graph) return graph; const nodes = [], keys = new Map(), grid = new Map(), segs = [], rails = [], l = ready();
-    const node = (x, y, z) => { x = Math.round(x); y = Math.round(y); const k = (z || 0) + ' ' + x + ' ' + y; let i = keys.get(k); if (i === undefined) { keys.set(k, i = nodes.length); nodes.push({ x, y, to: [], names: 0 }); } return i; };
+    const node = (x, y) => { x = Math.round(x); y = Math.round(y); const k = x + ' ' + y; let i = keys.get(k); if (i === undefined) { keys.set(k, i = nodes.length); nodes.push({ x, y, to: [] }); } return i; };
     const cells = (a, b, c, d, f) => { for (let x = Math.floor(Math.min(a, c) / CELL); x <= Math.floor(Math.max(a, c) / CELL); x++) for (let y = Math.floor(Math.min(b, d) / CELL); y <= Math.floor(Math.max(b, d) / CELL); y++) f(x + ' ' + y); };
     for (const q of l) {
       for (const w of q.ways) for (let i = 1; i < w.l.length; i++) {
@@ -159,13 +160,13 @@ const streets = (() => {
     const railed = n => g.rails.some(([p, q, r, s]) => Math.max(p, r) > n.x - 200 && Math.min(p, r) < n.x + 200 && Math.max(q, s) > n.y - 200 && Math.min(q, s) < n.y + 200 && gap(n.x, n.y, p, q, r, s)[0] * m < RAIL_GAP);
     const path = [{ ...spot(from.x, from.y) }]; let since = 0, dist = from.d; const step = (x, y) => { const l = path[path.length - 1], d = Math.hypot(X(l) - x, Y(l) - y) * m; since += d; dist += d; path.push(spot(x, y)); };
     for (const i of ids) { const n = N[i]; step(n.x, n.y); if (since > 90 && n.to.length > 2 && !railed(n)) { const p = path[path.length - 1]; p.stop = true; p.name = p.lat.toFixed(5) + ' ' + p.lng.toFixed(5); since = 0; } }
-    if (to) { step(to.x, to.y); dist += to.d; } return { dist, path, short: !to };
+    if (to) { step(to.x, to.y); dist += to.d; } return { dist, path, map: true, short: !to };
   }
   /* The squares that a walk needs next: around where it starts, and on toward the end, three squares far at most. */
   function busy(a, b) {
     const d = metres(a, b), need = new Map(), add = (p, r) => { for (const q of round(p, r)) need.set(q.join(' '), q); }; add(a, 400); if (d < 5000) add(b, 200);
     for (let k = 0; k <= Math.min(d, 5000); k += 700) add({ lat: a.lat + (b.lat - a.lat) * k / (d || 1), lng: a.lng + (b.lng - a.lng) * k / (d || 1) }, 200);
-    let wait = false; for (const [k, [x, y]] of need) { if (!(squares.get(k) || {}).q) { fetch_square(x, y); if (squares.has(k)) wait = true; } } return wait;
+    let wait = false; for (const [k, [x, y]] of need) { if (!(squares.get(k) || {}).q) { const again = missed.has(k); fetch_square(x, y); if (squares.has(k) && !again) wait = true; } } return wait;
   }
   return { at, lists, town, way, busy, get count() { return count; }, test: { read, square, sides, build, ready } };
 })();
