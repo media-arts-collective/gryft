@@ -57,7 +57,14 @@ For the krewe only, and only while somebody has it switched on. A phone is charg
 
 Everybody else gets the pretend ride on the same page, and so does the krewe while it's off. Only a real charge shows a card form. Its price comes from the server, and the price on the screen when Ride is pressed is the one that counts.
 
-**The price is demand.** It opens at $10. Each paid booking puts it up by a tenth, and each day takes a tenth off, a little at a time, so one booking a day keeps it where it is. No floor and no ceiling. Under 50 cents there is no hold and no charge, because Stripe takes no less, but the last screen shows the amount all the same. At $100, which only a fault should reach, the server takes no more bookings until a driver presses the red $100 on the driver page, and then it's $10 again. The numbers are `open`, `step` and `stop` in `server/Code.gs`.
+**The price is demand.** It has two parts, both in `server/Code.gs`.
+
+- The line (`ahead`): each paid ride that isn't over yet makes the next one 35% dearer, counted on the price with nobody in line, and when it ends that comes off again. One chariot, so whoever books makes the next one wait. The rule is David W. Low's, [Optimal Dynamic Pricing Policies for an M/M/s Queue](https://ideas.repec.org/a/inm/oropre/v22y1974i3p545-561.html), Operations Research 22(3), 1974: the best price never falls as the line gets longer. `node tools/surge.mjs` works out the 35%, from three guesses that stand at its top: twenty minutes a ride, $10 for an hour of waiting, and how many people look, which hardly matters. It also plays a quiet and a busy night.
+- The price with nobody in line (`open`, `step`): it opens at $10, each paid booking puts it up by a tenth, and each hour on sale takes a tenth off. While charging is off it stands still. The trigger that runs `beat` does the hours.
+
+No floor and no ceiling. Under 50 cents there is no hold and no charge, because Stripe takes no less, but the last screen shows the amount all the same. A price on a screen is good for ten minutes (`held`). At $100 (`stop`) no ride is sold: when it's the line, until it is shorter, and when the price with nobody in line is there, which only a fault should do, until a driver presses the red $100 on the driver page. Then it's $10 again.
+
+Uber's application for a patent on surge pricing, US 2013/0246207, counts requests against free drivers. Google Patents lists it as abandoned. Two that Google lists as in force are for things that aren't here, and shouldn't be added without a look at them first: a screen that asks to confirm a high price (US 9,305,310 and US 10,402,841), and a price taken from the areas next door (US 10,460,411).
 
 **A ride never costs more than the price at the press.** That much is held on the card.
 
