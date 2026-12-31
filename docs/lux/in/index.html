@@ -11,8 +11,8 @@
 <link rel="icon" href="../../lib/logo.svg">
 <link rel="stylesheet" href="../../lib/gryft.css?11">
 <!-- The way in to Lux. A member types their email, and gets a link by mail. The link opens this same page,
-     which marks the phone and goes on to the map. After Send there is an envelope, whoever typed whatever:
-     nothing here says who is on the list. See server/lux/. -->
+     which marks the phone and goes on to the map. Somebody who isn't in good standing goes on to the
+     dues page, and only when the server is sure of it. Then there is no mail. See server/lux/. -->
 <style>
 .full>div{display:contents}.full>[hidden]{display:none}
 .full.wait svg{animation:wait 1.2s ease-in-out infinite alternate}@keyframes wait{to{opacity:.35}}
@@ -26,14 +26,16 @@
   <div class="full" id="top"><div id="logo" data-mark></div><div id="sent" role="img" aria-label="Check your email" hidden><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="5" y="5" width="110" height="80" rx="12" fill="none" stroke="currentColor" stroke-width="8"/><path d="M10 14L60 54L110 14" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
   <form class="card" id="in" novalidate hidden><input id="email" type="email" maxlength="254" placeholder="Email" aria-label="Email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="go" id="send">Send</button></form>
 </main>
-<script src="../../config.js?7"></script>
+<script src="../../config.js?8"></script>
 <script src="../../lib/gryft.js?8"></script>
 <script src="../../lib/lux.js?1"></script>
 <script>
 'use strict';
 {
+const DUES = /^https:\/\/buy\.stripe\.com\/\w+$/.test(window.GRYFT.dues) ? window.GRYFT.dues : '';
 const link = (location.hash.match(/^#me=([0-9a-f]{52})$/) || [])[1] || '';
 addEventListener('hashchange', () => location.reload());       // a link opened in a tab that has this page open
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });       // Back from the dues page
 const wait = on => $('top').classList.toggle('wait', on), form = () => { wait(false); $('in').hidden = false; };
 /* The link: this phone's own code, and the door. With no signal it tries again until there is an answer. */
 async function open() {
@@ -51,7 +53,11 @@ $('in').onsubmit = async e => {
   e.preventDefault(); const email = $('email').value.trim(); if ($('send').disabled) return;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { wrong(); return; }
   $('send').disabled = true; $('email').readOnly = true; $('sent').hidden = true; $('logo').hidden = false; wait(true);
-  try { const a = await lux_ask('mail', { email }); if (a.busy) wrong(); else { $('sent').hidden = false; $('logo').hidden = true; $('email').blur(); } } catch { wrong(); }
+  try {
+    const a = await lux_ask('mail', { email });
+    if (a.dues === true && DUES) { location.assign(DUES); return; }
+    if (a.ok) { $('sent').hidden = false; $('logo').hidden = true; $('email').blur(); } else wrong();
+  } catch { wrong(); }
   wait(false); $('send').disabled = false; $('email').readOnly = false;
 };
 if (!window.GRYFT.lux) location.replace('../../'); else if (link) open(); else if (lux_got('lux')) location.replace('../'); else form();

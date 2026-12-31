@@ -23,7 +23,11 @@ window.GRYFT = {
      nothing to do with it. Empty: nobody can ask for a link of their own. tools/lux.mjs puts it in. */
   lux: '',
 
-  /* Gryft Lux: phones that get the real thing, in lux/. The shared links, from before members had their own. tools/lux.mjs shared off. Whoever bought the season pass, and guests. Each has one
+  /* Where somebody goes who asks for a Lux link and isn't in good standing: the $100 page. Paid, it
+     sends them back with the first of the shared links below, so that one has to stay. */
+  dues: 'https://buy.stripe.com/aFa8wRbaZ9nu93bgR49IQ05',
+
+  /* Gryft Lux: phones that get the real thing, in lux/. The shared links. Whoever bought the season pass, and guests. Each has one
      private link, the site's address with ?pass= and a long random code. These are
      fingerprints (SHA-256) of the codes, which can't be turned back into them. Never put
      a code or a link itself in this repository: anyone who has it can call the chariot.

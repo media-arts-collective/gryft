@@ -21,7 +21,7 @@ export function makeLux(code, db, list, settings = {}) {
     SpreadsheetApp: { getActiveSpreadsheet: () => me.web ? null : { getSpreadsheetTimeZone: () => me.list.zone || 'America/Chicago', getSheetByName: n => n === me.list.name ? sheet() : null } },
     Date: class extends Date { static now() { return Math.round(now()); } }, console: { log: (...a) => me.log.push(a.join(' ')), error: (...a) => me.log.push('ERROR ' + a.join(' ')) },
   };
-  Object.assign(me, new Function(...Object.keys(world), code + '\nreturn { doPost, doGet, beat, start, read, mail_on, mail_off, shared_off, SET };')(...Object.values(world)));
+  Object.assign(me, new Function(...Object.keys(world), code + '\nreturn { doPost, doGet, beat, start, read, mail_on, mail_off, SET };')(...Object.values(world)));
   me.ask = q => { me.web = true; try { return JSON.parse(me.doPost({ postData: { contents: typeof q === 'string' ? q : JSON.stringify(q) } })); } finally { me.web = false; } };
   me.post = body => me.away ? { status: 500, value: null } : { status: 200, value: me.ask(body) };
   me.link = () => (me.mails.at(-1) || { body: '' }).body.split('#me=')[1];
