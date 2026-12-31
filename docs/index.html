@@ -179,7 +179,7 @@ $('to').onsubmit = async e => {
   if (!s || (mode === 'krewe' && !served(s))) { mark($('where')); return; }
   if (!going || (mode === 'krewe' && !served(going))) { mark($('dest')); return; }
   const to = going, id = order.id, dot = FAST > 1 || !here() || !me.place.sharp;      // dot: it walks by itself, because where the phone is isn't known
-  if (known !== shown_terms && !$('tick').checked) { mark($('agree')); $('tick').focus(); return; }
+  if (said_yes !== shown_terms && !$('tick').checked) { mark($('agree')); $('tick').focus(); return; }
   let r = null;
   if (mode === 'krewe') {
     if (!bank) return; agreed = terms.v; order.way = { from: pair(s), goal: pair(to), ...(dot && { typed: true }) };                       // press() first of all, or Apple Pay won't open
@@ -190,7 +190,7 @@ $('to').onsubmit = async e => {
   }
   $('where').blur(); $('dest').blur();
   ride = { mode, id, since: Date.now(), goal: { name: to.name, ...pair(to) }, typed: dot, me: pair(s), ...(real && !(here() && me.place.sharp) && { from: pair(s), place: (here() ? me.place.name : s.name).slice(0, 40) }), start: offer.cents, price: offer.cents, tail: offer.tail, terms: terms.v, real, ...(r ? { view: null, trail: [], sent: 0, until: 0 } : { whole: Math.max(1, metres(s, to)) }), over: '' };
-  note(AGREED, known = shown_terms); document.documentElement.classList.add('agreed'); order.id = newId(); go_on(r);
+  note(AGREED, said_yes = shown_terms); document.documentElement.classList.add('agreed'); order.id = newId(); go_on(r);
 };
 $('tick').onchange = () => $('agree').classList.remove('no');
 
@@ -222,11 +222,11 @@ function el(tag, text, bold = []) {
 }
 /* Ticked, and Ride pressed: this phone remembers it, and the terms don't show again, until a word of
    them is another one. A phone that is charged reads others than one that isn't, so each counts for itself. */
-const AGREED = 'gryft.agreed'; let terms = TERMS, shown_terms = '', known = got(AGREED);
+const AGREED = 'gryft.agreed'; let terms = TERMS, shown_terms = '', said_yes = got(AGREED);
 const name_of = t => { let a = 0x811c9dc5, b = 5381; for (const c of t) { a = Math.imul(a ^ c.codePointAt(0), 16777619) >>> 0; b = Math.imul(b, 33) + c.codePointAt(0) >>> 0; } return a.toString(16) + b.toString(16); };
 function draw_terms(T) { terms = T; T = T === TERMS ? plain_ride(ticked(T)) : deal ? charged(T) : uncharged(T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
   $('named').textContent = T.title; $('says').replaceChildren(...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last));
-  const n = terms.v + ' ' + name_of($('terms').textContent); if (n !== shown_terms) $('tick').checked = false; shown_terms = n; document.documentElement.classList.toggle('agreed', known === n); }
+  const n = terms.v + ' ' + name_of($('terms').textContent); if (n !== shown_terms) $('tick').checked = false; shown_terms = n; document.documentElement.classList.toggle('agreed', said_yes === n); }
 draw_terms(TERMS);
 
 /* ---------- real rides: the driver sees who pressed Ride ----------
@@ -436,7 +436,7 @@ $('toc').onclick = () => { const open = $('terms').hidden; $('terms').hidden = !
 const back = () => { if (ride) { step(); tell(); ask_on(); awake(); } else draw(); };
 document.addEventListener('visibilitychange', back);
 addEventListener('pageshow', e => { if (e.persisted) back(); });
-if (location.hash === '#reset') { note(KEY, null); note(AGREED, known = null); note(AGREED + '.lux', null); draw_terms(terms); history.replaceState(null, '', location.pathname); }
+if (location.hash === '#reset') { note(KEY, null); note(AGREED, said_yes = null); note(AGREED + '.lux', null); draw_terms(terms); history.replaceState(null, '', location.pathname); }
 draw_offer();
 if (!elsewhere) { 
   if (mine) { note('gryft.krewe', mine.trim()); history.replaceState(null, '', location.pathname + location.hash); }
