@@ -2,23 +2,53 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; frame-src 'none'; img-src 'self' data:">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <title>Gryft</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ff3d9a">
 <link rel="icon" href="../lib/logo.svg">
 <link rel="stylesheet" href="../lib/gryft.css?11">
-<!-- Opens a ready-written email, for the link in the krewe's mail: Gmail breaks a mailto link of its own.
-     The button is for phones that don't open one by themselves. Whoever typed an email at lux/in/ and isn't
-     in good standing lands here too, with #dues. Then its three words show, and only the button opens it. -->
-<style>#mail{display:flex;align-items:center;justify-content:center;text-decoration:none}.full{flex-direction:column;gap:24px}h1{font-weight:800;font-size:38px;line-height:1.1;text-align:center}@media(min-width:760px){.card{margin:0 0 20px}}</style>
+<!-- For people who want to pedal, and the link in the krewe's mail. An email and one button: the server mails the
+     sign-up to Gryft's own address, see pedal() in server/lux/. Nothing is kept on the phone, and the browser
+     offers the email itself. If the server can't take it, the button opens the ready-written email instead.
+     Whoever typed an email at lux/in/ and isn't in good standing lands here too, with #dues and its three words. -->
+<style>
+.full{flex-direction:column;gap:24px}h1{font-weight:800;font-size:38px;line-height:1.1;text-align:center}
+.full.wait svg{animation:wait 1.2s ease-in-out infinite alternate}@keyframes wait{to{opacity:.35}}
+#in input{border:2px solid #cbbfd6}#in input.no{border-color:#d3124a;animation:no .3s}@keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(min-width:760px){.card{margin:0 0 20px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
 </head>
 <body>
 <main id="view">
-  <div class="full"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M42.21 34.58L42.00 31.18L41.37 27.83L40.31 24.55L38.83 21.38L36.94 18.33L34.62 15.44L31.90 12.72L28.77 10.20L25.22 7.91L21.27 5.86L16.92 4.10L12.16 2.64L7.00 1.50L7.34 2.75L8.10 5.03L8.97 7.04L9.94 8.81L10.46 9.62L11.56 11.08L12.75 12.36L14.00 13.50L6.50 13.00L7.06 14.14L7.66 15.21L8.31 16.21L9.00 17.14L9.73 18.00L10.50 18.81L11.31 19.56L12.16 20.26L13.97 21.51L15.92 22.58L18.00 23.50L12.00 24.50L13.16 26.28L14.50 27.98L16.01 29.58L17.69 31.07L19.52 32.45L21.50 33.70L23.62 34.81L25.89 35.78L28.28 36.60L30.80 37.25L33.44 37.72L36.19 38.01L39.05 38.11L42.00 38.00ZM46.60 16.67L45.52 18.01L44.53 19.50L43.67 21.01L42.03 24.36L43.04 27.51L43.67 30.86L43.91 34.47L43.66 38.38L43.57 38.65L43.28 39.12L42.86 39.47L42.60 39.59L42.06 39.70L39.11 39.81L36.14 39.71L33.26 39.41L30.38 38.89L27.74 38.21L25.34 37.39L22.96 36.38L20.59 35.13L18.61 33.88L17.91 33.36L17.06 33.76L16.19 34.30L15.33 35.01L14.62 34.70L13.70 34.41L12.53 34.19L11.41 34.13L10.35 34.22L9.38 34.41L8.49 34.68L6.37 35.46L5.30 35.76L4.81 35.82L4.32 35.82L3.26 35.70L2.55 35.82L1.92 36.16L1.42 36.68L1.23 36.99L1.02 37.68L1.00 38.04L1.12 38.75L1.27 39.08L1.70 39.65L2.29 40.07L2.98 40.28L3.83 40.40L4.94 40.42L6.23 40.27L7.12 40.05L9.89 39.06L10.94 38.78L11.42 38.73L11.91 38.75L12.46 38.84L13.09 39.04L13.44 39.20L13.43 39.80L13.57 40.93L13.93 42.19L8.76 48.01L8.47 48.39L8.24 48.82L8.09 49.27L8.01 49.75L8.01 50.23L8.08 50.71L8.24 51.16L12.24 60.66L12.45 61.08L12.73 61.46L13.06 61.79L13.45 62.07L13.87 62.28L14.32 62.42L14.78 62.49L15.25 62.49L15.72 62.41L16.16 62.26L16.58 62.05L16.96 61.77L17.29 61.44L17.57 61.05L17.78 60.63L17.92 60.18L17.99 59.72L17.99 59.25L17.91 58.78L17.76 58.34L14.50 50.58L19.13 45.37L20.25 45.35L22.98 45.17L25.00 45.10L41.03 45.60L42.13 45.55L43.19 45.40L44.20 45.15L45.11 44.83L45.69 44.55L53.08 46.90L51.19 51.95L51.06 52.40L51.00 52.87L51.02 53.34L51.11 53.80L51.27 54.24L51.50 54.65L51.79 55.02L52.13 55.35L52.52 55.61L52.95 55.81L53.40 55.94L53.87 56.00L54.34 55.98L54.80 55.89L55.24 55.73L55.65 55.50L56.02 55.21L56.35 54.87L56.61 54.48L56.81 54.05L59.81 46.05L59.94 45.59L60.00 45.10L59.98 44.62L59.87 44.14L59.70 43.69L59.45 43.27L59.14 42.90L58.77 42.58L58.36 42.33L57.91 42.14L50.30 39.72L50.80 38.59L51.23 37.40L51.58 36.14L53.08 30.10L53.72 28.15L54.33 26.70L57.85 27.58L58.60 27.72L59.30 27.76L59.93 27.70L60.56 27.54L61.11 27.31L61.69 26.95L62.16 26.52L62.56 26.02L62.87 25.44L63.08 24.81L63.19 24.12L63.19 23.34L63.08 22.57L62.86 21.79L62.71 21.56L54.49 13.84L52.04 8.74L51.90 8.55L51.70 8.43L51.46 8.40L51.23 8.46L51.05 8.61L50.95 8.76L48.99 14.63L47.77 15.53Z"/></svg><h1 id="dues" hidden>Pay your dues</h1></div>
-  <div class="card"><a class="go" id="mail" href="mailto:gryft@kreweofvaporwave.com?subject=I%20want%20to%20pedal%20the%20Gryft!&amp;body=I%20want%20to%20pedal%20the%20Gryft!">Pedal</a></div>
+  <div class="full" id="top"><svg id="horse" viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M42.21 34.58L42.00 31.18L41.37 27.83L40.31 24.55L38.83 21.38L36.94 18.33L34.62 15.44L31.90 12.72L28.77 10.20L25.22 7.91L21.27 5.86L16.92 4.10L12.16 2.64L7.00 1.50L7.34 2.75L8.10 5.03L8.97 7.04L9.94 8.81L10.46 9.62L11.56 11.08L12.75 12.36L14.00 13.50L6.50 13.00L7.06 14.14L7.66 15.21L8.31 16.21L9.00 17.14L9.73 18.00L10.50 18.81L11.31 19.56L12.16 20.26L13.97 21.51L15.92 22.58L18.00 23.50L12.00 24.50L13.16 26.28L14.50 27.98L16.01 29.58L17.69 31.07L19.52 32.45L21.50 33.70L23.62 34.81L25.89 35.78L28.28 36.60L30.80 37.25L33.44 37.72L36.19 38.01L39.05 38.11L42.00 38.00ZM46.60 16.67L45.52 18.01L44.53 19.50L43.67 21.01L42.03 24.36L43.04 27.51L43.67 30.86L43.91 34.47L43.66 38.38L43.57 38.65L43.28 39.12L42.86 39.47L42.60 39.59L42.06 39.70L39.11 39.81L36.14 39.71L33.26 39.41L30.38 38.89L27.74 38.21L25.34 37.39L22.96 36.38L20.59 35.13L18.61 33.88L17.91 33.36L17.06 33.76L16.19 34.30L15.33 35.01L14.62 34.70L13.70 34.41L12.53 34.19L11.41 34.13L10.35 34.22L9.38 34.41L8.49 34.68L6.37 35.46L5.30 35.76L4.81 35.82L4.32 35.82L3.26 35.70L2.55 35.82L1.92 36.16L1.42 36.68L1.23 36.99L1.02 37.68L1.00 38.04L1.12 38.75L1.27 39.08L1.70 39.65L2.29 40.07L2.98 40.28L3.83 40.40L4.94 40.42L6.23 40.27L7.12 40.05L9.89 39.06L10.94 38.78L11.42 38.73L11.91 38.75L12.46 38.84L13.09 39.04L13.44 39.20L13.43 39.80L13.57 40.93L13.93 42.19L8.76 48.01L8.47 48.39L8.24 48.82L8.09 49.27L8.01 49.75L8.01 50.23L8.08 50.71L8.24 51.16L12.24 60.66L12.45 61.08L12.73 61.46L13.06 61.79L13.45 62.07L13.87 62.28L14.32 62.42L14.78 62.49L15.25 62.49L15.72 62.41L16.16 62.26L16.58 62.05L16.96 61.77L17.29 61.44L17.57 61.05L17.78 60.63L17.92 60.18L17.99 59.72L17.99 59.25L17.91 58.78L17.76 58.34L14.50 50.58L19.13 45.37L20.25 45.35L22.98 45.17L25.00 45.10L41.03 45.60L42.13 45.55L43.19 45.40L44.20 45.15L45.11 44.83L45.69 44.55L53.08 46.90L51.19 51.95L51.06 52.40L51.00 52.87L51.02 53.34L51.11 53.80L51.27 54.24L51.50 54.65L51.79 55.02L52.13 55.35L52.52 55.61L52.95 55.81L53.40 55.94L53.87 56.00L54.34 55.98L54.80 55.89L55.24 55.73L55.65 55.50L56.02 55.21L56.35 54.87L56.61 54.48L56.81 54.05L59.81 46.05L59.94 45.59L60.00 45.10L59.98 44.62L59.87 44.14L59.70 43.69L59.45 43.27L59.14 42.90L58.77 42.58L58.36 42.33L57.91 42.14L50.30 39.72L50.80 38.59L51.23 37.40L51.58 36.14L53.08 30.10L53.72 28.15L54.33 26.70L57.85 27.58L58.60 27.72L59.30 27.76L59.93 27.70L60.56 27.54L61.11 27.31L61.69 26.95L62.16 26.52L62.56 26.02L62.87 25.44L63.08 24.81L63.19 24.12L63.19 23.34L63.08 22.57L62.86 21.79L62.71 21.56L54.49 13.84L52.04 8.74L51.90 8.55L51.70 8.43L51.46 8.40L51.23 8.46L51.05 8.61L50.95 8.76L48.99 14.63L47.77 15.53Z"/></svg><svg id="done" role="img" aria-label="Done" viewBox="0 0 64 64" hidden><path d="M8 34L25 51L57 13" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><h1 id="owed" hidden>Pay your dues</h1></div>
+  <form class="card" id="in" method="post" novalidate><input id="email" name="email" type="email" maxlength="254" placeholder="Email" aria-label="Email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" autofocus><button class="go" id="go" type="submit">Pedal</button></form>
 </main>
-<script>{ const dues = location.hash === '#dues', $ = id => document.getElementById(id); $('dues').hidden = !dues; addEventListener('load', () => { if (!dues) location.href = $('mail').href; }); addEventListener('hashchange', () => location.reload()); }</script>
+<script src="../config.js?9"></script>
+<script src="../lib/gryft.js?8"></script>
+<script src="../lib/lux.js?1"></script>
+<script>
+'use strict';
+{
+const LETTER = 'mailto:gryft@kreweofvaporwave.com?subject=I%20want%20to%20pedal%20the%20Gryft!&body=I%20want%20to%20pedal%20the%20Gryft!';
+const box = $('email'), wait = on => { $('top').classList.toggle('wait', on); $('go').disabled = box.readOnly = on; };
+let letter = !window.GRYFT.lux;                                // the server couldn't take it: from then on the button opens the email at once
+$('owed').hidden = location.hash !== '#dues';
+addEventListener('hashchange', () => location.reload()); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+box.oninput = () => box.classList.remove('no');
+const wrong = () => { box.classList.remove('no'); void box.offsetWidth; box.classList.add('no'); box.focus(); };
+$('in').onsubmit = async e => {
+  e.preventDefault(); if ($('go').disabled) return; if (letter) { location.href = LETTER; return; }
+  const email = box.value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { wrong(); return; }
+  wait(true);
+  try { if (!(await lux_ask('pedal', { email }, 15000)).ok) throw 0; for (const x of ['in', 'horse', 'owed', 'done']) $(x).toggleAttribute('hidden', x !== 'done'); wait(false); box.blur(); }
+  catch { letter = true; wait(false); location.href = LETTER; }
+};
+box.focus();
+}
+</script>
 </body>
 </html>
