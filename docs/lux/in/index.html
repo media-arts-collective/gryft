@@ -32,7 +32,7 @@
 <script src="../../config.js?9"></script>
 <script src="../../lib/gryft.js?8"></script>
 <script src="../../lib/lux.js?1"></script>
-<script src="../../lib/portal.js?2"></script>
+<script src="../../lib/portal.js?3"></script>
 <script>
 'use strict';
 {
@@ -60,7 +60,7 @@ $('in').onsubmit = async e => {
   try {
     const a = await lux_ask('mail', { email });
     if (a.dues === true) { location.assign('../../pedal/#dues'); return; }
-    if (a.ok) { $('sent').hidden = false; $('logo').hidden = true; $('email').blur(); } else wrong();
+    if (a.ok) { $('sent').hidden = false; $('logo').hidden = true; $('email').blur(); window.portal?.start({ here: true }); } else wrong();      // the rainbow door opens on the envelope, which is there already
   } catch { wrong(); }
   wait(false); $('send').disabled = false; $('email').readOnly = false;
 };

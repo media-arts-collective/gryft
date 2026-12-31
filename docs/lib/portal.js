@@ -1,9 +1,10 @@
 /* Gryft Lux: the way in. A member who opens Lux sees the winged horse run over the sky and
    leave a rainbow behind it. The rainbow is a door. It opens, they step through, and they come out on the
-   live map. No words, no sound, nothing fetched.
+   live map. On the way in it plays too, when their email is accepted, and opens on the page that is there. No words, no sound, nothing fetched.
 
    portal.next()    on the way in: the next Lux page in this tab plays it, once.
    portal.start(o)  on the Lux page: plays it with {}, or with nothing if it's due, and with false it doesn't.
+                    { here: true } plays it on this page, and leaves next() for the page it's meant for.
                     In a tab that nobody looks at yet it waits until somebody does. The map loads and works underneath all along.
    portal.on        true until it's over. portal.over(f) calls f then, or now if nothing plays.
 
@@ -230,7 +231,7 @@ void main(){vec2 p=vec2(9.);float s=0.,a=0.;c=vec4(0.);
     next() { try { sessionStorage.setItem(KEY, '1'); } catch { /* no storage: straight to the map */ } },
     start(o) {
       try {
-        let due = null; try { due = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { /* no storage */ }
+        let due = null; if (!o || !o.here) try { due = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { /* no storage */ }
         if (on || o === false || !(o || due)) return; if (!document.hidden) { play(o || {}); return; }
         on = true; const seen = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', seen); on = false; portal.start(o || {}); }; document.addEventListener('visibilitychange', seen);
       }

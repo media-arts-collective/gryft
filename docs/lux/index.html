@@ -52,7 +52,7 @@
 <script src="../lib/gryft.js?8"></script>
 <!-- A member opens the page: a rainbow door opens on the map. It draws over the page and holds nothing up. Not on
      a reload, on coming back to a tab, or with a request open, because then they need the map. -->
-<script src="../lib/portal.js?2"></script>
+<script src="../lib/portal.js?3"></script>
 <script>
 { const got = k => { try { return localStorage.getItem('gryft.' + k); } catch { return null; } }, asks = (() => { try { return JSON.parse(got('ask')); } catch { return null; } })();
   const busy = asks && Math.abs(Date.now() - asks.at) < (asks.held ? 43200000 : 600000), member = got('lux') || got('paid') === '1' || (window.GRYFT.passes || []).includes(got('pass')), away = location.hash === '#reset' || (got('side') === 'worker' && got('login'));
