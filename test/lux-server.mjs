@@ -26,6 +26,6 @@ export function makeLux(code, db, list, settings = {}) {
   Object.assign(me, new Function(...Object.keys(world), code + '\nreturn { doPost, doGet, beat, start, read, mail_on, mail_off, save_on, save_off, SET };')(...Object.values(world)));
   me.ask = q => { me.web = true; try { return JSON.parse(me.doPost({ postData: { contents: typeof q === 'string' ? q : JSON.stringify(q) } })); } finally { me.web = false; } };
   me.post = body => me.away ? { status: 500, value: null } : { status: 200, value: me.ask(body) };
-  me.link = () => (me.mails.at(-1) || { body: '' }).body.split('#me=')[1];
+  me.link = (m = me.mails.at(-1)) => m && (m.body.match(/#me=(\S+)/) || [])[1];
   return me;
 }
