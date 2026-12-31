@@ -128,7 +128,7 @@ export class Phone {
   type(q, t) { this.$(q).value = t; }
   // rider
   get rider() { if (this.shown('#choose')) return 'choose'; const lost = this.$('#view').className === 'lost'; if (this.shown('#ride')) return this.$('#hail').textContent + (lost ? ' gray' : ' map'); return this.$('#go').textContent + ' form'; }
-  async ride(where) { if (!this.frame) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); await when(() => !this.$('#go').disabled); this.tap('#go'); }
+  async ride(where, to = 'Royal & Piety') { if (!this.frame) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); if (this.$('#dest') && !this.$('#dest').value) this.type('#dest', to); await when(() => !this.$('#go').disabled); this.tap('#go'); }
   // driver
   get driver() { for (const p of ['login', 'idle', 'riding']) if (this.shown('#' + p)) return p === 'riding' ? this.$('#state').getAttribute('aria-label') : p; }
   async pickup(q = '.pin.hail') { this.$(q).click(); await sleep(1); this.$(q).click(); }         // two presses on the rider
