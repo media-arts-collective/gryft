@@ -1,0 +1,18 @@
+<!DOCTYPE html><meta charset="utf-8"><title>What the map's own tiles know</title>
+<pre id="log">...</pre>
+<script type="module">
+/* Reads one tile of OpenStreetMap's vector map around a public place, and says what is in it. ?at=lat,lng */
+const log = t => { document.getElementById('log').textContent += '\n' + t; };
+const [lat, lng] = (new URLSearchParams(location.search).get('at') || '29.9602,-90.0585').split(',').map(Number), n = 2 ** 14, X = (lng + 180) / 360 * n, Y = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+const T0 = Date.now(), r = await fetch(`https://vector.openstreetmap.org/shortbread_v1/14/${X | 0}/${Y | 0}.mvt`).catch(e => ({ status: e.message })); log(r.status); if (r.headers) log([...r.headers].join(' ; '));
+const b = new Uint8Array(await r.arrayBuffer()); log(b.length + ' bytes in ' + (Date.now() - T0) + ' ms');
+function fields(b, i, end, f) { const v = () => { let r = 0, s = 1, c; do { c = b[i++]; r += (c & 127) * s; s *= 128; } while (c & 128); return r; }; while (i < end) { const k = v(), w = k & 7, n = k >> 3; if (w === 0) f(n, v()); else if (w === 2) { const l = v(); f(n, b.subarray(i, i + l)); i += l; } else { f(n, b.subarray(i, i += w === 1 ? 8 : 4)); } } }
+const text = new TextDecoder(), list = a => { const o = []; let i = 0; while (i < a.length) { let r = 0, s = 1, c; do { c = a[i++]; r += (c & 127) * s; s *= 128; } while (c & 128); o.push(r); } return o; };
+fields(b, 0, b.length, (n, l) => {
+  if (n !== 3) return; let name = '', ext = 0; const keys = [], vals = [], fs = [];
+  fields(l, 0, l.length, (n, v) => { if (n === 1) name = text.decode(v); else if (n === 5) ext = v; else if (n === 3) keys.push(text.decode(v)); else if (n === 4) fields(v, 0, v.length, (n, x) => vals.push(n === 1 ? text.decode(x) : n === 7 ? !!x : n === 3 ? new DataView(x.buffer, x.byteOffset, 8).getFloat64(0, true) : x)); else if (n === 2) { const f = { tags: {} }; fields(v, 0, v.length, (n, x) => { if (n === 2) { const t = list(x); f.t = t; } else if (n === 3) f.type = x; else if (n === 4) f.geo = x.length; }); fs.push(f); } });
+  for (const f of fs) for (let i = 0; f.t && i < f.t.length; i += 2) f.tags[keys[f.t[i]]] = vals[f.t[i + 1]];
+  log(`\n${name}: ${fs.length}, extent ${ext}, keys ${keys.join(' ')}`); const by = {}; for (const f of fs) { const k = [f.tags.kind, f.tags.tunnel && 'tunnel', f.tags.bridge && 'bridge', f.tags.rail && 'rail', f.tags.link && 'link'].filter(Boolean).join('/'); by[k] = (by[k] || 0) + 1; } log('  ' + JSON.stringify(by)); for (const f of fs.slice(0, 3)) log('  ' + f.type + ' ' + JSON.stringify(f.tags));
+});
+log('done');
+</script>
