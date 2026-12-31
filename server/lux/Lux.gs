@@ -3,7 +3,8 @@
    How to put it in place is in README.md, beside this file.
 
    The list says who is in good standing. A member types their email on the site, and if they are on
-   the list, this mails them a link of their own. The link marks the phone that opens it, and a marked
+   the list, this mails them a link of their own. Anybody else is sent on to the dues page, and only
+   when the list says so for sure: see dues(). The link marks the phone that opens it, and a marked
    phone is told the door: the name of the place in the database where the real chariot is shown.
    Everyone marked shares one door. When somebody comes off the list, the door gets a new name, only
    the others are told it, and so the one who left sees nothing any more.
@@ -25,8 +26,9 @@ const SET = {
   phones: 5,                   // phones per email, so a member with two on the list has ten. One more, and the one that was last used longest ago is out
   door: 86400,                 // the door gets a new name after this long too, while no chariot is out
   asks: 200,                   // emails typed in ten minutes, everybody together. More, and everyone is told to try later
+  each: 10,                    // the same, for one email
+  sure: 3600,                  // seconds since the list was last read well. Any longer, and nobody is sent to the dues page
   spare: 200,                  // mails a day that stay free for the account's other mail
-  same: 5000,                  // milliseconds that every answer to a typed email takes, so that its time says nothing either
   gone: 30,                    // days until the phones of somebody off the list are forgotten. Back on the list sooner, they work again
 };
 const DB = 'https://gryft-afb35-default-rtdb.firebaseio.com/', PAGE = 'https://gryft.kreweofvaporwave.com/lux/in/';
@@ -41,8 +43,10 @@ const locked = f => { const l = LockService.getScriptLock(); l.waitLock(10000); 
 const secret = () => prop('SECRET') || locked(() => { if (!prop('SECRET')) props().setProperty('SECRET', random()); return prop('SECRET'); });
 /* The scrambled name that somebody stands under. A code, in a link or on a phone, is that name and
    32 random digits, and the database only has the code's fingerprint. */
-const name = email => { const s = secret(); return sha([s, email, s].join('|')).slice(0, 20); };
+const name = email => { const s = secret(); return sha([s, box(email), s].join('|')).slice(0, 20); };
 const who = code => code.slice(0, 20);
+/* One mailbox, one name: Gmail takes no notice of dots, or of a + and what follows it. */
+const box = e => e.replace(/^([^@+]+)(\+[^@]*)?@(gmail|googlemail)\.com$/, (_, a) => a.replace(/\./g, '') + '@gmail.com');
 const clean = t => { const e = String(t === undefined || t === null ? '' : t).trim().toLowerCase(); return e.length < 255 && /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>".]+$/.test(e) ? e : ''; };
 
 /* ---------- the web app ---------- */
@@ -57,6 +61,8 @@ const answer = v => ContentService.createTextOutput(JSON.stringify(v)).setMimeTy
 
 /* ---------- the database, as its owner ----------
    /lux/good/<name>    true                       on the list, as it was read last
+   /lux/unsure/<name>  true                       on a line that can't be read, or on two that disagree
+   /lux/list           { at, blind }              when it was read, and how many lines have an email that can't be read
    /lux/people/<name>  { links: { <fingerprint>: when }, phones: { <fingerprint>: last used } }
    /lux/door           { name, at }
    /lux/has/<name>     true                       has been told the door's name of now
@@ -70,22 +76,29 @@ const good = n => db('get', 'lux/good/' + n) === true;
 const person = n => db('get', 'lux/people/' + n) || {};
 
 /* ---------- a typed email ----------
-   The answer is the same, and takes as long, for somebody on the list and for anybody else. */
+   ok: a link is in that mailbox. dues: not in good standing, so the page goes on to the dues page.
+   no: neither is sure, so the page asks to try again. */
 function mail(q) {
-  const at = Date.now();
-  if (!allow('asks', SET.asks)) return { busy: true };
-  try { send(clean(q.email)); } catch (x) { console.error(x && x.stack || x); }
-  Utilities.sleep(Math.max(0, SET.same - (Date.now() - at))); return { ok: true };
+  const email = clean(q.email); if (!email || !allow('asks', SET.asks)) return { no: true };
+  const n = name(email); if (!allow(n, SET.each)) return { no: true };
+  if (good(n)) return send(email, n);
+  return dues(n) ? { dues: true } : { no: true };
 }
-function send(email) {
-  if (!email) return;
-  const n = name(email); if (!good(n)) return;
-  const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return;
-  if (prop('MAIL') !== 'yes') { console.log('MAIL is off, so a link was not mailed.'); return; }
+function send(email, n) {
+  const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return { ok: true };       // five are in there already
+  if (prop('MAIL') !== 'yes') { console.log('MAIL is off, so a link was not mailed.'); return { no: true }; }
   if (MailApp.getRemainingDailyQuota() <= SET.spare) throw new Error('no mails left for today');
   const code = n + random().slice(0, 32);
   db('patch', 'lux/people/' + n + '/links', { [sha(code)]: NOW });
-  MailApp.sendEmail({ to: email, name: 'Gryft', subject: 'Gryft Lux', body: PAGE + '#me=' + code });
+  try { MailApp.sendEmail({ to: email, name: 'Gryft', subject: 'Gryft Lux', body: PAGE + '#me=' + code }); } catch (x) { db('delete', 'lux/people/' + n + '/links/' + sha(code)); throw x; }
+  return { ok: true };
+}
+/* Nobody is asked for money by mistake: the list was read well within the hour, somebody is on it,
+   every email on it can be read, and no line leaves this one open. An error anywhere is a no too. */
+function dues(n) {
+  const l = db('get', 'lux/list'), any = db('get', 'lux/good'), open = db('get', 'lux/unsure/' + n);
+  const sure = !!l && l.blind === 0 && Date.now() - l.at < SET.sure * 1000 && !!any && !any[n] && open !== true;
+  if (!sure) console.log('Not sure about somebody, so not sent to the dues page. Run start to see which lines can\'t be read.'); return sure;
 }
 const live = when => Date.now() - when < SET.link * 1000;
 const allow = (what, n) => locked(() => { const c = CacheService.getScriptCache(), k = what + Math.floor(Date.now() / 600000), had = +c.get(k) || 0; if (had >= n) return false; c.put(k, String(had + 1), 900); return true; });
@@ -125,29 +138,32 @@ function turn(first) {
    Somebody else keeps it, and nothing here ever writes in it. Found by its headings, in the first ten
    lines, so columns can be moved and added. A line with no email is skipped. Good standing is yes, or a ticked box.
    Good until is the last day, and empty means no end. Anything that can't be read is a no. Somebody
-   on two lines is in if one of them is good today, unless another line says no. */
+   on two lines is in if one of them is good today, unless another line says no.
+   unsure: an email with no yes that can be read, and no plain no either. blind: lines whose email
+   can't be read. bare: lines in good standing with no email, so nobody can tell who they are. */
 function read() {
   const file = SpreadsheetApp.getActiveSpreadsheet(), sheet = file.getSheetByName(SET.tab); if (!sheet) throw new Error('no page named ' + SET.tab);
   const all = sheet.getDataRange().getValues(), col = (r, k) => r.findIndex(x => SET.heads[k].includes(String(x).trim().toLowerCase()));
   const at = all.slice(0, 10).findIndex(r => ['email', 'good', 'until'].every(k => col(r, k) >= 0)); if (at < 0) throw new Error('no line with the headings Email, Good standing and Good until');
   const [E, G, U] = ['email', 'good', 'until'].map(k => col(all[at], k)), rows = all.slice(at + 1);
-  const day = (d, zone) => Utilities.formatDate(d, zone, 'yyyy-MM-dd'), today = day(new Date(Date.now()), 'America/Chicago'), yes = {}, no = {}, odd = [];
+  const day = (d, zone) => Utilities.formatDate(d, zone, 'yyyy-MM-dd'), today = day(new Date(Date.now()), 'America/Chicago'), yes = {}, no = {}, open = {}, odd = []; let blind = 0, bare = 0;
   rows.forEach((r, i) => {
-    if (!String(r[E]).trim()) return;
-    const e = clean(r[E]), g = String(r[G]).trim().toLowerCase(), u = r[U]; let last = '';
+    const e = box(clean(r[E])), g = String(r[G]).trim().toLowerCase(), u = r[U]; let last = '';
     if (Object.prototype.toString.call(u) === '[object Date]') last = day(u, file.getSpreadsheetTimeZone());
     else if (String(u).trim()) { const t = String(u).trim(), a = t.match(/^(\d{4})-(\d\d?)-(\d\d?)$/), b = t.match(/^(\d\d?)\/(\d\d?)\/(\d{4})$/), p = a ? [a[1], a[2], a[3]] : b ? [b[3], b[1], b[2]] : null; last = p ? p.map(x => x.padStart(2, '0')).join('-') : '?'; }
-    if (!e || last === '?' || !/^(yes|y|true|no|n|false|)$/.test(g)) odd.push(at + i + 2);
-    if (!e) return;
-    if (/^(no|n|false)$/.test(g)) no[e] = true; else if (/^(yes|y|true)$/.test(g) && last !== '?' && (!last || last >= today)) yes[e] = true;
+    const is = /^(yes|y|true)$/.test(g), not = /^(no|n|false)$/.test(g), now_in = is && last !== '?' && (!last || last >= today);
+    if (!String(r[E]).trim()) { if (now_in) bare++; return; }
+    if (!e || last === '?' || !(is || not || !g)) odd.push(at + i + 2);
+    if (!e) { blind++; return; }
+    if (not) no[e] = true; else if (now_in) yes[e] = true; else if (!is || last === '?') open[e] = true;
   });
-  return { good: Object.keys(yes).filter(e => !no[e]), odd };
+  const good = Object.keys(yes).filter(e => !no[e]); return { good, unsure: [...Object.keys(open), ...Object.keys(yes).filter(e => no[e])].filter(e => !good.includes(e)), blind, bare, odd };
 }
 /* Every ten minutes, by a time trigger. A list that can't be read changes nothing: whoever was in,
    stays in, and the log says why. */
 function beat() {
-  const now = {}; for (const e of read().good) now[name(e)] = true;
-  db('put', 'lux/good', now);
+  const l = read(), now = {}, unsure = {}; for (const e of l.good) now[name(e)] = true; for (const e of l.unsure) unsure[name(e)] = true;
+  db('patch', 'lux', { good: now, unsure, list: { at: NOW, blind: l.blind } });
   const d = db('get', 'lux/door'), has = Object.keys(db('get', 'lux/has') || {});
   if (!d || db('get', 'doors/' + d.name) !== 'lux' || has.some(n => !now[n])) turn();
   else if (Date.now() - d.at > SET.door * 1000 && Date.now() - (db('get', 'ride/at') || 0) > 300000) turn();
@@ -164,7 +180,7 @@ function start() {
   const say = (n, f) => { let r; try { r = f() || 'works'; } catch (x) { r = 'NO: ' + x.message; } console.log(n + ': ' + r); };
   say('code', mark);
   say('list', () => {
-    const l = read(); return 'works, ' + l.good.length + ' in good standing' + (l.odd.length ? '. Lines that can\'t be read: ' + l.odd.join(', ') : '');
+    const l = read(); return 'works, ' + l.good.length + ' in good standing' + (l.odd.length ? '. Lines that can\'t be read: ' + l.odd.join(', ') : '') + (l.bare ? '. With no email, so sent to the dues page: ' + l.bare : '') + (l.blind || !l.good.length ? '. Nobody is sent to the dues page until that is put right' : '');
   });
   say('database', () => { beat(); if (!db('get', 'lux/door/name')) throw new Error('nothing came back'); });
   say('every ten minutes', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyMinutes(10).create(); });
@@ -173,16 +189,8 @@ function start() {
 /* ---------- by hand: whether links are really mailed ---------- */
 function mail_on() { props().setProperty('MAIL', 'yes'); console.log('MAIL is on'); }
 function mail_off() { props().setProperty('MAIL', 'no'); console.log('MAIL is off'); }
-/* ---------- once, by hand: the shared links from December 2026 ----------
-   Shuts every Lux door but the one of now. The krewe's door stays. */
-function shared_off() {
-  const d = db('get', 'lux/door'), old = Object.entries(db('get', 'doors') || {}).filter(([k, w]) => w === 'lux' && !(d && k === d.name)).map(([k]) => k);
-  if (!d) { console.log('NO: run start first. Nothing has changed.'); return; }
-  const change = {}; for (const k of old) { change['doors/' + k] = null; change['chariot/' + k] = null; }
-  if (old.length) db('patch', '', change); console.log(old.length + ' old doors shut');
-}
 /* A fingerprint of all of the above, whatever the spaces. */
 function mark() {
-  const all = [props, prop, hex, sha, random, locked, secret, name, who, clean, doGet, doPost, answer, db, good, person, mail, send, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, shared_off, mark];
+  const all = [props, prop, hex, sha, random, locked, secret, name, who, box, clean, doGet, doPost, answer, db, good, person, mail, send, dues, live, allow, open, here, tell, turn, read, beat, start, mail_on, mail_off, mark];
   return sha((all.map(String).join('') + JSON.stringify([SET, DB, PAGE, NOW, DAY]) + CODE).replace(/\s+/g, '')).slice(0, 12);
 }

@@ -2,14 +2,19 @@
 
 A member opens `gryft.kreweofvaporwave.com/lux/`, types their email and presses Send. If they are in good standing, they get a mail with a link of their own. The link marks the phone that opens it. A marked phone sees the real chariot any time, and rides free.
 
-After Send there is an envelope, whoever typed whatever, and it takes the same time. So nobody can find out from the page who is on the list.
+Somebody who isn't in good standing goes on to the $100 page instead (`dues` in `docs/config.js`). So whoever types an email can tell from that whether it's in good standing. That's the krewe's choice. The page says nothing more, such as a name.
+
+Nobody is sent there by mistake. It takes a list that was read well within the last hour, with somebody in good standing on it, where every email can be read, and no line that leaves this email open: a word other than yes or no, an empty box, a day that can't be read, or two lines that disagree. In every other case, and on any error, the box turns red and they can try again.
+
+- **A member whose line has no email** can't be told from a stranger, and is sent to the $100 page. The log of `start` says how many there are.
+- **Somebody who paid** comes back marked, by the shared link that the $100 page returns to. That lasts as long as the phone remembers. Put their email on the list soon, or the page asks them to pay again once the phone has forgotten.
 
 ## The list
 
 One private Google Sheet that the krewe keeps, in the account that owns the Firebase project. The script only reads it. Its page is named `Good standing`, and one of its first ten lines has the headings Email, Good standing and Good until. Capitals don't matter, and `heads` in `Lux.gs` has the other names that they may go by. More columns, such as the name and why, are fine.
 
 - Somebody is in when Good standing is `yes`, or a ticked box, and Good until is empty or not over yet. The last day counts whole. It's a date, or typed as 2027-02-10 or 2/10/2027.
-- A line with no email is skipped. Capitals in an email don't matter.
+- A line with no email is skipped. Capitals in an email don't matter, nor do dots and + in a Gmail one.
 - A person with two emails has two lines, and either one works. To take them off, change both.
 - A changed list counts within ten minutes. Off the list: the phone stops seeing the chariot, and goes back to the box for an email. Back on it within 30 days: the same phone works again by itself.
 - Columns may be moved and added. The three headings have to stay, and so does the page's name. If one is missing, nothing changes for anybody, and the script's log says why.
@@ -20,7 +25,7 @@ One private Google Sheet that the krewe keeps, in the account that owns the Fire
 
 - The script, `Lux.gs`, lives in that sheet, apart from Gryft's other server, which has the Stripe keys. It may open that one sheet and no other, send mail and not read any, and use Gryft's database.
 - In the database a member is a scrambled name. There is no email in it, in the log, or in an answer.
-- A link works for a day, on up to five phones for each email. A phone is any browser, on a computer too. A sixth puts out the one that was last used longest ago. Five links a day at most go to one email, and everybody together can ask 200 times in ten minutes.
+- A link works for a day, on up to five phones for each email. A phone is any browser, on a computer too. A sixth puts out the one that was last used longest ago. Five links a day at most go to one email. In ten minutes one email can be typed ten times, and everybody together can ask 200 times.
 - All marked phones share one place in the database where the chariot is shown, the door. It gets a new name when somebody who knew it comes off the list, and once a day while no chariot is out. The driver's page notices within a minute.
 - Only seeing the chariot is locked. A request for a ride isn't tied to a member: see Requests in the README of the whole repository.
 
@@ -43,11 +48,7 @@ It needs the database rules with `doors` and `chariot` to be published first.
 
 ## The two shared links from December 2026
 
-They go on working until they are switched off, in this order, once members can get their own:
-
-1. Where Stripe's $100 page sends people after paying: `https://gryft.kreweofvaporwave.com/lux/`. It is set to one of the shared links.
-2. `node tools/lux.mjs shared off`, then a pull request and `tools/publish.mjs`. Phones marked by those links get the box for an email.
-3. Run `shared_off` in the script. It shuts their doors in the database, so a copy of a link shows nothing either.
+They stay. The $100 page sends people back by the one for buyers, so whoever pays has Lux at once. Take the other one out of `passes` in `docs/config.js` whenever nobody needs it, and its door out of `/doors` in the database.
 
 ## Tests
 
