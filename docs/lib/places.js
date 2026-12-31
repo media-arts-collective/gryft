@@ -13,9 +13,11 @@
      find('30.4515, -91.1871')     ->  { name, lat, lng }, anywhere at all
      find('the blue house')        ->  null
    nearest(spot) is the name of the corner within 150 metres of it, or nothing.
-   place_near(spot, sharp) is what the pickup box says there: { name, lat, lng, sharp }, or null
-   when it isn't in New Orleans. sharp: the position is good enough for a house number. If not,
-   it's a corner or a block, and lat and lng are that place's own. */
+   place_near(spot, sharp, fine) is what the pickup box says there: { name, lat, lng, sharp }, or null
+   when no list has it. fine: the position is good enough for a house number. If not, it's a corner
+   or a block. sharp: it is good enough to be the rider's own spot, or else lat and lng are that place's.
+   On a page with streets.js, a third set of lists is what that has read around the phone, anywhere
+   on earth. The city's own lists go first, and near the phone in another city that one's. */
 'use strict';
 function nearest(p) {
   let best = null, gap = 150;
@@ -26,7 +28,9 @@ function nearest(p) {
 let finder = null, far_lists = null, far_fetch = null, far_soon = 0, far_missed = 0; const far_asks = new Set();
 const numbers = ({ lat, lng }) => ({ name: lat.toFixed(5) + ', ' + lng.toFixed(5), lat, lng });
 function spot_in(text) { const m = text.match(/^\s*(-?\d{1,2}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)\s*$/); return m && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180 ? numbers({ lat: +m[1], lng: +m[2] }) : null; }
-const place_near = (p, sharp) => (finder ??= read_lists()).near(p, sharp);
+/* The lists that streets.js has made of the map around the phone, or null. */
+let local = null, local_at = 0; function local_lists() { if (typeof streets === 'undefined' || !streets.count) return null; if (local_at !== streets.count) { local_at = streets.count; const l = streets.lists(); local = l && read_lists(l); if (local) local.away = metres(l.home, { lat: 29.965, lng: -90.055 }) > 40000; } return local; }
+const place_near = (p, sharp, fine = sharp) => (finder ??= read_lists()).near(p, sharp, fine) || local_lists()?.near(p, sharp, fine) || null;
 /* The towns around the city: a middle, how far from it a place may be, in metres, and zip codes. */
 const TOWNS = `Metairie 30.000 -90.178 9 70001 70002 70003 70004 70005 70006|Kenner 29.994 -90.242 8 70062 70063 70065|River Ridge 29.960 -90.216 5|Harahan 29.940 -90.203 5 70123|Elmwood 29.955 -90.189 5|Jefferson 29.966 -90.155 6 70121|Gretna 29.905 -90.050 8 70053 70056|Terrytown 29.902 -90.030 5|Harvey 29.885 -90.070 8 70058|Marrero 29.875 -90.110 9 70072|Estelle 29.845 -90.105 7|Westwego 29.905 -90.142 7 70094|Bridge City 29.930 -90.170 5|Avondale 29.908 -90.200 7|Waggaman 29.920 -90.225 7|Lafitte 29.690 -90.100 12 70067 70036|Arabi 29.955 -90.000 4 70032|Chalmette 29.943 -89.965 6 70043|Meraux 29.930 -89.925 6 70075|Violet 29.898 -89.895 6 70092|Poydras 29.870 -89.888 7|St Bernard 29.850 -89.800 18 70085`
   .split('|').map(l => { const [, name, lat, lng, r, zips] = l.match(/^(.+?) (\S+) (\S+) (\d+)(.*)$/); return { name, lat: +lat, lng: +lng, r: r * 1000, zips: zips.trim().split(' ') }; });
@@ -41,8 +45,11 @@ function town_in(text) {
 }
 function find(text, again) {
   const xy = spot_in(text); if (xy) return xy;
-  const f = finder ??= read_lists(), a = f(text); if (!again) return a;
-  const t = town_in(text); if (!t && (f.sure(text) || !f.exact(text))) return a;
+  const f = finder ??= read_lists(), l = local_lists(); if (l && l.away && (l.sure(text) || !f(text))) { const b = l(text); if (b) return b; }
+  const o = in_town(text, again, f); return !o && l && !far_asks.has(again) ? l(text) : o;
+}
+function in_town(text, again, f) {
+  const a = f(text); if (!again) return a; const t = town_in(text); if (!t && (f.sure(text) || !f.exact(text))) return a;
   if (far_lists) { const b = far_lists(t ? t.rest : text, t && t.town); if (t) return b && !b.line ? b : null; return b && !b.line && (!a || a.line || far_lists.sure(text)) ? b : a; }
   if (Date.now() - far_missed < 10000) return a;      // no signal for it just now
   far_asks.add(again); if (!far_fetch) { clearTimeout(far_soon); far_soon = setTimeout(farther, 700); } return null;
@@ -58,7 +65,7 @@ function farther() {
 }
 function read_lists(more) {
   /* A line of houses: a street's name and the spots of some of its house numbers. */
-  const LINES = [], CROSS = more ? [] : CORNERS;
+  const LINES = more && more.lines ? more.lines : [], CROSS = more ? more.corners || [] : CORNERS, HOME = (more && more.home) || { lat: 29.965, lng: -90.055 };
   if (!more && typeof ADDRESS_LIST === 'string') for (const l of ADDRESS_LIST.split('\n')) {
     const [street, ...rest] = l.split('|');
     LINES.push({ street, at: rest.map(p => { const [n, a, b] = p.split(' '); return { n: +n, lat: 29.9 + a / 1e5, lng: -90 - b / 1e5 }; }) });
@@ -66,7 +73,7 @@ function read_lists(more) {
   const NAMED = [];
   const D = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', two = (p, i) => D.indexOf(p[i]) * 62 + D.indexOf(p[i + 1]), spot = (p, s = 29.86, w = -90.15) => ({ lat: s + two(p, 0) / 1e4, lng: w + two(p, 2) / 1e4 });
   const add = (list, s, w) => { for (const l of list.split('\n')) { const [street, at] = l.split('|'); LINES.push({ street, at: at.split(' ').map(p => ({ n: parseInt(p.slice(4), 36), ...spot(p, s, w) })) }); } };
-  if (more) for (const l of more) add(l.list, l.s, l.w);
+  if (more) { if (!more.lines) for (const l of more) add(l.list, l.s, l.w); }
   else if (typeof CITY_LIST === 'string') {
     add(CITY_LIST);
     for (const l of NAME_LIST.split('\n')) { const [name, at] = l.split('|'); NAMED.push({ name, ...spot(at) }); }
@@ -84,7 +91,6 @@ function read_lists(more) {
   for (const c of CROSS) { const [a, b] = c.name.split(' & ').map(street); a.corners.push({ to: b, c }); b.corners.push({ to: a, c }); }
   for (const l of LINES) { const w = words(l.street); l.side = side(w); l.type = type(w); street(l.street).lines.push(l); }
   const keys = Object.keys(streets), close = keys.filter(k => streets[k].corners.length);   // close: the chariot's own neighborhood goes first
-  const HOME = { lat: 29.965, lng: -90.055 };
 
   /* How many slips apart two words are: a letter wrong, missing, extra, or two swapped. */
   function slips(a, b) {
@@ -130,7 +136,7 @@ function read_lists(more) {
 
   /* Where two streets cross, from their houses alone. The last house stands short of the
      corner, so each line is carried on a little at both ends. */
-  const EAST = 111320 * Math.cos(29.96 * Math.PI / 180), flat = p => [(p.lng - HOME.lng) * EAST, (p.lat - HOME.lat) * 111320];
+  const EAST = 111320 * Math.cos(HOME.lat * Math.PI / 180), flat = p => [(p.lng - HOME.lng) * EAST, (p.lat - HOME.lat) * 111320];
   function path(l, more) {
     if (l[more]) return l[more];
     const p = l.at.map(flat).filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 1), on = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [b[0] + (b[0] - a[0]) / d * more, b[1] + (b[1] - a[1]) / d * more]; };
@@ -233,16 +239,16 @@ function read_lists(more) {
     const p = split(t).filter(Boolean); if (p.length < 2) return false; const o = look(text); return !!o && !o.line && p.slice(0, 2).every(x => agree(streets[core(words(x))], x));
   };
   /* The other way round: the house number at a spot, between the two known ones it's nearest to. */
-  find.near = (p, sharp) => {
+  find.near = (p, sharp, fine = sharp) => {
     const P = flat(p); let best = null, gap = 800;
     for (const l of LINES) for (let i = 0; i < l.at.length; i++) {
       const b = l.at[i], a = l.at[i - 1] || b, A = flat(a), B = flat(b), x = B[0] - A[0], y = B[1] - A[1], d2 = x * x + y * y, joined = d2 < 90000 && b.n - a.n <= 400;
       const k = joined && d2 ? Math.max(0, Math.min(1, ((P[0] - A[0]) * x + (P[1] - A[1]) * y) / d2)) : 1, d = Math.hypot(P[0] - A[0] - k * x, P[1] - A[1] - k * y);
       if (d < gap) { const n = a.n + (b.n - a.n) * k, end = k < .5 ? a.n : b.n; gap = d; best = { street: l.street, n: end + 2 * Math.round((n - end) / 2), lat: a.lat + (b.lat - a.lat) * k, lng: a.lng + (b.lng - a.lng) * k }; }      // the same side of the street as the known one
     }
-    let corner = null, off = 500; for (const c of CORNERS) { const m = metres(p, c); if (m < off) { off = m; corner = c; } }
-    if (sharp && best && gap < 120) return { name: best.n + ' ' + best.street, lat: p.lat, lng: p.lng, sharp };
-    if (corner && (!sharp || off < 250)) return { name: corner.name, ...(sharp ? { lat: p.lat, lng: p.lng } : { lat: corner.lat, lng: corner.lng }), sharp };
+    let corner = null, off = 500; for (const c of CROSS) { const m = metres(p, c); if (m < off) { off = m; corner = c; } }
+    if (fine && best && gap < 120) return { name: best.n + ' ' + best.street, lat: p.lat, lng: p.lng, sharp };
+    if (corner && (!fine || off < 250)) return { name: corner.name, ...(sharp ? { lat: p.lat, lng: p.lng } : { lat: corner.lat, lng: corner.lng }), sharp };
     return best && { name: (Math.floor(best.n / 100) * 100 || best.n) + ' ' + best.street, ...(sharp ? { lat: p.lat, lng: p.lng } : { lat: best.lat, lng: best.lng }), sharp };
   };
   return find;

@@ -1,0 +1,34 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Streets out of the open map</title>
+<!-- What lib/streets.js reads, held against the lists of New Orleans, and tried far away. Public places only. Reads about twenty squares of the map. -->
+<pre id="log">...</pre>
+<script src="../docs/lib/corners.js"></script><script src="../docs/lib/walks.js"></script>
+<script>const metres = (a, b) => { const k = Math.PI / 180, y = (b.lat - a.lat) * k, x = (b.lng - a.lng) * k * Math.cos((a.lat + b.lat) / 2 * k); return Math.hypot(x, y) * 6371000; };</script>
+<script src="../docs/lib/walk.js"></script><script src="../docs/lib/addresses.js"></script><script src="../docs/lib/city.js"></script><script src="../docs/lib/streets.js"></script><script src="../docs/lib/places.js"></script>
+<script>
+'use strict';
+const log = t => { document.getElementById('log').textContent += '\n' + t; }; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  [' + x + ']' : '')); };
+const NOLA = { market: { lat: 29.9602, lng: -90.0585 }, hall: { lat: 29.95135, lng: -90.07705 }, park: { lat: 29.98676, lng: -90.09370 }, tip: { lat: 29.91694, lng: -90.10096 } };
+const near_all = (l, p, sharp) => { const f = read_lists(l); return f.near(p, sharp); };
+(async () => {
+  let t = performance.now(); ok('the first square', await streets.at(NOLA.market), Math.round(performance.now() - t) + ' ms with fetching');
+  const q = streets.test.ready()[0]; t = performance.now(); streets.test.sides(q); log('     houses to streets in ' + Math.round(performance.now() - t) + ' ms; ' + q.houses.length + ' houses, ' + q.houses.filter(h => h.on).length + ' on a street, ' + q.corners.length + ' corners, ' + q.ways.length + ' ways');
+  t = performance.now(); const L = read_lists(streets.lists()); log('     lists in ' + Math.round(performance.now() - t) + ' ms');
+  const real = ADDRESS_LIST.split('\n').flatMap(l => { const [s, ...r] = l.split('|'); return r.map(p => { const [n, a, b] = p.split(' '); return { s, n: +n, lat: 29.9 + a / 1e5, lng: -90 - b / 1e5 }; }); });
+  for (const p of [{ lat: 29.965, lng: -90.05 }]) await streets.at(p); const L2 = read_lists(streets.lists()), city = finder ??= read_lists();
+  const inside = real.filter(h => streets.test.ready().some(q => { const n = 4096 * 2 ** 14, x = (h.lng + 180) / 360 * n - q.ox, y = (1 - Math.asinh(Math.tan(h.lat * Math.PI / 180)) / Math.PI) / 2 * n - q.oy; return x >= 0 && y >= 0 && x < 4096 && y < 4096; }));
+  for (const [who, f] of [['the open map', L2]]) { let street = 0, very = 0; const d = [], wrong = {}; for (const h of inside) { const m = f.near(h, true)?.name.match(/^(\d+) (.*)$/); if (m && m[2] === h.s) { street++; d.push(Math.abs(m[1] - h.n)); if (+m[1] === h.n) very++; } else { const k = h.s + ' > ' + (m ? m[2] : 'none'); wrong[k] = (wrong[k] || 0) + 1; } } d.sort((a, b) => a - b); log(`     ${who}: ${inside.length} known houses, right street ${(street / inside.length * 100).toFixed(1)}%, the very number ${(very / inside.length * 100).toFixed(1)}%, off by ${d[d.length >> 1]} in the middle, ${d[Math.floor(d.length * .9)]} at nine of ten`); log('     ' + Object.entries(wrong).sort((a, b) => b[1] - a[1]).slice(0, 14).map(e => e.join(' ')).join(', ')); }
+  /* Real way there. */
+  t = performance.now(); const g = streets.test.build(); log('     graph in ' + Math.round(performance.now() - t) + ' ms, ' + g.nodes.length + ' points, parts: ' + g.size.slice().sort((a, b) => b - a).slice(0, 8).join(' '));
+  const go = async (name, a, b) => { for (let i = 0; i < 60 && streets.busy(a, b); i++) await new Promise(r => setTimeout(r, 250)); const t = performance.now(), w = streets.way(a, b); log(`     ${name}: ` + (w ? `${Math.round(w.dist)} m on foot, ${Math.round(metres(a, b))} straight, ${w.path.filter(p => p.stop).length} stops, ${w.short ? 'as far as it knows' : 'all the way'}, ends ${Math.round(metres(w.path[w.path.length - 1], b))} m off` : 'none') + `, ${Math.round(performance.now() - t)} ms, ${streets.count} squares`); return w; };
+  await go('French Market to Port & Royal', NOLA.market, { lat: 29.96466, lng: -90.05213 });
+  await go('City Hall to the French Market', NOLA.hall, NOLA.market);
+  await go("City Park's museum to Tipitina's", NOLA.park, NOLA.tip);
+  await go('over the river', NOLA.market, { lat: 29.9525, lng: -90.0530 });
+  for (const [n, p] of [["the museum in City Park", NOLA.park], ["Tipitina's, 501 Napoleon", NOLA.tip], ['City Hall, 1300 Perdido', NOLA.hall]]) { await streets.at(p); log(`     ${n}: the city's lists ${city.near(p, true)?.name} | the open map ${read_lists(streets.lists()).near(p, true)?.name}`); }
+  /* Away from home: city halls. */
+  for (const [n, p, q] of [['South Lake Tahoe, 1901 Lisa Maloff Way', { lat: 38.9189, lng: -119.9870 }, { lat: 38.9585, lng: -119.9420 }], ['Las Vegas city hall, 495 S Main', { lat: 36.1672, lng: -115.1485 }, { lat: 36.1700, lng: -115.1400 }], ['Baton Rouge capitol', { lat: 30.4571, lng: -91.1874 }, { lat: 30.4470, lng: -91.1890 }], ['Berlin, Rotes Rathaus', { lat: 52.5186, lng: 13.4083 }, { lat: 52.5163, lng: 13.3777 }]]) {
+    await streets.at(p); log(`     ${n}: ${place_near(p, true)?.name} | rough ${place_near(p, false)?.name} | town ${(await streets.town(p, 50000))?.name}`); await go('  on foot there', p, q);
+  }
+  log(bad ? bad + ' FAILED' : 'done');
+})().catch(e => log('BROKE ' + e.stack));
+</script>
