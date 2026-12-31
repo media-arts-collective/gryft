@@ -34,6 +34,20 @@ const SET = {
 const DB = 'https://gryft-afb35-default-rtdb.firebaseio.com/', PAGE = 'https://gryft.kreweofvaporwave.com/lux/in/';
 const NOW = { '.sv': 'timestamp' }, DAY = 86400000, CODE = /^[0-9a-f]{52}$/;
 
+/* ---------- once, by hand: press Run ----------
+   Google asks for its permissions here. Then the log says what works. It sends no mail. It stands first,
+   because Google's editor offers the first function when somebody opens it. */
+function start() {
+  const say = (n, f) => { let r; try { r = f() || 'works'; } catch (x) { r = 'NO: ' + x.message; } console.log(n + ': ' + r); };
+  say('code', mark);
+  say('list', () => {
+    const l = read(); return 'works, ' + l.good.length + ' in good standing' + (l.odd.length ? '. Lines that can\'t be read: ' + l.odd.join(', ') : '') + (l.bare ? '. With no email, so sent to the dues page: ' + l.bare : '') + (l.blind || !l.good.length ? '. Nobody is sent to the dues page until that is put right' : '');
+  });
+  say('database', () => { beat(); if (!db('get', 'lux/door/name')) throw new Error('nothing came back'); });
+  say('every ten minutes', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyMinutes(10).create(); });
+  say('mail', () => { const left = MailApp.getRemainingDailyQuota(); return (left > SET.spare ? 'works, ' : 'NO: ') + left + ' left today. MAIL is ' + (prop('MAIL') === 'yes' ? 'on' : 'off'); });
+}
+
 const props = () => PropertiesService.getScriptProperties();
 const prop = k => props().getProperty(k) || '';
 const hex = b => b.map(x => ((x + 256) % 256).toString(16).padStart(2, '0')).join('');
@@ -174,18 +188,6 @@ function beat() {
   }
 }
 
-/* ---------- once, by hand: press Run ----------
-   Google asks for its permissions here. Then the log says what works. It sends no mail. */
-function start() {
-  const say = (n, f) => { let r; try { r = f() || 'works'; } catch (x) { r = 'NO: ' + x.message; } console.log(n + ': ' + r); };
-  say('code', mark);
-  say('list', () => {
-    const l = read(); return 'works, ' + l.good.length + ' in good standing' + (l.odd.length ? '. Lines that can\'t be read: ' + l.odd.join(', ') : '') + (l.bare ? '. With no email, so sent to the dues page: ' + l.bare : '') + (l.blind || !l.good.length ? '. Nobody is sent to the dues page until that is put right' : '');
-  });
-  say('database', () => { beat(); if (!db('get', 'lux/door/name')) throw new Error('nothing came back'); });
-  say('every ten minutes', () => { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'beat')) ScriptApp.newTrigger('beat').timeBased().everyMinutes(10).create(); });
-  say('mail', () => { const left = MailApp.getRemainingDailyQuota(); return (left > SET.spare ? 'works, ' : 'NO: ') + left + ' left today. MAIL is ' + (prop('MAIL') === 'yes' ? 'on' : 'off'); });
-}
 /* ---------- by hand: whether links are really mailed ---------- */
 function mail_on() { props().setProperty('MAIL', 'yes'); console.log('MAIL is on'); }
 function mail_off() { props().setProperty('MAIL', 'no'); console.log('MAIL is off'); }
