@@ -35,9 +35,11 @@
   </section>
 </main>
 
-<script src="../lib/leaflet.js"></script>
 <script src="../config.js?9"></script>
 <script src="../lib/gryft.js?8"></script>
+<!-- Just let in: a rainbow door opens on the map. It draws over the page and holds nothing up. -->
+<script src="../lib/portal.js?1"></script><script>window.portal?.start();</script>
+<script src="../lib/leaflet.js"></script>
 <script src="../lib/lux.js?1"></script>
 <script src="../lib/corners.js"></script>
 <script src="../lib/addresses.js"></script>
@@ -192,7 +194,7 @@ async function admit() {
   try {
     const f = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.trim()))), b => b.toString(16).padStart(2, '0')).join('');
     if (!(window.GRYFT.passes || []).includes(f)) return;
-    note('gryft.pass', f); note('gryft.door', await door_of(code)); if (!side) { side = 'patron'; note(KEY, side); }
+    note('gryft.pass', f); note('gryft.door', await door_of(code)); window.portal?.next(); window.portal?.start(); if (!side) { side = 'patron'; note(KEY, side); }
   } catch { /* a browser without it: the ride is charged, as for everyone */ }
 }
 /* A place from before a reload or a payment, back in the box. */
@@ -245,7 +247,7 @@ function draw() {
   say('go', asked ? 'Cancel' : 'Ride'); $('go').classList.toggle('quiet', asked);
   $('sign').hidden = asked;
   $('go').disabled = !asked && (leaving || !DB);              // gray only on the way to the payment page, or with no database set up
-  look(form && !on && !document.hidden && !(asked && spot));
+  look(form && !on && !document.hidden && !(asked && spot) && !window.portal?.on);        // the phone asks about location once the map is in sight
   if (!form) return;
   if (!map) {
     map = makeMap(); chariot = makeChariot(map, POLL);
@@ -440,6 +442,7 @@ addEventListener('storage', e => { if (e.key === ASK && asked && !picked && else
   if (k) { asked = true; resume = false; askId = k.id; slot = k.slot || ''; from = k.from || null; put_back(k.place); keep(); }
   sweep(); reask();
   if (resume) ask(); else { draw(); tick(); }
+  window.portal?.over(draw);
 })();
 }
 </script>

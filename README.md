@@ -12,6 +12,8 @@ A gag ride app for the Krewe of Vaporwave's Mardi Gras 2027 chariot. Riders requ
 
 **Gryft Lux is the real thing.** A phone that opened a Lux link calls the real chariot, any time, and sees where it is once it's out. Members in good standing get a link of their own by email: `server/lux/README.md`. Switched off until `lux` in `docs/config.js` has an address.
 
+A link that has just worked opens on a rainbow door, five seconds long: the winged horse runs over the sky and leaves a rainbow, it opens, and they step through onto the live map. A tap skips it. It draws over the page (`docs/lib/portal.js`), the page works underneath, and the phone asks for the location when it's over. It plays once for each link opened. `test/portal.html` plays it for anyone, and checks that it ends, that a phone that can't draw it gets the map, and that nothing in it flashes.
+
 | Page | Address |
 |---|---|
 | The ride app | `gryft.kreweofvaporwave.com` |
