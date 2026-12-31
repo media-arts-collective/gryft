@@ -28,7 +28,7 @@ const SET = {
   heads: { email: ['email', 'e-mail', 'email address'], good: ['good standing', 'good standing?', 'in good standing', 'in good standing?'], until: ['good until', 'until', 'valid until'] },
   also: '',                    // TEMPORARY, December 30, 2026: any email with this in it is in good standing too. Empty here, because this file is public: see README.md
   link: 86400,                 // seconds that a mailed link works, on any number of phones
-  links: 5,                    // links per email that work at one time. With so many out, no more are mailed
+  links: 8,                    // links per email that work at one time. With so many out, no more are mailed
   phones: 5,                   // phones per email, so a member with two on the list has ten. One more, and the one that was last used longest ago is out
   door: 86400,                 // the door gets a new name after this long too, while no chariot is out
   asks: 200,                   // emails typed in ten minutes, everybody together. More, and everyone is told to try later
@@ -117,7 +117,7 @@ function mail(q) {
 /* A mail that was only a link, with a long code in it, went to spam on December 30, 2026. So it says what
    it is, who asked and who it's from. */
 function send(email, n) {
-  const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return { ok: true };       // five are in there already
+  const links = person(n).links || {}; if (Object.values(links).filter(live).length >= SET.links) return { ok: true };       // that many are in there already
   if (prop('MAIL') !== 'yes') { console.log('MAIL is off, so a link was not mailed.'); return { no: true }; }
   if (MailApp.getRemainingDailyQuota() <= SET.spare || !daily()) throw new Error('no mails left for today');
   const code = n + random().slice(0, 32);
