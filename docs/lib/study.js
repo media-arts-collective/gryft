@@ -18,6 +18,7 @@ function study_box({ before, under }) {
   const tick = el('input', { type: 'checkbox', id: 'join' }), says = el('section', { id: 'study', hidden: true }), more = el('button', { type: 'button', id: 'what', textContent: 'Study' }), row = el('div', { id: 'joining', hidden: true }, tick, more);
   tick.setAttribute('aria-label', 'I am 18 or older and I agree to be in the price study'); more.setAttribute('aria-expanded', 'false'); more.setAttribute('aria-controls', 'study');
   more.onclick = () => { says.hidden = !says.hidden; more.setAttribute('aria-expanded', !says.hidden); if (!says.hidden) { draw(); says.scrollIntoView({ block: 'nearest' }); } };
+  tick.onchange = () => { if (tick.checked && says.hidden) more.onclick(); };      // nobody joins without the words on the screen
   const draw = () => says.replaceChildren(el('h2', { textContent: STUDY.title }), ...STUDY.says.map(t => el('p', { textContent: t })), ...(study_codes().length ? [el('p', { textContent: study_codes().join(', ') })] : []));
   before.before(row); under.before(says); draw();
   return { show(asks) { const on = asks === STUDY.v; row.hidden = !on; if (!on) { tick.checked = false; says.hidden = true; more.setAttribute('aria-expanded', 'false'); } }, joined: () => !row.hidden && tick.checked ? STUDY.v : undefined };
