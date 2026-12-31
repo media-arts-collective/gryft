@@ -67,9 +67,12 @@ export class Phone {
   async open(p = '') {
     this.shutQuietly(); this.went = null;
     const base = new URL(p, this.site).href, set = `Object.assign(window.GRYFT,{passes:${JSON.stringify(this.passes)},database:'https://db.test/',webKey:'test',drive:true,server:'${this.db.server ? 'https://server.test/' : ''}',lux:'${this.db.lux ? 'https://lux.test/' : ''}',authTest:'https://db.test/'${this.pay ? '' : ",pay:''"}})`;
-    const src = (await (await fetch(base + 'index.html')).text())
+    /* lux/ opens the first page with a few things added. Its own words for that are run here, so what is tested is what it makes. */
+    let page = await (await fetch(base + 'index.html')).text(); const lux = (page.match(/const lux = (page => page[\s\S]*?);\n/) || [])[1]; if (lux) page = new Function('page', 'return (' + lux + ')(page)')(await (await fetch(new URL('index.html', this.site))).text());
+    if (lux) { const js = await (await fetch(new URL('lib/hail.js', this.site))).text(); page = page.replace(/<script src="lib\/hail\.js[^>]*>/, () => '<script>' + js); }      // into the page, for the stand-ins below
+    const src = page.replace('<head><base href="../">', '<head>')
       .replace(/location\.(search|hash)/g, 'PHONE.$1').replace(/location\.href = ([^;]+)/g, 'PHONE.went = $1').replace(/location\.(?:replace|assign)\(/g, 'PHONE.go(').replace(/location\.reload\(/g, 'PHONE.go(')
-      .replace('<head>', `<head><base href="${base}"><meta http-equiv="Content-Security-Policy" content="img-src 'self' data:"><script>parent.fitting(window)</script>`).replace(/(<script src="[^"]*config\.js[^"]*"><\/script>)/, `$1<script>${set}</script>`);
+      .replace('<head>', `<head><base href="${lux ? this.site : base}"><meta http-equiv="Content-Security-Policy" content="img-src 'self' data:"><script>parent.fitting(window)</script>`).replace(/(<script src="[^"]*config\.js[^"]*"><\/script>)/, `$1<script>${set}</script>`);
     const f = this.frame = document.createElement('iframe'); document.getElementById('phones').append(f); this.w = f.contentWindow;
     window.fitting = w => w.frameElement.phone.fit(w); f.phone = this;
     this.w.document.open(); this.w.document.write(src); this.w.document.close();
@@ -128,8 +131,8 @@ export class Phone {
   tap(q) { if (!this.shown(q)) throw new Error('not on screen: ' + q); if (!this.$(q).disabled) this.$(q).click(); }
   type(q, t) { this.$(q).value = t; }
   // rider
-  get rider() { if (this.shown('#choose')) return 'choose'; const lost = this.$('#view').className === 'lost'; if (this.shown('#ride')) return this.$('#hail').textContent + (lost ? ' gray' : ' map'); return this.$('#go').textContent + ' form'; }
-  async ride(where, to = 'Royal & Piety') { if (!this.frame) await this.open(); if (this.shown('#choose')) this.tap('#patron'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); if (this.$('#dest') && !this.$('#dest').value) this.type('#dest', to); await when(() => !this.$('#go').disabled); this.tap('#go'); }
+  get rider() { if (this.went === 'tip/') return 'Tip'; if (!this.shown('#ride')) return 'Ride form'; const s = this.$('#ride').dataset.state; return s === 'on' ? 'Tip' : s === 'wait' ? 'Waiting' : this.$('#view').classList.contains('lost') ? 'Gray map' : 'Map'; }      // where a member's page stands. Waiting: no chariot is out. Gray map: its place is old
+  async ride(where, to = 'Royal & Piety') { if (!this.frame) await this.open('lux/'); if (where) this.type('#where', where); else await when(() => this.$('#where').value); if (this.$('#dest') && !this.$('#dest').value) this.type('#dest', to); await when(() => !this.$('#go').disabled); this.tap('#go'); }
   // driver
   get driver() { for (const p of ['login', 'idle', 'riding']) if (this.shown('#' + p)) return p === 'riding' ? this.$('#state').getAttribute('aria-label') : p; }
   async pickup(q = '.pin.hail') { this.$(q).click(); await sleep(1); this.$(q).click(); }         // two presses on the rider

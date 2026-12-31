@@ -8,5 +8,5 @@
 <pre id="log">running</pre><div id="phones"></div>
 <script type="module">
 import { rehearse } from './rehearse.mjs';
-rehearse(t => { document.getElementById('log').textContent = t; }, decodeURIComponent(location.hash.slice(1)));
+rehearse(t => { document.getElementById('log').textContent = t; if (/^done/.test(t)) document.title = /FAILED/.test(t) ? 'FAILED' : 'passed'; }, decodeURIComponent(location.hash.slice(1)));
 </script>

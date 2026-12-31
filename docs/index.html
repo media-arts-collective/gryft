@@ -50,7 +50,9 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 /* Krewe phones with charging on: the card. */
 #bank{margin:0 0 14px}html:not(.paid) #bank{display:none}html.asking.paid #map{height:calc(100vh - 430px);height:calc(100dvh - 430px)}#no{margin:0 0 12px;color:#c40d27;font-weight:700;font-size:18px;text-align:center}
 .waiting #view{visibility:hidden}
-@media(min-width:760px){html.asking main,main{background:#fff}html.asking #map{height:calc(100vh - 140px)}.card{border-radius:20px}#to,#ride{margin-top:-60px}}
+/* Lux, see lux/: free, so no price, no card and nothing to tick. The chariot is real, so no made up time either. */
+html.lux :is(#fare,#bank,#tick,#eta,#walk,#bill){display:none}html.lux.asking #map{height:calc(100vh - 74px);height:calc(100dvh - 74px)}html.lux #driver{margin-bottom:0}
+@media(min-width:760px){html.asking main,main{background:#fff}html.asking #map{height:calc(100vh - 140px)}html.lux.asking #map{height:calc(100vh - 78px)}.card{border-radius:20px}#to,#ride{margin-top:-60px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style>
 </head>
@@ -95,9 +97,10 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 {
 /* A phone marked by a Lux link gets the real thing, in lux/, and the driver's phone its own page. */
 const got = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const LUX = document.documentElement.classList.contains('lux');      // opened by lux/: a member's phone. See lib/hail.js
 const lux = !!got('gryft.lux') || got('gryft.paid') === '1' || (window.GRYFT.passes || []).includes(got('gryft.pass')), code = new URLSearchParams(location.search).has('pass');
 const mine = new URLSearchParams(location.search).get('krewe');
-const elsewhere = got('gryft.side') === 'worker' && got('gryft.login') && location.hash !== '#reset' ? 'driver/' : code || lux ? 'lux/' + location.search + location.hash : '';
+const elsewhere = LUX ? '' : got('gryft.side') === 'worker' && got('gryft.login') && location.hash !== '#reset' ? 'driver/' : code || lux ? 'lux/' + location.search + location.hash : '';
 if (elsewhere) location.replace(elsewhere);
 /* The whole ride, on one press. The end and the loot box come by themselves. It's all in the terms.
    Which ride it is:
@@ -115,6 +118,8 @@ if (elsewhere) location.replace(elsewhere);
    Every phone that isn't krewe gets the pretend ride, with charging on or off, and so does everybody
    when the server doesn't answer. Whether money is real shows: only krewe see a card form.
    And apart from the money, with rides: true in config.js, on a phone that opened the krewe link:
+     lux     lux/ opened this page, for a member: free, with the real chariot on the map before Ride. The
+             request, the driver's answer and what the phone keeps of them are in lib/hail.js
      real    after Ride the driver sees where the rider is, until they're picked up or the ride ends.
              In a pretend ride the chariot on the map stays the made up one, and the driver's mark
              that they are picked up ends it. Krewe phones have terms of their own
@@ -139,10 +144,11 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => 
 const dollars = c => '$' + (c / 100).toFixed(2), any = l => l[Math.floor(Math.random() * l.length)], pair = p => ({ lat: p.lat, lng: p.lng });
 /* After the cents, a small raised fraction, or a bar over the last digit. */
 function price_in(el, cents, tail) { const t = dollars(cents), bar = tail === 'bar', e = document.createElement(bar ? 'span' : 'sup'); e.className = bar ? 'bar' : 'frac'; e.textContent = bar ? t.slice(-1) : tail.replace('/', '\u2044'); el.replaceChildren(bar ? t.slice(0, -1) : t, e); }
-let mode = G.server && !SHOW ? 'waiting' : 'play', deal = null;      // deal: what the server offers a krewe phone
+let mode = LUX ? 'lux' : G.server && !SHOW ? 'waiting' : 'play', deal = null;      // deal: what the server offers a krewe phone
 let offer = null, level = null, since = Date.now();
 /* The price. Nothing on the page says why it moves. */
 function draw_offer() {
+  if (LUX) return;
   const n = deal ? 0 : CLIMB ? surge_show(Math.floor((Date.now() - since) / 1800)) : surge_step(Date.now()); if (n === level && offer && !deal) return; level = n;
   offer = deal ? { cents: deal.price, tail: deal.tail } : surge_price(n); const e = $('now'); price_in(e, offer.cents, offer.tail); e.classList.remove('new'); void e.offsetWidth; e.classList.add('new');
 }
@@ -174,6 +180,7 @@ $('to').onsubmit = async e => {
   e.preventDefault(); if (ride || mode === 'waiting' || (bank && bank.busy)) return; read(true);
   if (asked) return; if (!$('where').value.trim()) { asked = true; const found = await me.ask(); asked = false; if (ride || (found && mode === 'krewe')) return; read(false); }      // on this press, for a phone that wants one
   if (farther()) { asked = true; await farther(); asked = false; if (ride || mode === 'krewe') return; read(true); }      // the place is still being looked up. Apple Pay opens only right after a press, so a krewe phone presses again
+  if (LUX) { request(); return; }
   const s = start();
   /* Anywhere they like, near or far. Where there's no safe way on foot the page just shows none. */
   if (!s || (mode === 'krewe' && !served(s))) { mark($('where')); return; }
@@ -190,8 +197,18 @@ $('to').onsubmit = async e => {
   }
   $('where').blur(); $('dest').blur();
   ride = { mode, id, since: Date.now(), goal: { name: to.name, ...pair(to) }, typed: dot, me: pair(s), ...(real && !(here() && me.place.sharp) && { from: pair(s), place: (here() ? me.place.name : s.name).slice(0, 40) }), start: offer.cents, price: offer.cents, tail: offer.tail, terms: terms.v, real, ...(r ? { view: null, trail: [], sent: 0, until: 0 } : { whole: Math.max(1, metres(s, to)) }), over: '' };
-  note(AGREED, said_yes = shown_terms); document.documentElement.classList.add('agreed'); order.id = newId(); go_on(r);
+  agree(); order.id = newId(); go_on(r);
 };
+/* Lux: both places go to the driver, the phone's own if it's sharp, and else the words, with their spot if the page knows it. */
+const words = id => $(id).value.replace(/\s+/g, ' ').trim().slice(0, 40).trim(), seat = q => ({ mode: 'lux', id: q.id, goal: q.to || {}, me: q.pos || q.from, typed: !!q.place, price: 0, over: '' });
+function request() {
+  for (const id of ['where', 'dest']) if (!words(id)) { mark($(id)); return; }
+  const s = start(), sharp = here() && me.place.sharp; $('where').blur(); $('dest').blur();
+  ride = seat(rides.begin({ ...(sharp ? { from: pair(s) } : { place: words('where'), pos: s && pair(s) }), to: { name: words('dest'), ...(going && pair(going)) } })); agree(); framed = ''; follow = true; draw();
+}
+const rides = LUX && lux_rides({ where: () => me.spot, changed: () => draw(), over: how => {
+  if (!ride) return; if (how === 'picked') { finish('picked', 0); return; } ride = null; framed = ''; if (how === 'past') $('dest').value = ''; read(false); me.fill();
+} });
 $('tick').onchange = () => $('agree').classList.remove('no');
 
 /* ---------- the server ---------- */
@@ -221,12 +238,14 @@ function el(tag, text, bold = []) {
   return e;
 }
 /* Ticked, and Ride pressed: this phone remembers it, and the terms don't show again, until a word of
-   them is another one. A phone that is charged reads others than one that isn't, so each counts for itself. */
-const AGREED = 'gryft.agreed'; let terms = TERMS, shown_terms = '', said_yes = got(AGREED);
+   them is another one. A phone that is charged reads others than one that isn't, so each counts for itself, and so does Lux. */
+const AGREED = 'gryft.agreed' + (LUX ? '.lux' : ''); let terms = TERMS, shown_terms = '', said_yes = got(AGREED);
 const name_of = t => { let a = 0x811c9dc5, b = 5381; for (const c of t) { a = Math.imul(a ^ c.codePointAt(0), 16777619) >>> 0; b = Math.imul(b, 33) + c.codePointAt(0) >>> 0; } return a.toString(16) + b.toString(16); };
-function draw_terms(T) { terms = T; T = T === TERMS ? plain_ride(ticked(T)) : deal ? charged(T) : uncharged(T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
+const named_so = n => { if (n !== shown_terms) $('tick').checked = false; shown_terms = n; document.documentElement.classList.toggle('agreed', said_yes === n); };
+const agree = () => { note(AGREED, said_yes = shown_terms); document.documentElement.classList.add('agreed'); };
+function draw_terms(T) { if (LUX) { $('named').textContent = T.title; $('says').replaceChildren(...LUX_TERMS.map(t => el('p', t, [t]))); named_so($('terms').textContent); return; } terms = T; T = T === TERMS ? plain_ride(ticked(T)) : deal ? charged(T) : uncharged(T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
   $('named').textContent = T.title; $('says').replaceChildren(...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last));
-  const n = terms.v + ' ' + name_of($('terms').textContent); if (n !== shown_terms) $('tick').checked = false; shown_terms = n; document.documentElement.classList.toggle('agreed', said_yes === n); }
+  named_so(terms.v + ' ' + name_of($('terms').textContent)); }
 draw_terms(TERMS);
 
 /* ---------- real rides: the driver sees who pressed Ride ----------
@@ -234,7 +253,7 @@ draw_terms(TERMS);
    one. */
 let real = false, door = '', sending = 0;
 async function enter() {
-  if (!G.rides || !got('gryft.krewe') || SHOW || FAST > 1) return;
+  if (LUX || !G.rides || !got('gryft.krewe') || SHOW || FAST > 1) return;
   try { door = await door_of(got('gryft.krewe')); if ((await db('GET', 'riders/' + door + '/' + '0'.repeat(32))).denied) return; } catch { setTimeout(enter, 5000); return; }
   real = true; draw_terms(KREWE_TERMS); leave(); tell();
 }
@@ -262,8 +281,8 @@ async function leave() {
 }
 
 /* ---------- the ride ---------- */
-const paid = () => ride.mode === 'krewe', phase = () => ride.over ? 'over' : paid() ? ride.view ? ride.view.state : 'wait' : 'come';      // wait: no chariot is out. come: walk to the pickup. on: picked up. over
-const save = () => note(KEY, JSON.stringify(ride));
+const paid = () => ride.mode === 'krewe', phase = () => LUX ? ride.over ? 'on' : rides.car ? 'come' : 'wait' : ride.over ? 'over' : paid() ? ride.view ? ride.view.state : 'wait' : 'come';      // wait: no chariot is out. come: walk to the pickup. on: picked up. over
+const save = () => LUX || note(KEY, JSON.stringify(ride));
 /* At the end the bill stays up for a moment. Then the loot box, for a ride that got somewhere, or the first page. */
 const REST = 3500; let ending = 0;
 function rest() {
@@ -375,7 +394,7 @@ const CROSS = $('hail').innerHTML, toll = () => paid() && ride.view ? ride.view.
 function unsure() { if (!sure) return; clearTimeout(sure); sure = 0; draw_x(); }
 function draw_x() { const h = $('hail'), t = sure && ride && !ride.over ? dollars(toll()) : ''; if (h.textContent.trim() !== t) { if (t) h.textContent = t; else h.innerHTML = CROSS; } h.classList.toggle('sure', !!t); h.setAttribute('aria-label', 'Cancel' + (t && ', ' + t)); }
 $('hail').onclick = () => {
-  if (!ride || ride.over) return; const now = Date.now();
+  if (!ride || ride.over) return; if (LUX) { rides.cancel(); ride = null; framed = ''; me.fill(); draw(); return; } const now = Date.now();
   if (!sure) { sureAt = now; sure = setTimeout(unsure, 5000); draw_x(); return; }
   if (now - sureAt < 500) return;                              // one press that the phone counted twice
   const c = toll(); unsure(); if (!paid()) { finish('cancel', c); return; }
@@ -387,7 +406,7 @@ function told(id, a) { if (ride && ride.id === id && ride.over && a.over) { ride
 /* A phone that sleeps knows nothing of where it is. */
 let lock = null, waking = false;
 async function awake() {
-  const need = () => !!ride && !ride.over && !ride.typed;
+  const need = () => !LUX && !!ride && !ride.over && !ride.typed;
   if (!need()) { if (lock) lock.release().catch(() => {}); lock = null; return; }
   if (waking || document.hidden || (lock && !lock.released)) return; waking = true;
   try { lock = await navigator.wakeLock.request('screen'); } catch { /* an old phone, or a low battery */ }
@@ -403,42 +422,49 @@ let billed = null;
 function draw_bill() { const e = $('cost'), key = ride.price + ride.tail; if (key === billed) return; price_in(e, ride.price, ride.price ? ride.tail : ''); billed = key; }
 /* Glides to where the chariot is: a made up one moves every two seconds, and the real one comes with the server's answers. */
 let shown = null, glide = 0;
-function draw_car(on) { if (!on || !car) { chariot.forget(); shown = null; return; } const g = paid() ? 6000 : 2000; if (g !== glide) { chariot.forget(); chariot = makeChariot(map, glide = g); shown = null; } if (shown && shown.lat === car.lat && shown.lng === car.lng) return; chariot.move(car); shown = pair(car); }
+function draw_car(on) { if (!on || !car) { chariot.forget(); shown = null; return; } const g = LUX ? 3000 : paid() ? 6000 : 2000; if (g !== glide) { chariot.forget(); chariot = makeChariot(map, glide = g); shown = null; } if (shown && shown.lat === car.lat && shown.lng === car.lng) return; chariot.move(car); shown = pair(car); }
 let asks = null;
 const MARIGNY = L.latLngBounds([29.9590, -90.0605], [29.9715, -90.0470]);
 function draw() {
   $('to').hidden = !!ride; $('ride').hidden = !ride; if (document.documentElement.classList.toggle('asking', !ride) !== asks) { asks = !ride; scrollTo(0, 0); }
-  me.want(!document.hidden && !(ride && (ride.typed || ride.over)));
+  if (LUX) { car = rides.car && rides.good ? rides.car : null; if (ride && !ride.over) ride.me = rides.spot; $('view').classList.toggle('lost', !!ride && !!rides.car && !rides.good); }
+  me.want(!document.hidden && !(ride && (ride.typed || ride.over || (LUX && !rides.car && ride.me))) && !window.portal?.on);      // Lux: once the rainbow door is open, and not while the request only waits
   if (!map) { map = makeMap(); chariot = makeChariot(map, glide = 2000); lookAround(map, to => { follow = to; if (to) { framed = ''; draw(); } }); }
   const state = ride ? phase() : '', way = aim && state === 'come' ? [ride.me, ...aim.way] : [], spotted = way.length ? aim : null, home = ride && (!paid() || ride.typed);      // home: the way leads to the destination, not to the chariot, which is a pin of its own
   if (ride) {
     $('ride').dataset.state = state; $('driver').hidden = state === 'over'; $('hail').hidden = state === 'over' || state === 'on'; draw_x();
     const time = ride.until ? countdown() : state === 'come' ? eta() : ''; $('eta').hidden = !time; if (time) say('eta', time);
     $('walk').hidden = !spotted; draw_bill(); draw_car(state === 'come' || state === 'on');
-  } else { billed = null; unsure(); }
+  } else { billed = null; unsure(); if (LUX) draw_car(true); }
   map.invalidateSize();
   const spot = me.spot, s = ride ? ride.me : start() || (typed ? null : spot), wide = !ride && here() && me.round; shade(ride ? null : typed && typed.line);
-  mePin = pin_at(mePin, s, ''); endPin = pin_at(endPin, ride ? spotted && spotted.end && home ? null : ride.goal : going, 'end'); aimPin = pin_at(aimPin, spotted && spotted.end && !home ? null : spotted, 'goal');
+  mePin = pin_at(mePin, s, ''); endPin = pin_at(endPin, ride ? (spotted && spotted.end && home) || ride.goal.lat === undefined ? null : ride.goal : going, 'end'); aimPin = pin_at(aimPin, spotted && spotted.end && !home ? null : spotted, 'goal');
   if (wide) { round ||= L.circle(wide, { interactive: false, className: 'area', radius: 1 }).addTo(map); round.setLatLng(wide).setRadius(wide.acc); } else if (round) { round.remove(); round = null; }      // how rough it is
   trail ||= L.polyline(way, { interactive: false, className: 'trail' }).addTo(map); trail.setLatLngs(way);
   /* The map moves when there is something new to see, so one the rider dragged stays put. */
-  const all = !ride ? s && going ? [s, going] : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null
-    : state === 'over' ? [ride.me] : state === 'wait' ? [ride.me, ride.goal] : [ride.me, ...way, ...(car ? [car] : [])];
+  let all = !ride ? s && going ? [s, going] : s ? (wide ? L.latLng(wide).toBounds(wide.acc * 2.2) : [s]) : typed && typed.line ? typed.line : null
+    : state === 'over' ? [ride.me] : (state === 'wait' ? [ride.me, ride.goal] : [ride.me, ...way, car]).filter(p => p && p.lat !== undefined);
+  /* Lux: the chariot is on it before Ride too, unless it's far from what the map is about. */
+  const out = LUX && !ride && car, about = !all ? [MARIGNY.getSouthWest(), MARIGNY.getNorthEast()] : all.getCenter ? [all.getSouthWest(), all.getNorthEast()] : all, near = out && about.some(p => metres(L.latLng(p), out) < (typed || going ? 5000 : 30000));
   const off = p => { const q = map.latLngToContainerPoint(p), z = map.getSize(); return q.x < 40 || q.y < 40 || q.x > z.x - 40 || q.y > z.y - 40; };      // too close to the edge
-  const away = ride && !ride.over && ((car && off(car)) || (paid() && off(ride.me))), key = !ride ? JSON.stringify(wide ? wide : all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3))) : state === 'on' ? ride.me.lat.toFixed(4) + ride.me.lng.toFixed(4) : state !== 'come' ? state : spotted ? spotted.lat.toFixed(3) + spotted.lng.toFixed(3) : 'none';
-  if (key === framed && !away || (ride && !follow)) return; framed = key;
-  map.fitBounds(all ? all.getCenter ? all : L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 150], paddingBottomRight: ride ? [50, 60] : [30, 40] });
+  const away = ride ? !ride.over && ((car && off(car)) || ((paid() || (LUX && ride.me)) && off(ride.me))) : near && follow && off(out), key = !ride ? (near ? 'out' : '') + JSON.stringify(wide ? wide : all && all.map(p => (p.lat ?? p[0]).toFixed(3) + (p.lng ?? p[1]).toFixed(3))) : state === 'on' && !LUX ? ride.me.lat.toFixed(4) + ride.me.lng.toFixed(4) : state !== 'come' ? state : spotted ? spotted.lat.toFixed(3) + spotted.lng.toFixed(3) : 'none';
+  if (key === framed && !away || (ride && !follow)) return; framed = key; if (near) all = [...about, out];
+  map.fitBounds(all && all.length !== 0 ? all.getCenter ? all : L.latLngBounds(all) : MARIGNY, { maxZoom: 17, animate: !!ride && !calm, paddingTopLeft: ride ? [50, 50] : [30, 150], paddingBottomRight: ride ? [50, 60] : [30, 40] });
 }
 /* ---------- the pictures ---------- */
 $('stars').innerHTML = [0, 1, 2, 3, 4].map(i => `<path transform="translate(${11 + i * 24} 11)" d="M0-11L3.200-3.600 11-3.400 5 1.800 7 9.600 0 5.200-7 9.600-5 1.800-11-3.400-3.200-3.600Z" fill="#f5b301"/>`).join('');
 $('toc').onclick = () => { const open = $('terms').hidden; $('terms').hidden = !open; $('toc').setAttribute('aria-expanded', open); (open ? $('press') : $('view')).scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); };
 
-const back = () => { if (ride) { step(); tell(); ask_on(); awake(); } else draw(); };
+const back = () => { if (LUX) { draw(); rides.look(); } else if (ride) { step(); tell(); ask_on(); awake(); } else draw(); };
 document.addEventListener('visibilitychange', back);
 addEventListener('pageshow', e => { if (e.persisted) back(); });
-if (location.hash === '#reset') { note(KEY, null); note(AGREED, said_yes = null); note(AGREED + '.lux', null); draw_terms(terms); history.replaceState(null, '', location.pathname); }
+if (location.hash === '#reset' && !LUX) { note(KEY, null); note(AGREED, said_yes = null); note(AGREED + '.lux', null); draw_terms(terms); history.replaceState(null, '', location.pathname); }
 draw_offer();
-if (!elsewhere) { 
+if (LUX) rides.open().then(to => {
+  if (to) { location.replace(to); return; } const q = rides.ask; be('lux');
+  if (q) { ride = seat(q); if (q.place) $('where').value = q.place; if (q.to) $('dest').value = q.to.name; read(false); } else draw(); window.portal?.over(draw);
+});
+else if (!elsewhere) {
   if (mine) { note('gryft.krewe', mine.trim()); history.replaceState(null, '', location.pathname + location.hash); }
   enter(); const k = parse(KEY, null); if (G.server) pay_up(told);
   if (k && k.goal && k.me && k.start && (k.mode !== 'krewe' || (k.view && k.trail)) && Math.abs(Date.now() - k.since) < HELD && !(QUICK && k.mode !== 'krewe')) { ride = k; be(k.mode || 'play'); go_on(); } else { be(mode); if (mode === 'waiting') knock(); }
