@@ -41,7 +41,7 @@ const SET = {
   day: 86400,                  // seconds that the one long window lasts, see day()
   /* The terms that count, by the name tools/terms.mjs gives them, which has a fingerprint of
      every word in it. No tick for exactly these, and no ride. */
-  terms: 'gryft ca992c9b11761221',
+  terms: 'gryft b691a9df451a14a4',
   /* The loot box: drawn from least to most. lean: 1 is even odds, and higher leans to the most.
      A rider may type another amount instead, from least to top. */
   loot: { least: 500, most: 2000, lean: 4, top: 10000 },
@@ -247,7 +247,7 @@ function step(r, t, me, car, hit) {
 }
 
 /* ---------- the questions of a page that rides ---------- */
-const place = p => p && +p.lat > 29.8 && +p.lat < 30.2 && +p.lng > -90.4 && +p.lng < -89.8 ? { lat: +p.lat, lng: +p.lng } : null;
+const place = p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && Math.abs(p.lat) < 90 && Math.abs(p.lng) < 180 && (p.lat || p.lng) ? { lat: p.lat, lng: p.lng } : null;      // anywhere there is
 /* Where the chariot is, or null. A test says for itself where it is. */
 const chariot = (car, at) => { if (at.base) return place(car); const c = db('get', 'ride'); return c && Date.now() - c.at < SET.fresh * 1000 ? place(c) : null; };
 const picked = (q, at, id, rec) => at.base ? q.picked === true : !!(rec.door && !rec.run.m && db('get', 'riders/' + rec.door + '/' + id + '/picked'));

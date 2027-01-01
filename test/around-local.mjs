@@ -44,4 +44,7 @@ for (const file of ['index.html', 'free/index.html', 'lux/index.html', 'driver/i
   try { new vm.Script("'use strict';{" + [...parts, lib('around.js')].join('\n;\n') + '\n}'); } catch (e) { wrong = e.message; }
   ok(file + ': no name twice', parts.length > 2 && !wrong, wrong);
 }
+/* The rainbow door is for Lux members only: no other page has it, or fetches its picture, and the way in gets the picture only once an email is accepted. */
+{ const files = fs.readdirSync(new URL('../docs/', import.meta.url), { recursive: true }).map(String).filter(f => /\.(html|js|css)$/.test(f)), who = files.filter(f => /portal\.js|door\.webp/.test(fs.readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8')));
+  ok('the rainbow door: on Lux pages only', who.sort().join() === 'lib/portal.js,lux/in/index.html,lux/index.html', who.join()); ok('and its picture is asked for only as it plays', !/door\.webp/.test(['index.html', 'lux/index.html', 'lux/in/index.html'].map(f => fs.readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8')).join()) && lib('portal.js').split('= FILM').length === 2); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exitCode = bad ? 1 : 0;

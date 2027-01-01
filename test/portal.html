@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>The rainbow door</title><meta name="viewport" content="width=device-width">
+<!-- docs/lib/portal.js: plays it, tries what could go wrong, and measures that nothing flashes. Serve the
+     whole repository, open this file and keep it on the screen, a minute or so. A tap on Play shows it, and with
+     #calm at the end the picture, #flat the simple one. Nothing leaves the page. -->
+<style>body{margin:12px;font:16px/1.4 sans-serif;background:#f1ebf6}pre{white-space:pre-wrap}</style>
+<button id="play" type="button">Play</button><pre id="log">running</pre>
+<link rel="stylesheet" href="../docs/lib/gryft.css"><style>html,body{height:auto;overflow:auto}</style><script>window.GRYFT = {};</script><script src="../docs/lib/gryft.js"></script><script src="../docs/lib/portal.js"></script>
+<script>
+'use strict';
+const lines = []; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; lines.push((c ? 'ok   ' : 'FAIL ') + n + (!c && x !== '' ? '  [' + x + ']' : '')); $('log').textContent = lines.join('\n'); };
+const sleep = ms => new Promise(r => setTimeout(r, ms)), up = () => !!$('portal'), soon = async (f, ms) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) return 0; await sleep(15); } return performance.now() - t || 1; };
+$('play').onclick = () => portal.start({ any: true, calm: location.hash === '#calm', flat: location.hash === '#flat' });
+
+/* Flashes, counted the way WCAG 2.3.1 does: a flash is two changes of brightness the opposite way round, each a tenth
+   or more of the whole scale, with the darker one under .8. Three in a second are allowed. More are allowed in small
+   spots only, up to a quarter of what the eye sees sharply, which is a piece of the screen 341 by 256. This looks at
+   every such piece in every second, and asks for less than a fifth: that's the edges of the horse as it turns, and the sparks. Red the same, by its own measure. */
+async function flashes(flat, film) {
+  let c, wide = innerWidth, high = innerHeight, show = async t => portal.show(t);
+  if (film) {                                                 // the picture, taken apart, and as large as the card gets
+    const d = new ImageDecoder({ type: 'image/webp', data: await (await fetch('../docs/lib/door.webp')).arrayBuffer() }), all = []; await d.tracks.ready;
+    for (let i = 0, t = 0; i < d.tracks.selectedTrack.frameCount; i++) { const { image } = await d.decode({ frameIndex: i }); all.push([t, image]); t += image.duration / 1e6; }
+    wide = 468; high = 780; show = async t => { c = all.findLast(f => f[0] <= t + 1e-4)[1]; };
+  } else { portal.start({ at: 0, any: true, flat }); await soon(() => portal.show, 9000); c = document.querySelector('#portal canvas'); }
+  const W = 72, H = Math.round(W * high / wide), n = W * H, k = document.createElement('canvas'), g = k.getContext('2d', { willReadFrequently: true }); k.width = W; k.height = H;
+  const lin = Float32Array.from({ length: 256 }, (_, i) => (i /= 255) <= .04045 ? i / 12.92 : ((i + .055) / 1.055) ** 2.4), light = [new Float32Array(n), new Int8Array(n), Array.from({ length: n }, () => [])], red = [new Float32Array(n), new Int8Array(n), Array.from({ length: n }, () => [])];
+  const turn = ([was, way, at], i, v, f, big) => { const d = v - was[i]; if (way[i] && Math.sign(d) === way[i]) was[i] = v; else if (big(v, was[i])) { way[i] = Math.sign(d); was[i] = v; at[i].push(f); } };
+  const FPS = 30, END = 6.8 * FPS; let whole = [];
+  for (let f = 0; f <= END; f++) { await show(f / FPS); g.fillStyle = '#f1ebf6'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data; let sum = 0;
+    for (let i = 0; i < n; i++) { const R = lin[d[4 * i]], G = lin[d[4 * i + 1]], B = lin[d[4 * i + 2]], L = .2126 * R + .7152 * G + .0722 * B, r = R / (R + G + B + 1e-6) >= .8 ? Math.max(0, (R - G - B) * 320) : 0; sum += L;
+      if (!f) { light[0][i] = L; red[0][i] = r; continue; } turn(light, i, L, f, (a, b) => Math.abs(a - b) >= .1 && Math.min(a, b) < .8); turn(red, i, r, f, (a, b) => Math.abs(a - b) > 20); } whole.push(sum / n); }
+  const bw = Math.min(W, Math.round(341 / wide * W)), bh = Math.min(H, Math.round(256 / wide * W));
+  let when = [];                                              // the second, and the corner of the piece, as parts of the screen
+  const most = at => { let m = 0; for (let f = 0; f <= END; f += 3) { const hit = at.map(a => a.length > 6 && a.filter(x => x >= f && x < f + FPS).length > 6); if (!hit.includes(true)) continue; for (let y = 0; y <= H - bh; y += 3) for (let x = 0; x <= W - bw; x += 3) { let q = 0; for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) q += hit[j * W + i]; if (q / bw / bh > m) { m = q / bw / bh; when = [f / FPS, x / W, y / H]; } } } return m; };
+  let ups = 0, way = 0, last = whole[0]; for (const v of whole) if (Math.abs(v - last) >= .1) { const w = Math.sign(v - last); if (w !== way) { ups++; way = w; } last = v; } else if (Math.sign(v - last) === way) last = v;
+  delete portal.show; return { light: most(light[2]), when, red: most(red[2]), ups };
+}
+(async () => {
+  if (location.hash) return; const over = []; const start = o => { portal.start(o); portal.over(() => over.push(1)); };
+  let t = performance.now(); portal.start(); ok('not due: nothing happens', !portal.on && !up()); let now = 0; portal.over(() => { now = 1; }); ok('and whoever waits for it goes on at once', now === 1);
+  portal.next(); start(); ok('due: it covers the page, for eyes only', portal.on && up() && $('portal').getAttribute('aria-hidden') === 'true' && !$('portal').textContent.trim()); const p = $('portal').getBoundingClientRect(); ok('all of it', p.width === innerWidth && p.height === innerHeight);
+  ok('it is under way at once', await soon(() => document.querySelector('#portal canvas, #portal img'), 1500)); const took = await soon(() => !up(), 11000); ok('it ends by itself, in six to eight seconds', took > 3500 && took < 8600, took); ok('and says so, once', over.length === 1 && !portal.on); portal.start(); ok('only once for each time in', !up());
+  start({ any: true }); await sleep(700); $('portal').click(); const gone = await soon(() => !up(), 2000); ok('a tap: the map, at once', gone && gone < 900, gone); ok('and says so', over.length === 2);
+  start({ any: true }); await sleep(300); dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); ok('a key does the same', await soon(() => !up(), 1500));
+  const pic = () => document.querySelector('#portal img'), over_ = async a => { const n = over.length; start(a); const p = await soon(pic, 4500), r = p && pic().getBoundingClientRect(), t = await soon(() => !up(), 11000); return { p, r, t, once: over.length === n + 1 && !portal.on }; };
+  { const c = await over_({ calm: true }); ok('reduced motion: the horse and the door as a picture, on a card', c.p && c.r.width < innerWidth * .9 && c.r.height < innerHeight * .9 && Math.abs(c.r.width / c.r.height - .6) < .01, JSON.stringify(c)); ok('and it ends by itself, once', c.t > 4500 && c.t < 8600 && c.once, c.t); }
+  start({ calm: true }); await soon(pic, 4500); $('portal').click(); ok('a tap ends it too', await soon(() => !up(), 1500));
+  { const keep = HTMLCanvasElement.prototype.getContext, none = () => null; HTMLCanvasElement.prototype.getContext = none; const a = await over_({}); ok('no graphics chip: the picture', a.p && a.t > 4500 && a.once, JSON.stringify(a)); HTMLCanvasElement.prototype.getContext = () => { throw new Error('broken'); }; const b = await over_({}); ok('one that breaks: the picture', b.p && b.once);
+    const I = window.Image; window.Image = function () { const e = new I(); Object.defineProperty(e, 'src', { set() { setTimeout(() => e.onerror && e.onerror()); } }); return e; }; HTMLCanvasElement.prototype.getContext = none; start({}); ok('no chip and no picture, and nothing can be drawn: straight to the map', await soon(() => !up(), 1500) && !portal.on); HTMLCanvasElement.prototype.getContext = keep;
+    start({ calm: true }); const f = await soon(() => document.querySelector('#portal canvas'), 1500); ok('no picture: the flat one, on the same card', f && !pic() && document.querySelector('#portal canvas').getBoundingClientRect().width < innerWidth * .9); ok('to its end', await soon(() => !up(), 8400)); window.Image = I; }
+  { let hid = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => hid }); const n = over.length; portal.next(); start(); await sleep(400); ok('a tab that nobody looks at: it waits', portal.on && !up() && over.length === n); hid = false; document.dispatchEvent(new Event('visibilitychange')); ok('and plays once somebody does', portal.on && up()); $('portal').click(); ok('and is over like any other', await soon(() => !up(), 1500) && over.length === n + 1 && !portal.on); delete document.hidden; portal.next(); portal.start(false); ok('told not to: nothing, and it is not due later either', !up() && !portal.on && (portal.start(), !up())); }
+  { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; start({}); const s = await soon(() => !up(), 14000); ok('a phone that never draws a frame: the clock ends it', s && s < 13000, s); window.requestAnimationFrame = raf; }
+  start({ any: true }); await soon(() => document.querySelector('#portal canvas'), 5000); { const gl = document.querySelector('#portal canvas').getContext('webgl'), lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) { lose.loseContext(); ok('the graphics chip is taken away: the map', await soon(() => !up(), 1500)); } else { ok('(no graphics chip to take away here)', true); $('portal').click(); await soon(() => !up(), 1500); } }
+  for (const flat of [false, true, 'picture']) { if (flat === 'picture' && !window.ImageDecoder) { ok('(this browser can\'t take the picture apart)', true); continue; } const name = flat === true ? 'flat: ' : flat ? 'picture: ' : '', f = await flashes(flat, flat === 'picture'); $('portal')?.remove(); ok(name + 'no more than three flashes a second, but for edges and sparks: ' + (f.light * 100).toFixed(1) + '% of a piece', f.light < .2); ok(name + 'no red ones: ' + (f.red * 100).toFixed(1) + '%', f.red < .001); ok(name + 'the whole picture gets darker once and lighter once', f.ups <= 2, f.ups); }
+  lines.push(bad ? bad + ' FAILED' : 'all passed'); $('log').textContent = lines.join('\n'); document.title = bad ? 'FAILED' : 'passed';
+})();
+</script>

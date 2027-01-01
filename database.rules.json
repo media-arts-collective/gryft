@@ -6,8 +6,8 @@
       ".read": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true",
       ".validate": "newData.hasChildren(['lat', 'lng', 'at'])",
-      "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2" },
-      "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8" },
+      "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90" },
+      "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180" },
       "at": { ".validate": "newData.val() === now" },
       "by": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
       "$other": { ".validate": false }
@@ -25,8 +25,8 @@
         ".read": "root.child('doors').child($k).val() === 'lux' && (!data.exists() || data.child('at').val() > now - 300000)",
         ".write": "auth != null && root.child('drivers').child(auth.uid).val() === true && (!newData.exists() || root.child('doors').child($k).val() === 'lux')",
         ".validate": "newData.hasChildren(['lat', 'lng', 'at'])",
-        "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2" },
-        "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8" },
+        "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180" },
         "at": { ".validate": "newData.val() === now" },
         "$other": { ".validate": false }
       }
@@ -39,8 +39,8 @@
           ".read": "root.child('doors').child($k).val() === 'krewe' && $id.matches(/^[0-9a-f]{32}$/)",
           ".write": "root.child('doors').child($k).val() === 'krewe' && $id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || data.child('picked').val() !== true)",
           ".validate": "$id.matches(/^[0-9a-f]{32}$/) && (newData.hasChildren(['lat', 'lng', 'at']) || newData.hasChildren(['picked', 'at']))",
-          "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2 && !newData.parent().child('picked').exists()" },
-          "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8 && !newData.parent().child('picked').exists()" },
+          "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90 && !newData.parent().child('picked').exists()" },
+          "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180 && !newData.parent().child('picked').exists()" },
           "at": { ".validate": "newData.val() === now" },
           "place": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && !newData.parent().child('picked').exists()" },
           "picked": { ".validate": "newData.val() === true && auth != null && root.child('drivers').child(auth.uid).val() === true" },
@@ -74,9 +74,16 @@
             ".read": "$id.matches(/^[0-9a-f]{32}$/) && (!data.exists() || data.parent().parent().child('at').val() > now - 43200000)",
             ".write": "$id.matches(/^[0-9a-f]{32}$/) && !newData.exists()",
             ".validate": "$id === newData.parent().parent().child('id').val() && (newData.hasChildren(['lat', 'lng']) || (newData.hasChildren(['place']) && !newData.child('lat').exists() && !newData.child('lng').exists()))",
+            "to": {
+              ".validate": "newData.hasChildren(['name']) && newData.child('lat').exists() === newData.child('lng').exists()",
+              "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+              "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90" },
+              "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180" },
+              "$other": { ".validate": false }
+            },
             "place": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
-            "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2" },
-            "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8" },
+            "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90" },
+            "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180" },
             "$other": { ".validate": false }
           }
         },
@@ -90,10 +97,17 @@
         ".read": "$id.matches(/^[0-9a-f]{32}$/)",
         ".write": "$id.matches(/^[0-9a-f]{32}$/) && (!newData.exists() || (data.child('picked').val() !== true && root.child('ride').child('at').val() > now - 300000))",
         ".validate": "$id.matches(/^[0-9a-f]{32}$/) && (newData.hasChildren(['lat', 'lng', 'at']) || (newData.hasChildren(['place', 'at']) && newData.child('lat').exists() === newData.child('lng').exists()) || newData.hasChildren(['picked', 'at']))",
-        "lat": { ".validate": "newData.isNumber() && newData.val() > 29.8 && newData.val() < 30.2 && !newData.parent().child('picked').exists()" },
-        "lng": { ".validate": "newData.isNumber() && newData.val() > -90.4 && newData.val() < -89.8 && !newData.parent().child('picked').exists()" },
+        "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90 && !newData.parent().child('picked').exists()" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180 && !newData.parent().child('picked').exists()" },
         "at": { ".validate": "newData.val() === now" },
         "place": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && !newData.parent().child('picked').exists()" },
+        "to": {
+          ".validate": "newData.hasChildren(['name']) && newData.child('lat').exists() === newData.child('lng').exists() && !newData.parent().child('picked').exists()",
+          "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+          "lat": { ".validate": "newData.isNumber() && newData.val() > -90 && newData.val() < 90" },
+          "lng": { ".validate": "newData.isNumber() && newData.val() > -180 && newData.val() < 180" },
+          "$other": { ".validate": false }
+        },
         "picked": { ".validate": "newData.val() === true && auth != null && root.child('drivers').child(auth.uid).val() === true" },
         "$other": { ".validate": false }
       }

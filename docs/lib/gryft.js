@@ -13,7 +13,8 @@ document.querySelectorAll('[data-mark]').forEach(e => { e.innerHTML = MARK; });
                 { place, at }             the same, when the rider typed where they are.
                 { place, lat, lng, at }   the same, when the page knows the typed place.
                 { picked: true, at }      set by the driver, and the location goes away.
-   /wait/<a-t>  { id, at, r: { <id>: { place, lat, lng } } }
+                With to: { name, lat, lng }, or only the name: where the rider wants to go.
+   /wait/<a-t>  { id, at, r: { <id>: { place, lat, lng, to } } }
                                           the same request, waiting with no page open. Twenty
                                           places. Only the driver can list these.
    /chariot/<door>      { lat, lng, at }  the chariot, for Lux phones. The door is a name that only

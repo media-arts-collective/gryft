@@ -33,7 +33,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 .go{margin:0;min-height:58px;border-radius:14px;background:var(--ink);font-weight:700;font-size:22px}
 /* Beside Ride: the box to tick, and the word that unfolds the terms. */
 #press{display:flex;align-items:center;gap:14px}#press .go{flex:1 1 auto;width:auto}#agree{flex:none;display:flex;align-items:center;gap:10px;border-radius:10px}#to #tick{position:static;flex:none;width:32px;height:32px;margin:0;padding:0;border-radius:0;box-shadow:none;accent-color:var(--ink)}
-#toc{display:flex;align-items:center;gap:7px;min-height:58px;font-weight:500;font-size:17px;color:var(--quiet)}#toc svg{width:13px;transition:transform .2s}#toc[aria-expanded=true] svg{transform:rotate(180deg)}#agree.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
+#toc{display:flex;align-items:center;gap:7px;min-height:58px;font-weight:500;font-size:17px;color:var(--quiet)}#toc svg{width:13px;transition:transform .2s}#toc[aria-expanded=true] svg{transform:rotate(180deg)}html.agreed :is(#agree,#terms){display:none}#agree.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
 #terms{position:static;inset:auto;z-index:auto;width:100%;max-width:640px;margin:0 auto;overflow:visible;padding:26px 22px 48px;font-size:15px;line-height:1.45;user-select:text;-webkit-user-select:text}
 #terms h1{font-size:24px;line-height:1.15;margin:0 0 14px}#terms h2{font-size:19px;margin:26px 0 8px}#terms p{margin:0 0 10px;overflow-wrap:anywhere}#terms ul{margin:0 0 12px;padding-left:22px;list-style:none}#terms .box{margin:16px 0;padding:16px 16px 6px;border:4px solid var(--ink);border-radius:14px}#terms .box h2{margin-top:0}
 .go.no{outline:3px solid #d3124a;outline-offset:3px;animation:no .3s}
@@ -88,7 +88,7 @@ html.asking,html.asking body{height:auto;overflow-y:auto;overflow-x:hidden}html.
 <script src="lib/here.js?3"></script>
 <script src="lib/surge.js?1"></script>
 <script src="lib/terms.js?3"></script>
-<script src="lib/terms-paid.js?5"></script>
+<script src="lib/terms-paid.js?6"></script>
 <script src="lib/till.js?3"></script>
 <script>
 'use strict';
@@ -126,7 +126,8 @@ if (elsewhere) location.replace(elsewhere);
                   yet, [lat, lng, accuracy, time]; and sent, the time of the last one it has
    and for longer: gryft.krewe, the code of the krewe link; gryft.owed, rides that ended by the X and
    the server doesn't know yet; gryft.rides, the names of paid rides, for refund/; gryft.loot, the one
-   that the loot box is for, or play; gryft.left, a request that the database may still have. */
+   that the loot box is for, or play; gryft.left, a request that the database may still have;
+   gryft.agreed, the terms that they agreed to. */
 const KEY = 'gryft.scam', HELD = 12 * 3600000, G = window.GRYFT;
 /* The address with #fast is for showing it to somebody: always the pretend ride, fifteen times as fast,
    with charging on or off, and the dot walks by itself. #surge is the same, and first the price
@@ -166,8 +167,6 @@ for (const e of [$('where'), $('dest')]) {
   e.onfocus = () => e.select(); e.oninput = () => { e.classList.remove('no'); clearTimeout(late); late = setTimeout(read, 200, false); };
   e.onkeydown = k => { if (k.key !== 'Enter') return; k.preventDefault(); read(true); e.blur(); }; e.addEventListener('blur', () => { me.fill(); read(false); farther(); });
 }
-/* The server itself takes places in and around New Orleans only: place() in server/Code.gs. Past that a paid ride can't begin. */
-const served = p => p.lat > 29.8 && p.lat < 30.2 && p.lng > -90.4 && p.lng < -89.8;
 const start = () => here() ? me.place.sharp ? me.spot : me.place : typed && !typed.line ? typed : null;
 $('to').onsubmit = async e => {
   e.preventDefault(); if (ride || mode === 'waiting' || (bank && bank.busy)) return; read(true);
@@ -175,10 +174,10 @@ $('to').onsubmit = async e => {
   if (farther()) { asked = true; await farther(); asked = false; if (ride || mode === 'krewe') return; read(true); }      // the place is still being looked up. Apple Pay opens only right after a press, so a krewe phone presses again
   const s = start();
   /* Anywhere they like, near or far. Where there's no safe way on foot the page just shows none. */
-  if (!s || (mode === 'krewe' && !served(s))) { mark($('where')); return; }
-  if (!going || (mode === 'krewe' && !served(going))) { mark($('dest')); return; }
+  if (!s) { mark($('where')); return; }
+  if (!going) { mark($('dest')); return; }
   const to = going, id = order.id, dot = FAST > 1 || !here() || !me.place.sharp;      // dot: it walks by itself, because where the phone is isn't known
-  if (!$('tick').checked) { mark($('agree')); $('tick').focus(); return; }
+  if (said_yes !== shown_terms && !$('tick').checked) { mark($('agree')); $('tick').focus(); return; }
   let r = null;
   if (mode === 'krewe') {
     if (!bank) return; agreed = terms.v; order.way = { from: pair(s), goal: pair(to), ...(dot && { typed: true }) };                       // press() first of all, or Apple Pay won't open
@@ -189,7 +188,7 @@ $('to').onsubmit = async e => {
   }
   $('where').blur(); $('dest').blur();
   ride = { mode, id, since: Date.now(), goal: { name: to.name, ...pair(to) }, typed: dot, me: pair(s), ...(real && !(here() && me.place.sharp) && { from: pair(s), place: (here() ? me.place.name : s.name).slice(0, 40) }), start: offer.cents, price: offer.cents, tail: offer.tail, terms: terms.v, real, ...(r ? { view: null, trail: [], sent: 0, until: 0 } : { whole: Math.max(1, metres(s, to)) }), over: '' };
-  order.id = newId(); go_on(r);
+  note(AGREED, said_yes = shown_terms); document.documentElement.classList.add('agreed'); order.id = newId(); go_on(r);
 };
 $('tick').onchange = () => $('agree').classList.remove('no');
 
@@ -219,9 +218,13 @@ function el(tag, text, bold = []) {
   for (const n of [...e.childNodes, ...e.querySelectorAll('b')]) { const t = n.nodeType === 3 ? n : n.firstChild, m = t && t.nodeType === 3 && t.data.match(/https:\/\/[^\s]+\//); if (!m) continue; const a = document.createElement('a'), after = t.splitText(m.index); after.data = after.data.slice(m[0].length); a.href = a.textContent = m[0]; after.before(a); }
   return e;
 }
-let terms = TERMS;
-function draw_terms(T) { if (T !== terms) $('tick').checked = false; terms = T; T = T === TERMS ? plain_ride(ticked(T)) : deal ? charged(T) : uncharged(T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
-  $('named').textContent = T.title; $('says').replaceChildren(...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last)); }
+/* Ticked, and Ride pressed: this phone remembers it, and the terms don't show again, until a word of
+   them is another one. A phone that is charged reads others than one that isn't, so each counts for itself. */
+const AGREED = 'gryft.agreed'; let terms = TERMS, shown_terms = '', said_yes = got(AGREED);
+const name_of = t => { let a = 0x811c9dc5, b = 5381; for (const c of t) { a = Math.imul(a ^ c.codePointAt(0), 16777619) >>> 0; b = Math.imul(b, 33) + c.codePointAt(0) >>> 0; } return a.toString(16) + b.toString(16); };
+function draw_terms(T) { terms = T; T = T === TERMS ? plain_ride(ticked(T)) : deal ? charged(T) : uncharged(T); const box = el('div', ''); box.className = 'box'; box.append(el('h2', T.box.title), ...T.box.lines.map(l => el('p', l, [l])));
+  $('named').textContent = T.title; $('says').replaceChildren(...T.intro.map(t => el('p', t)), box, el('p', T.after), ...T.sections.flatMap(s => [el('h2', s.n + '. ' + s.title), ...s.p.flatMap(p => { const l = el('ul', ''); l.append(...p.i.map(([n, t]) => el('li', n + ' ' + t))); return [el('p', p.n + ' ' + p.t, p.b), ...(p.i.length ? [l] : [])]; })]), el('p', T.last));
+  const n = terms.v + ' ' + name_of($('terms').textContent); if (n !== shown_terms) $('tick').checked = false; shown_terms = n; document.documentElement.classList.toggle('agreed', said_yes === n); }
 draw_terms(TERMS);
 
 /* ---------- real rides: the driver sees who pressed Ride ----------
@@ -431,7 +434,7 @@ $('toc').onclick = () => { const open = $('terms').hidden; $('terms').hidden = !
 const back = () => { if (ride) { step(); tell(); ask_on(); awake(); } else draw(); };
 document.addEventListener('visibilitychange', back);
 addEventListener('pageshow', e => { if (e.persisted) back(); });
-if (location.hash === '#reset') { note(KEY, null); history.replaceState(null, '', location.pathname); }
+if (location.hash === '#reset') { note(KEY, null); note(AGREED, said_yes = null); note(AGREED + '.lux', null); draw_terms(terms); history.replaceState(null, '', location.pathname); }
 draw_offer();
 if (!elsewhere) { 
   if (mine) { note('gryft.krewe', mine.trim()); history.replaceState(null, '', location.pathname + location.hash); }
