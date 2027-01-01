@@ -22,8 +22,9 @@ const SET = {
      gives for one chariot, twenty minutes a ride and $10 an hour for a rider's waiting: node
      tools/surge.mjs works it out again.
      The price with nobody in line: it begins at open, each paid booking puts it up by step, and each
-     hour on sale takes the same off. So it settles where about one ride an hour is booked. It has no
-     floor and no ceiling. While charging is off it stands still.
+     hour with a chariot out takes the same off. So it settles where about one ride an hour is booked.
+     With no chariot out a whole day takes that much off, so that charging can stay on between two
+     nights. It has no floor and no ceiling. While charging is off it stands still.
      At stop no ride is sold. When only the line is that long, until the line is shorter. When the price
      with nobody in line is there, which only a fault would do, until a driver's page clears it. */
   open: 1000, step: 1.1, ahead: .35, stop: 10000,
@@ -107,14 +108,14 @@ function door(q, at) {
 }
 /* In test mode the code is just the word trial, so that a real one is never typed into a test. */
 const krewe = q => typeof q.krewe === 'string' && (q.trial === true ? q.krewe === 'trial' : KREWE.includes(sha(q.krewe.trim())));
-/* The price now, one booking more, one ride out of the line, and an hour on sale. A test ride has a
+/* The price now, one booking more, one ride out of the line, and an hour gone by. A test ride has a
    price of its own, under /trial. line: the rides that aren't over, by name. */
 const market = at => { const m = db('get', at.base + 'market') || {}, base = m.cents === undefined ? SET.open : m.cents, cents = base * (1 + SET.ahead * Object.keys(m.line || {}).length); return { base, cents, stop: m.stop === true || cents >= SET.stop }; };
 function dearer(at, id) { const cents = market(at).base * SET.step; db('patch', at.base + 'market', { cents, at: NOW, ['line/' + id]: NOW, ...(cents >= SET.stop && { stop: true }) }); }
 const leaves = (at, id) => db('delete', at.base + 'market/line/' + id);
 function cheaper() {
   const at = { base: '' }; if (!lit(db('get', 'switch'))) return;
-  locked(() => { const m = db('get', 'market') || {}; if (m.stop !== true) db('patch', 'market', { cents: market(at).base / SET.step, at: NOW }); });
+  locked(() => { const m = db('get', 'market') || {}; if (m.stop !== true) db('patch', 'market', { cents: market(at).base / SET.step ** (chariot(null, at) ? 1 : 1 / 24), at: NOW }); });
 }
 /* The price that a krewe phone sees when it opens the page is theirs for ten minutes. It comes back
    signed, so nothing is stored and no phone can make up its own. */
