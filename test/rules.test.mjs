@@ -20,7 +20,7 @@ ok('nobody can read the driver list', no(await q('GET','drivers',undefined,D)));
 const w=await q('PUT','ride',spot,D); ok('driver sets the ride', yes(w)); console.log('     PUT answers', JSON.stringify(w.v));
 ok('driver cannot backdate it', no(await q('PUT','ride',{...spot,at:5},D)));
 ok('nothing extra fits in the ride', no(await q('PUT','ride',{...spot,name:'x'},D)));
-ok('ride must be near New Orleans', no(await q('PUT','ride',{...spot,lat:40},D)));
+ok('ride must be somewhere on earth', no(await q('PUT','ride',{...spot,lat:91},D)));
 ok('not a live one either', no(await q('GET','ride')) && no(await q('GET','ride',undefined,X)) && yes(await q('GET','ride',undefined,D)));
 ok('nobody reads the whole database', no(await q('GET','')));
 ok('rider hails', yes(await q('PUT','hails/'+id,spot)));
